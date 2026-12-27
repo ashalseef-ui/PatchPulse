@@ -14,7 +14,7 @@ import {
 const DATA_DIR = path.resolve(process.cwd(), process.env.PATCHPILOT_DATA_DIR?.trim() || 'data');
 const KEYS_FILE = process.env.PATCHPILOT_KEYS_FILE?.trim()
   ? path.resolve(process.cwd(), process.env.PATCHPILOT_KEYS_FILE.trim())
-  : path.join(DATA_DIR, '.patchpilot-keys.json');
+  : path.join(DATA_DIR, '.patchpulse-keys.json');
 const VAULT_FILE = path.join(DATA_DIR, 'vault-store.json');
 const MIN_SECRET_LENGTH = 32;
 
@@ -542,10 +542,10 @@ export function encryptAutoBackupPassphrase(passphrase: string): {
   const iv = crypto.randomBytes(12);
   const key = crypto
     .createHmac('sha256', vaultMasterKey)
-    .update('patchpilot-auto-backup-passphrase')
+    .update('patchpulse-auto-backup-passphrase')
     .digest();
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  cipher.setAAD(Buffer.from('patchpilot:backup-passphrase:v1', 'utf8'));
+  cipher.setAAD(Buffer.from('patchpulse:backup-passphrase:v1', 'utf8'));
   const encrypted = Buffer.concat([cipher.update(passphrase, 'utf8'), cipher.final()]);
   return {
     encrypted: encrypted.toString('base64'),
@@ -562,10 +562,10 @@ export function decryptAutoBackupPassphrase(blob: {
   try {
     const key = crypto
       .createHmac('sha256', vaultMasterKey)
-      .update('patchpilot-auto-backup-passphrase')
+      .update('patchpulse-auto-backup-passphrase')
       .digest();
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(blob.iv, 'base64'));
-    decipher.setAAD(Buffer.from('patchpilot:backup-passphrase:v1', 'utf8'));
+    decipher.setAAD(Buffer.from('patchpulse:backup-passphrase:v1', 'utf8'));
     decipher.setAuthTag(Buffer.from(blob.tag, 'base64'));
     const decrypted = Buffer.concat([
       decipher.update(Buffer.from(blob.encrypted, 'base64')),

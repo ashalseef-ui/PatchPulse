@@ -1,7 +1,7 @@
 import type {
   Asset,
   InstalledSoftware,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   UninstallJob,
   UninstallTargetResult,
 } from '../../shared/types/index.ts';
@@ -25,7 +25,7 @@ export function doesSoftwareMatchPackage(
 }
 
 export function markUninstalledUpdatesPending(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   assetId: string,
   packageName: string,
   nowIso: string
@@ -91,7 +91,7 @@ export function recomputeUninstallJobSummary(job: UninstallJob, nowIso: string):
  * Shared post-verification updater for both local and remote Windows uninstall runners.
  */
 export function applyVerifiedUninstallResult(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   asset: Asset,
   target: UninstallTargetResult,
   packageName: string,

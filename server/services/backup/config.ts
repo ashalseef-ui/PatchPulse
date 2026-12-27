@@ -22,7 +22,7 @@ interface BackupConfigDisk {
 }
 
 function getBackupConfigFile(): string {
-  return path.join(getDataDirPath(), '.patchpilot-backup-config.json');
+  return path.join(getDataDirPath(), '.patchpulse-backup-config.json');
 }
 
 export function getLocalBackupDir(): string {

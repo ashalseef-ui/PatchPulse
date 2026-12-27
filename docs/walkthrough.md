@@ -23,7 +23,7 @@
 | Area | File | How It's Protected |
 |---|---|---|
 | Production Authentication Gate | `server/security/middleware.ts` | `isAuthBypassed()` returns `false` unconditionally when `NODE_ENV === 'production'`, enforcing signed session tokens (`jti` + `tokenVersion`), `scrypt` password hashes, and timing-safe checks. |
-| Encrypted Credential Vault & Rotation | `server/security/vault.ts` | Encrypts device credentials at rest with AES-256-GCM + tenant AAD inside SQLite `vault_entries`, keeps key material in env vars or `0600` `.patchpilot-keys.json`, and supports atomic key rotation (`POST /api/admin/vault/rotate-key`). |
+| Encrypted Credential Vault & Rotation | `server/security/vault.ts` | Encrypts device credentials at rest with AES-256-GCM + tenant AAD inside SQLite `vault_entries`, keeps key material in env vars or `0600` `.patchpulse-keys.json`, and supports atomic key rotation (`POST /api/admin/vault/rotate-key`). |
 | Strict Path & Upload Confinement | `server/patch-repo/paths.ts` | Confines staged patches and `.part` downloads to each workspace directory using `path.resolve` + Windows drive/system path guards, and checks `.msi` uploads into `os.tmpdir()` at `0600`. |
 | Dependency & Packaging Hygiene | `package.json`, `bun.lock` | `bun audit` (2026-12-26) reports 0 vulnerabilities across 222 installed packages; spreadsheet exports use a built-in zero-dependency OOXML generator (`server/services/xlsxWriter.ts`). |
 | Dual-Control & Destructive Action Gates | `server/engine/gates.ts`, `server/routes/admin/` | Critical Production rollouts require two independent approvals, outside-window overrides demand justification, and `POST /api/admin/clear-all` enforces a single-use backup/export receipt. |
@@ -239,7 +239,7 @@ Wrapped `decodeURIComponent()` in a `try/catch` inside `resolveValidatedFilename
 | Issue Type | Production Service Boot & Config Parsing Defect |
 | Impact | Medium |
 | Affected File | `scripts/windows-service.ps1:141` |
-| Test Scenario | Provisioning `SeefPatchPulse` with quoted `.env` secrets (`"secret..."`), custom `-ServiceName`, custom `.env` `PORT`, or Scheduled Task fallback |
+| Test Scenario | Provisioning `PatchPulse` with quoted `.env` secrets (`"secret..."`), custom `-ServiceName`, custom `.env` `PORT`, or Scheduled Task fallback |
 
 #### How It Was Fixed
 Added `UnquoteEnvValue()`, passed `-ServiceName` to compiled `ControlPlaneService`, respected `.env` `PORT` unless `-Port` was explicitly passed, and emitted `dist-service\start-task.cmd` setting `NODE_ENV=production`, `PORT`, and `PATCHPILOT_ALLOW_DISK_KEYS=true`.
@@ -281,7 +281,7 @@ Removed unused `NextFunction`, `Response`, and `appendAudit` imports and strippe
 
 ---
 
-# SeefPatchPulse v1.0.0 — Engineering Audit & Architecture Walkthrough
+# PatchPulse v1.0.0 — Engineering Audit & Architecture Walkthrough
 
 ## Cleanup & Modularization Summary
 
@@ -332,7 +332,7 @@ During the v1.0.0 codebase audit across backend services, database schema, React
 | Area | Change |
 | --- | --- |
 | **SQLite Schema & CRUD** (`server/storage/sqliteSchema.ts`, `server/storage/sqliteDb.ts`) | Added `vault_entries` table (`vault_key_id`, `tenant_id`, `encrypted_payload`, `iv`, `tag`, `key_version`, `updated_at`), `idx_vault_entries_tenant`, parameterized read/write/batch/delete helpers, and tenant-scoped cleanup in `deleteTenantFromSqlite`. |
-| **Credential Vault Backend** (`server/security/vault.ts`) | Migrated encrypted secret storage from `data/vault-store.json` directly into SQLite `vault_entries` while keeping master encryption keys (`data/.patchpilot-keys.json` or env vars) separate. Added one-time legacy `vault-store.json` migration (`INSERT OR IGNORE`) with `.migrated.<timestamp>.bak` archiving (`0600`), corrupt-key guards covering SQLite-only vaults, atomic in-memory rollback on write/delete failure, `reloadVaultFromStorage()` for Backup & Restore flows, and `storageBackend: 'sqlite'` diagnostics. |
+| **Credential Vault Backend** (`server/security/vault.ts`) | Migrated encrypted secret storage from `data/vault-store.json` directly into SQLite `vault_entries` while keeping master encryption keys (`data/.patchpulse-keys.json` or env vars) separate. Added one-time legacy `vault-store.json` migration (`INSERT OR IGNORE`) with `.migrated.<timestamp>.bak` archiving (`0600`), corrupt-key guards covering SQLite-only vaults, atomic in-memory rollback on write/delete failure, `reloadVaultFromStorage()` for Backup & Restore flows, and `storageBackend: 'sqlite'` diagnostics. |
 
 # Operational Safeguards, Lifecycle & NOC Wallboard Update (2026-12-25)
 
@@ -358,7 +358,7 @@ During the v1.0.0 codebase audit across backend services, database schema, React
 ## Changes Completed
 | Area | Change |
 | --- | --- |
-| **Vault Key Hardening & Atomic Master-Key Rotation** (`server/security/vault.ts`, `server/routes/admin/`, `.env.example`) | Added `rotateVaultMasterKey()` and primary-workspace Administrator endpoint `POST /api/admin/vault/rotate-key` (`VAULT_MASTER_KEY_ROTATED` audit) with phase-1 decrypt validation, `0600` pre-rotation key backup, batch SQLite `vault_entries` re-encryption, and full rollback on failure (blocked when keys are env-pinned). Added `NODE_ENV=production` fail-fast check requiring `PATCHPILOT_SESSION_SECRET`, `PATCHPILOT_CONNECTOR_SECRET`, and `PATCHPILOT_VAULT_KEY` (`>= 32` chars) unless `PATCHPILOT_ALLOW_DISK_KEYS=true` is set, enforced `0600` permissions on `.patchpilot-keys.json`, and replaced verbose `console.log` calls with `console.info`. |
+| **Vault Key Hardening & Atomic Master-Key Rotation** (`server/security/vault.ts`, `server/routes/admin/`, `.env.example`) | Added `rotateVaultMasterKey()` and primary-workspace Administrator endpoint `POST /api/admin/vault/rotate-key` (`VAULT_MASTER_KEY_ROTATED` audit) with phase-1 decrypt validation, `0600` pre-rotation key backup, batch SQLite `vault_entries` re-encryption, and full rollback on failure (blocked when keys are env-pinned). Added `NODE_ENV=production` fail-fast check requiring `PATCHPILOT_SESSION_SECRET`, `PATCHPILOT_CONNECTOR_SECRET`, and `PATCHPILOT_VAULT_KEY` (`>= 32` chars) unless `PATCHPILOT_ALLOW_DISK_KEYS=true` is set, enforced `0600` permissions on `.patchpulse-keys.json`, and replaced verbose `console.log` calls with `console.info`. |
 | **Oversized Route, Engine & Codec Modularization** (`server/routes/deployments/`, `server/storage/sqlite/codecs/`, `server/engine/rollback/`, `server/engine/deployments/`) | Split monolithic route, SQLite codec, rollback, and deployment modules cleanly behind domain barrels. |
 | **SQLite Schema & Composite Indexes** (`server/storage/sqlite/schema.ts`) | Added composite tenant-scoped indexes (`idx_jobs_tenant_deployment`, `idx_jobs_tenant_state`, `idx_connectors_tenant_status`, `idx_exclusions_tenant_status`, `idx_domain_scan_jobs_tenant_status`, `idx_uninstall_jobs_tenant_status`). |
 | **Windows Installer Upgrade** (`install.bat`) | Targeted **Node.js 26 LTS** (`latest-v26.x/SHASUMS256.txt`) with CRLF-safe SHA-256 verification before silent installation. |
@@ -375,7 +375,7 @@ During the v1.0.0 codebase audit across backend services, database schema, React
 | **4. Resumable Downloads & Orphan `.part` Cleanup** | Extracted `server/patch-repo/resumableDownload.ts` (`streamHttpsDownloadResumable`, `cleanupOrphanedPartFiles`) with deterministic `.download-<hash16>.part` + `.part.meta.json` sidecars, HTTP `Range` + `If-Range` resumption, bounded invalid partial retry fallback, clean `WriteStream` flushing on socket drops, full-file SHA-256 verification from byte 0 before final rename, startup purge (`maxAgeMs = 0`), and `15m` sweep during `scanLocalPatchRepository()`. |
 | **5. Emergency WAL Checkpoint & Rotating Pre-Change Auto-Snapshots** | Added `createAutoSqliteSnapshot()` / `createAutoPreChangeSnapshot()` (`server/storage/sqlite/db.ts`, `server/storage/store.ts`, `server/engine/context.ts`) to capture throttled WAL-safe `.sqlite` snapshots in `data/backups/auto/` (capped at 5 rolling copies) before deployments, rollbacks, and uninstalls, plus guarded `uncaughtException` / `SIGINT` / `SIGTERM` SQLite WAL checkpoints in `server.ts`. |
 | **6. Clear Start, Progress & Finish Activity Visibility** | Extended `ActivityKind` (`'recovery'`, `'restore-point'`, `'backup'`) and `ActivityTask` metadata (`stoppedByUser`, `targetView`) in `shared/types/operations.ts` and `server/logging-audit/activityTracker.ts`; added immediate start polling (`triggerActivityStartPoll` in `src/utils/activityStore.ts`), `getActivityOutcomeLabel` / `getActivityTargetNav` (`src/utils/activityProgress.ts`), startup recovery banner emission in `server/engine/crashRecovery.ts`, and upgraded `LiveActivityStrip.tsx` with indeterminate/determinate progress bars, 5s finish hold, explicit outcome labels, and one-click view actions. |
-| **7. Native Windows Service Installer & Manager** | Added `scripts/windows-service.ps1` (compiles zero-dependency `.NET` `ServiceBase` wrapper into `dist-service/SeefPatchPulseService.exe`, configures `sc.exe` auto-start + crash restart recovery + rotating `data/logs/service.log` + firewall rule + `schtasks` fallback), integrated automatic service registration into `install.bat` (with `--service`/`--no-service` options), and added `service-control.bat`. |
+| **7. Native Windows Service Installer & Manager** | Added `scripts/windows-service.ps1` (compiles zero-dependency `.NET` `ServiceBase` wrapper into `dist-service/PatchPulseService.exe`, configures `sc.exe` auto-start + crash restart recovery + rotating `data/logs/service.log` + firewall rule + `schtasks` fallback), integrated automatic service registration into `install.bat` (with `--service`/`--no-service` options), and added `service-control.bat`. |
 
 ## Final Pre-Production Verification Status (2026-12-26)
 - `npx tsc --noEmit --noUnusedLocals --noUnusedParameters`: Passed (0 errors)

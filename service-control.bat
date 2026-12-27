@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-title SeefPatchPulse Windows Service Manager
+title PatchPulse Windows Service Manager
 
 set "SCRIPT_DIR=%~dp0"
 if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
@@ -8,7 +8,7 @@ cd /d "%SCRIPT_DIR%"
 
 net session >nul 2>&1
 if %errorLevel% neq 0 (
-    echo [*] Requesting Administrator privileges to manage the SeefPatchPulse Windows Service...
+    echo [*] Requesting Administrator privileges to manage the PatchPulse Windows Service...
     set "SELF_FILE=%~f0"
     powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$q=[char]34; $d=$env:SCRIPT_DIR; $f=$env:SELF_FILE; Start-Process cmd.exe -ArgumentList ('/k cd /d '+$q+$d+$q+' && '+$q+$f+$q) -Verb RunAs" >nul 2>&1
     if !errorLevel! equ 0 exit /b 0
@@ -22,7 +22,7 @@ if not defined PORT set "PORT=3000"
 :menu
 echo.
 echo ========================================================
-echo   SeefPatchPulse Windows Service Manager (Port %PORT%)
+echo   PatchPulse Windows Service Manager (Port %PORT%)
 echo ========================================================
 echo   1. Check Service Status ^& Admin Browser URLs
 echo   2. Install / Reinstall ^& Start Windows Service

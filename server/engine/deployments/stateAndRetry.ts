@@ -3,7 +3,7 @@ import type {
   Asset,
   Deployment,
   DeploymentExecutionSummary,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   UserAccount,
 } from '../../../shared/types/index.ts';
 import { isLocalHostAsset } from '../../adapters/index.ts';
@@ -114,7 +114,7 @@ export function retrySaveDeployment(
 }
 
 export function isTransportSupportedForAsset(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   asset: Asset
 ): { supported: boolean; reason: string | null } {
   if (isLocalHostAsset(asset)) return { supported: true, reason: null };
@@ -145,12 +145,12 @@ export function scheduleDeferredInstallRetry(params: {
   delayMs: number;
   options: RunDeploymentExecutionOptions;
   executePass: (
-    db: PatchPilotDatabase,
+    db: PatchPulseDatabase,
     deploymentId: string,
     actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
     options: RunDeploymentExecutionOptions
   ) => Promise<unknown>;
-  directDbForTest?: PatchPilotDatabase;
+  directDbForTest?: PatchPulseDatabase;
 }): void {
   const { tenantId, deploymentId, assetId, actor, delayMs, options, executePass, directDbForTest } = params;
   registerDeferredRetryTimer(deploymentId, assetId, delayMs, () => {

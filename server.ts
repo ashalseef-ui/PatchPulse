@@ -231,7 +231,7 @@ async function createServer(): Promise<void> {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SeefPatchPulse control plane listening on http://0.0.0.0:${PORT}`);
+    console.log(`PatchPulse control plane listening on http://0.0.0.0:${PORT}`);
   });
 
   let shuttingDown = false;
@@ -290,7 +290,7 @@ if (isMainEntry) {
     console.error('[server] Unhandled promise rejection:', reason);
   });
   createServer().catch((err) => {
-    console.error('Failed to start SeefPatchPulse server:', err);
+    console.error('Failed to start PatchPulse server:', err);
     process.exit(1);
   });
 }

@@ -1,4 +1,4 @@
-import type { AlertNotification, PatchPilotDatabase } from '../../shared/types/index.ts';
+import type { AlertNotification, PatchPulseDatabase } from '../../shared/types/index.ts';
 import { pinnedHttpsFetch, validateSafeHttpsUrl } from '../security/sso.ts';
 
 interface WebhookDispatchResult {
@@ -30,7 +30,7 @@ export async function validateAlertWebhookUrl(rawUrl: string): Promise<string> {
 }
 
 export async function dispatchAlertWebhook(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   eventLabel: string,
   alerts: AlertNotification[],
   opts?: { isTest?: boolean; overrideUrl?: string }

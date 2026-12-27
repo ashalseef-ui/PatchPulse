@@ -234,10 +234,10 @@ describe('Software/KB Uninstalling & Deployment Rollback', () => {
     prep.cleanup();
     assert.equal(fs.existsSync(prep.tempFilePath!), false);
 
-    const beforeTmp = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('patchpilot-ps-') && f.endsWith('.ps1')));
+    const beforeTmp = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('patchpulse-ps-') && f.endsWith('.ps1')));
     const res = await runPowerShellPlain('powershell.exe', psScript, 3000, 1024 * 1024, undefined, JSON.stringify({ host: '127.0.0.1', packageName: '7-Zip', kbId: '' }));
     assert.notEqual(res.code, 'ENAMETOOLONG');
-    const afterTmp = fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('patchpilot-ps-') && f.endsWith('.ps1') && !beforeTmp.has(f));
+    const afterTmp = fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('patchpulse-ps-') && f.endsWith('.ps1') && !beforeTmp.has(f));
     assert.equal(afterTmp.length, 0);
     assert.match(formatFriendlyError('spawn ENAMETOOLONG'), /length limit/i);
 

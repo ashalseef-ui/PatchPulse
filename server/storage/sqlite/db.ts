@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { PatchPilotDatabase, UserAccount } from '../../../shared/types/index.ts';
+import type { PatchPulseDatabase, UserAccount } from '../../../shared/types/index.ts';
 import {
   applyCollectionDiff,
   deleteAllTenantCollections,
@@ -137,7 +137,7 @@ export function getSqliteDatabasePath(dataDir: string): string {
   if (configured) {
     return path.isAbsolute(configured) ? configured : path.resolve(process.cwd(), configured);
   }
-  return path.join(dataDir, 'patchpilot.sqlite');
+  return path.join(dataDir, 'patchpulse.sqlite');
 }
 
 export function closeSqlite(): void {
@@ -430,7 +430,7 @@ export function savePlatformToSqlite(dataDir: string, state: PlatformState): voi
   for (const [k, m] of pendingRowMaps) sqliteRowHashes.set(k, m);
 }
 
-export function loadTenantFromSqlite(dataDir: string, tenantId: string): PatchPilotDatabase | null {
+export function loadTenantFromSqlite(dataDir: string, tenantId: string): PatchPulseDatabase | null {
   const db = openSqliteDatabase(dataDir);
   const settings = loadTenantSettings(db, tenantId);
   if (!settings) return null;
@@ -481,7 +481,7 @@ export function loadTenantFromSqlite(dataDir: string, tenantId: string): PatchPi
 export function saveTenantToSqlite(
   dataDir: string,
   tenantId: string,
-  tenantDb: PatchPilotDatabase
+  tenantDb: PatchPulseDatabase
 ): void {
   if (!tenantId || typeof tenantId !== 'string') {
     throw new Error('Cannot save tenant database without a valid tenantId.');
@@ -860,7 +860,7 @@ export function createSqliteBackupFile(dataDir: string): {
 } {
   const now = new Date();
   const stamp = now.toISOString().replace(/[:.]/g, '-');
-  const filename = `seefpatchpulse-backup-${stamp}.sqlite`;
+  const filename = `patchpulse-backup-${stamp}.sqlite`;
   const destPath = path.resolve(dataDir, 'backups', filename);
   createSqliteSnapshotFile(dataDir, destPath);
   const stat = fs.statSync(destPath);
@@ -871,7 +871,7 @@ export function createSqliteBackupFile(dataDir: string): {
   };
 }
 
-const AUTO_SNAPSHOT_FILE_RE = /^seefpatchpulse-auto-.*\.sqlite$/;
+const AUTO_SNAPSHOT_FILE_RE = /^patchpulse-auto-.*\.sqlite$/;
 const lastAutoSnapshotAtMs = new Map<string, number>();
 
 export function createAutoSqliteSnapshot(
@@ -900,7 +900,7 @@ export function createAutoSqliteSnapshot(
       .replace(/[^a-z0-9_-]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 32) || 'pre-change';
-  const filename = `seefpatchpulse-auto-${stamp}-${reasonSlug}.sqlite`;
+  const filename = `patchpulse-auto-${stamp}-${reasonSlug}.sqlite`;
   const destPath = path.resolve(autoDir, filename);
   createSqliteSnapshotFile(resolvedDir, destPath);
   lastAutoSnapshotAtMs.set(resolvedDir, nowMs);

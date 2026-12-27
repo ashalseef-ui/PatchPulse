@@ -51,7 +51,7 @@ function writeAskPassScript(
     : '#!/bin/sh\nprintf "%s\\n" "$PP_SSH_SECRET"\n';
   fs.writeFileSync(askPassPath, script, { mode: 0o700 });
   Object.assign(envOverrides, {
-    DISPLAY: 'seefpatchpulse:0',
+    DISPLAY: 'patchpulse:0',
     SSH_ASKPASS: askPassPath,
     SSH_ASKPASS_REQUIRE: 'force',
     PP_SSH_SECRET: secret,

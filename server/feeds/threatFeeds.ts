@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { Asset, InstalledSoftware, PatchPilotDatabase, UpdateItem } from '../../shared/types/index.ts';
+import type { Asset, InstalledSoftware, PatchPulseDatabase, UpdateItem } from '../../shared/types/index.ts';
 import { PATCH_FEED_URLS } from '../../shared/update-sources/index.ts';
 import {
   doesAssetMatchAffectedProduct,
@@ -167,7 +167,7 @@ async function fetchJsonSafe(url: string, timeoutMs: number, signal?: AbortSigna
 }
 
 export async function enrichUpdatesWithEpss(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   signal?: AbortSignal
 ): Promise<{ enrichedCount: number; error: string | null }> {
   const cveSet = new Set<string>();
@@ -225,7 +225,7 @@ export async function enrichUpdatesWithEpss(
 }
 
 export async function enrichUpdatesWithNvdCvss(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   cveIds: string[],
   maxLookups?: number,
   signal?: AbortSignal
@@ -312,7 +312,7 @@ function inferCycleHintFromFleet(upd: UpdateItem, assets: Asset[]): string | nul
 }
 
 export async function enrichAdvisoriesWithFixedVersions(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   signal?: AbortSignal,
   maxOsvLookups = 25
 ): Promise<{ resolvedCount: number }> {
@@ -390,7 +390,7 @@ async function fetchMsrcCvrfDocument(releaseId: string, signal?: AbortSignal): P
 }
 
 function upsertMsrcKbRemediations(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   releaseId: string,
   releaseDate: string,
   doc: MsrcCvrfDocument
@@ -506,8 +506,8 @@ function upsertMsrcKbRemediations(
 }
 
 export async function syncThreatIntelFeeds(
-  db: PatchPilotDatabase,
-  assessFleet: (db: PatchPilotDatabase) => number,
+  db: PatchPulseDatabase,
+  assessFleet: (db: PatchPulseDatabase) => number,
   signal?: AbortSignal
 ) {
   let importedCount = 0;

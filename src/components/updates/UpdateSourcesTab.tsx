@@ -219,7 +219,7 @@ export function UpdateSourcesTab({
         : format === 'csv'
           ? 'text/csv;charset=utf-8;'
           : 'text/plain;charset=utf-8;';
-    const filename = `seefpatchpulse-update-sources.${format}`;
+    const filename = `patchpulse-update-sources.${format}`;
     downloadBlob(new Blob([content], { type: mime }), filename);
     onNotify?.(`Exported ${exportable.length} endpoint(s) to ${filename}.`);
   };

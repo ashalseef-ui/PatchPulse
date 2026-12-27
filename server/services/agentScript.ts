@@ -349,7 +349,7 @@ async function runPs(script, timeout = 25000) {
   let tempFile = null;
   let psArgs;
   if (script.length >= 12000) {
-    tempFile = path.join(os.tmpdir(), \`patchpilot-agent-\${crypto.randomUUID()}.ps1\`);
+    tempFile = path.join(os.tmpdir(), \`patchpulse-agent-\${crypto.randomUUID()}.ps1\`);
     fs.writeFileSync(tempFile, \`\\uFEFF\${script}\`, { encoding: 'utf8', mode: 0o600 });
     psArgs = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tempFile];
   } else {

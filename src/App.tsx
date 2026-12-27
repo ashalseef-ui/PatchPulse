@@ -260,7 +260,7 @@ export default function App() {
     void refreshWorkspaceIfStale(800);
   }, [hasWorkspace, activeView, assetsTab, updatesInitialTab, logsAuditTab, settingsTab, refreshWorkspaceIfStale]);
 
-  const SESSION_DRAFT_KEY = 'patchpilot_session_draft';
+  const SESSION_DRAFT_KEY = 'patchpulse_session_draft';
 
   const handleSignOut = useCallback(async () => {
     try { await api.logout(); } catch { /* clear local session regardless */ }
@@ -395,11 +395,11 @@ export default function App() {
     let startupEnabled = true;
     let confirmed = false;
     try {
-      startupEnabled = localStorage.getItem(`patchpilot_setup_startup_${tid}`) !== '0';
-      confirmed = localStorage.getItem(`patchpilot_setup_policy_${tid}`) === '1';
+      startupEnabled = localStorage.getItem(`patchpulse_setup_startup_${tid}`) !== '0';
+      confirmed = localStorage.getItem(`patchpulse_setup_policy_${tid}`) === '1';
       setWizardRunOnStartup(startupEnabled);
       setPolicyConfirmed(confirmed);
-      setChecklistDismissed(localStorage.getItem(`patchpilot_setup_checklist_hidden_${tid}`) === '1');
+      setChecklistDismissed(localStorage.getItem(`patchpulse_setup_checklist_hidden_${tid}`) === '1');
     } catch {
       startupEnabled = true;
     }
@@ -710,7 +710,7 @@ export default function App() {
                   onOpenSetupWizard={(step) => { setSetupWizardStep(step || 'policy'); setSetupWizardOpen(true); }}
                   onDismissChecklist={() => {
                     setChecklistDismissed(true);
-                    try { localStorage.setItem(`patchpilot_setup_checklist_hidden_${workspace.tenant.id}`, '1'); } catch { /* ignore */ }
+                    try { localStorage.setItem(`patchpulse_setup_checklist_hidden_${workspace.tenant.id}`, '1'); } catch { /* ignore */ }
                   }}
                   viewMode={overviewViewMode}
                   onChangeViewMode={setOverviewViewMode}
@@ -1053,12 +1053,12 @@ export default function App() {
             onToggleRunOnStartup={(enabled) => {
               setWizardRunOnStartup(enabled);
               try {
-                localStorage.setItem(`patchpilot_setup_startup_${workspace.tenant.id}`, enabled ? '1' : '0');
+                localStorage.setItem(`patchpulse_setup_startup_${workspace.tenant.id}`, enabled ? '1' : '0');
               } catch { /* ignore */ }
             }}
             onPolicyConfirmed={() => {
               setPolicyConfirmed(true);
-              try { localStorage.setItem(`patchpilot_setup_policy_${workspace.tenant.id}`, '1'); } catch { /* ignore */ }
+              try { localStorage.setItem(`patchpulse_setup_policy_${workspace.tenant.id}`, '1'); } catch { /* ignore */ }
             }}
             onClose={() => {
               setSetupWizardOpen(false);
@@ -1067,7 +1067,7 @@ export default function App() {
               setSetupWizardOpen(false);
               setPolicyConfirmed(true);
               try {
-                localStorage.setItem(`patchpilot_setup_policy_${workspace.tenant.id}`, '1');
+                localStorage.setItem(`patchpulse_setup_policy_${workspace.tenant.id}`, '1');
               } catch { /* ignore */ }
               navigateTo('assets');
               notify('Startup setup complete. Your workspace is ready for patch operations.');

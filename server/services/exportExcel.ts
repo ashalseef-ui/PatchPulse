@@ -1,4 +1,4 @@
-import type { PatchPilotDatabase } from '../../shared/types/index.ts';
+import type { PatchPulseDatabase } from '../../shared/types/index.ts';
 import { buildXlsxBuffer, type XlsxSheetInput } from './xlsxWriter.ts';
 
 const MAX_CELL_LENGTH = 32000;
@@ -61,12 +61,12 @@ function appendSheet(
  * Exports all non-secret PatchPulse database collections into a multi-sheet .xlsx workbook buffer.
  */
 export function buildFullDatabaseExcelBuffer(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   exportedBy: string
 ): { buffer: Buffer; filename: string; sheetCount: number } {
   const exportedAt = new Date().toISOString();
   const stamp = exportedAt.replace(/[:.]/g, '-').slice(0, 19);
-  const filename = `seefpatchpulse-full-backup-${stamp}.xlsx`;
+  const filename = `patchpulse-full-backup-${stamp}.xlsx`;
 
   const assetHostById = new Map(db.assets.map((a) => [a.id, a.hostname]));
   const wb: XlsxSheetInput[] = [];

@@ -9,7 +9,7 @@ import type {
   Asset,
   AssetHardwareDetails,
   CredentialRef,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
 } from '../../shared/types/index.ts';
 import type { DiscoveryResult } from '../adapters/types.ts';
 import type { CollectedSoftwareItem } from '../inventory/helpers.ts';
@@ -164,7 +164,7 @@ export function parseStoredVaultSecretPayload(
 }
 
 export function resolveVaultedCredentialContext(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId: string,
   credentialRefId: string | null | undefined
 ): VaultedCredentialContext | null {

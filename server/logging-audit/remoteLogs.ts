@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   Asset,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   RemotePcLogFileInfo,
   RemotePcLogFolderInfo,
 } from '../../shared/types/index.ts';
@@ -26,7 +26,7 @@ export type RemotePcLogCategory =
 export type RemotePcLogStatus = 'INFO' | 'WARN' | 'ERROR';
 
 export interface AppendRemotePcLogOptions {
-  db: PatchPilotDatabase;
+  db: PatchPulseDatabase;
   tenantId?: string;
   asset: Pick<Asset, 'id' | 'hostname' | 'ipAddresses'>;
   category: RemotePcLogCategory;
@@ -170,7 +170,7 @@ export function appendRemotePcLog(opts: AppendRemotePcLogOptions): string | null
 }
 
 export function listRemotePcLogs(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId?: string
 ): RemotePcLogFolderInfo[] {
   try {
@@ -231,7 +231,7 @@ export function listRemotePcLogs(
 }
 
 export function readRemotePcLogFile(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   folderName: string,
   filename: string,
   tenantId?: string

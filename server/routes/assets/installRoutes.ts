@@ -211,7 +211,7 @@ export function registerAssetInstallRoutes(router: Router): void {
         const resolvedTmpDir = path.resolve(os.tmpdir());
         const stagedPath = path.resolve(
           resolvedTmpDir,
-          `patchpilot-${crypto.randomUUID().slice(0, 8)}-${cleanName}`
+          `patchpulse-${crypto.randomUUID().slice(0, 8)}-${cleanName}`
         );
         if (!isPathWithinDir(resolvedTmpDir, stagedPath)) {
           throw new Error('Invalid MSI staging path.');

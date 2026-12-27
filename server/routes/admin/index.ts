@@ -123,7 +123,7 @@ export function createAdminRouter(): Router {
       persistDatabase();
 
       res.json({
-        filename: `seefpatchpulse-${reportType}-${new Date().toISOString().slice(0, 10)}.csv`,
+        filename: `patchpulse-${reportType}-${new Date().toISOString().slice(0, 10)}.csv`,
         csv: csvContent,
         rowCount: rows.length,
       });

@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import { createLiveDatabase } from '../server/storage/seed.ts';
 import { makeAsset, makeUser } from './helpers/testFixtures.ts';
 
-const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'seefpatchpulse-audit-test-'));
+const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'patchpulse-audit-test-'));
 const savedEnv = {
   PATCHPILOT_DATA_DIR: process.env.PATCHPILOT_DATA_DIR,
   PATCHPILOT_KEYS_FILE: process.env.PATCHPILOT_KEYS_FILE,
@@ -17,7 +17,7 @@ const savedEnv = {
 };
 
 process.env.PATCHPILOT_DATA_DIR = path.join(tmpRoot, 'data');
-process.env.PATCHPILOT_KEYS_FILE = path.join(tmpRoot, 'keys', '.patchpilot-keys.json');
+process.env.PATCHPILOT_KEYS_FILE = path.join(tmpRoot, 'keys', '.patchpulse-keys.json');
 process.env.PATCHPILOT_REQUIRE_AUTH = 'true';
 process.env.PATCHPILOT_ALLOW_SIGNUP = 'true';
 process.env.NODE_ENV = 'test';

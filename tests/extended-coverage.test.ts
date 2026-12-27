@@ -11,7 +11,7 @@ describe('Extended Coverage: Vault Rotation, Parsers, Reporting, Gates & SQLite 
   it('rotates vault master key atomically across tenants and blocks rotation when env-pinned', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-rotate-'));
     const keysFile = path.join(tmpDir, 'keys.json');
-    const sqliteFile = path.join(tmpDir, 'patchpilot.sqlite');
+    const sqliteFile = path.join(tmpDir, 'patchpulse.sqlite');
     const script = `
       import assert from 'node:assert/strict';
       const vault = await import('./server/security/vault.ts');
@@ -124,7 +124,7 @@ describe('Extended Coverage: Vault Rotation, Parsers, Reporting, Gates & SQLite 
     assert.equal(ad.extractCnFromDn('CN=WKSTN-01,OU=Workstations,DC=corp,DC=local'), 'WKSTN-01');
     const groupings = ad.extractAdGroupingDetails({
       distinguishedName: 'CN=SRV-APP01,OU=Finance,OU=Servers,DC=corp,DC=local',
-      memberOf: ['CN=SeefPatchPulse-Wave1,OU=Groups,DC=corp,DC=local'],
+      memberOf: ['CN=PatchPulse-Wave1,OU=Groups,DC=corp,DC=local'],
     });
     assert.ok(groupings.adDepartment !== null || groupings.adGroups.length >= 1);
     assert.equal(ad.isNonPatchablePeripheralHint('HP LaserJet Pro Printer', [9100]), true);
@@ -231,7 +231,7 @@ describe('Extended Coverage: Vault Rotation, Parsers, Reporting, Gates & SQLite 
 
     const agentSource = buildStandaloneAgentScript();
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-agent-syntax-'));
-    const agentFile = path.join(tmpDir, 'seefpatchpulse-agent.mjs');
+    const agentFile = path.join(tmpDir, 'patchpulse-agent.mjs');
     try {
       fs.writeFileSync(agentFile, agentSource, 'utf8');
       execFileSync(process.execPath, ['--check', agentFile], { stdio: 'pipe' });

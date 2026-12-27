@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-  Read-only Windows & Active Directory smoke test for SeefPatchPulse.
+  Read-only Windows & Active Directory smoke test for PatchPulse.
 
 .DESCRIPTION
   Run this on a Windows 10/11 or Windows Server host to verify:
     1. Node.js 26 LTS runtime, npm, and built production artifacts
     2. Local Windows inventory (CIM, HotFix, Uninstall registry, winget UTF-8)
-    3. Space-safe quoted process execution (matching SeefPatchPulse's Invoke-ProcBounded)
+    3. Space-safe quoted process execution (matching PatchPulse's Invoke-ProcBounded)
     4. Active Directory RootDSE / DirectorySearcher connectivity (optional)
     5. WinRM connectivity (optional -TargetHost)
     6. PowerShell AST self-check and script/artifact presence checks (-RepoRoot)
@@ -66,7 +66,7 @@ function Invoke-ProcBoundedTest([string]$exe, [string[]]$argList, [int]$timeoutM
   return [int]$p.ExitCode
 }
 
-Write-Host "=== SeefPatchPulse Windows & AD Smoke Test ===" -ForegroundColor Cyan
+Write-Host "=== PatchPulse Windows & AD Smoke Test ===" -ForegroundColor Cyan
 
 # 1. Runtime & Build Artifacts
 $nodeCmd = Get-Command node.exe -ErrorAction SilentlyContinue
@@ -79,7 +79,7 @@ if (-not $nodeCmd) {
   if ($major -ge 26) {
     Report 'PASS' "Node.js version ($verRaw)" 'Meets Node.js 26 LTS requirement.'
   } else {
-    Report 'FAIL' "Node.js version ($verRaw)" 'SeefPatchPulse requires Node.js 26 LTS or newer.'
+    Report 'FAIL' "Node.js version ($verRaw)" 'PatchPulse requires Node.js 26 LTS or newer.'
   }
 }
 
@@ -88,7 +88,7 @@ if ($npmCmd) { Report 'PASS' 'npm available' $npmCmd.Source }
 else { Report 'FAIL' 'npm available' 'npm.cmd not found in PATH.' }
 
 if ($RepoRoot -and (Test-Path -LiteralPath $RepoRoot)) {
-  foreach ($rel in @('install.bat', 'start-patchpilot.bat', 'dist-server\server.js', 'dist\index.html')) {
+  foreach ($rel in @('install.bat', 'start-patchpulse.bat', 'dist-server\server.js', 'dist\index.html')) {
     $full = Join-Path $RepoRoot $rel
     if (Test-Path -LiteralPath $full) {
       Report 'PASS' "Present: $rel"
@@ -110,7 +110,7 @@ if ($selfErrors -and $selfErrors.Count -gt 0) {
 }
 
 # 3. Space-in-path Invoke-ProcBounded quoting test
-$spaceDir = Join-Path $env:TEMP ('seefpatchpulse smoke dir ' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+$spaceDir = Join-Path $env:TEMP ('patchpulse smoke dir ' + [guid]::NewGuid().ToString('N').Substring(0, 6))
 try {
   New-Item -ItemType Directory -Path $spaceDir -Force | Out-Null
   $marker = Join-Path $spaceDir 'out file.txt'

@@ -1,4 +1,4 @@
-import type { Asset, PatchPilotDatabase } from '../../../shared/types/index.ts';
+import type { Asset, PatchPulseDatabase } from '../../../shared/types/index.ts';
 import { computeDashboardSummary } from '../../engine/reporting.ts';
 
 interface ReportCsvResult {
@@ -7,7 +7,7 @@ interface ReportCsvResult {
 }
 
 export function buildReportCsvData(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   reportType: string,
   filters?: Record<string, string>
 ): ReportCsvResult {

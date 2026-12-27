@@ -100,7 +100,7 @@ describe('Credentials Vault, Remote Safety & Update Sources', () => {
       assert.equal(isSafeRemoteHost(unsafeHost), false);
     }
 
-    assert.equal(isSafeRemoteUsername('patchpilot', false), true);
+    assert.equal(isSafeRemoteUsername('patchpulse', false), true);
     assert.equal(isSafeRemoteUsername('-oBatchMode=no', false), false);
     assert.equal(isSafeRemoteUsername('CORP\\svc-winrm', false), false);
     assert.equal(isSafeRemoteUsername('CORP\\gmsa-patch$', true), true);

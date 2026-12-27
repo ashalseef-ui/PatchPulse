@@ -1,6 +1,6 @@
 import os from 'node:os';
 import crypto from 'node:crypto';
-import type { Asset, InstalledSoftware, PatchPilotDatabase, ScanScope, UserAccount } from '../../shared/types/index.ts';
+import type { Asset, InstalledSoftware, PatchPulseDatabase, ScanScope, UserAccount } from '../../shared/types/index.ts';
 import { isLocalHostAsset, resolveAdapterForAsset } from '../adapters/index.ts';
 import {
   addActivityStep,
@@ -26,7 +26,7 @@ import { appendRemotePcLog } from '../patch-repo/index.ts';
 import { scanLivePendingUpdatesForAsset } from '../routes/assets/helpers.ts';
 
 interface InventoryScanBatchOptions {
-  db: PatchPilotDatabase;
+  db: PatchPulseDatabase;
   tenantId: string;
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>;
   targets: Asset[];

@@ -3,7 +3,7 @@ import type {
   Asset,
   AssetHardwareDetails,
   InstalledSoftware,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   SoftwareSourceCategory,
 } from '../../shared/types/index.ts';
 import { collectLocalHostInventory } from '../inventory/localHost.ts';
@@ -31,7 +31,7 @@ export interface HostTelemetryPayload {
 }
 
 function registerNewManagedAsset(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   now: string,
   fields: Pick<
     Asset,
@@ -74,7 +74,7 @@ function registerNewManagedAsset(
 }
 
 function replaceAssetSoftwareRows(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   assetId: string,
   rows: Omit<InstalledSoftware, 'id' | 'assetId' | 'installDate'>[],
   now: string
@@ -91,7 +91,7 @@ function replaceAssetSoftwareRows(
 }
 
 export async function discoverLiveLocalHost(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   targetAsset?: Asset
 ): Promise<{ asset: Asset; softwareCount: number; created: boolean }> {
   const now = new Date().toISOString();
@@ -149,7 +149,7 @@ export async function discoverLiveLocalHost(
 }
 
 export function upsertConnectorHostAsset(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   connectorId: string,
   site: string,
   telemetry: HostTelemetryPayload

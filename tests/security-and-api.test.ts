@@ -23,7 +23,7 @@ import {
 } from '../src/theme/themeConfig.ts';
 import { makeAsset, makeConnector, makeDomainHost, makeJob, makeSoftware } from './helpers/testFixtures.ts';
 
-const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'patchpilot-sec-test-'));
+const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'patchpulse-sec-test-'));
 const savedEnv = {
   PATCHPILOT_DATA_DIR: process.env.PATCHPILOT_DATA_DIR,
   PATCHPILOT_KEYS_FILE: process.env.PATCHPILOT_KEYS_FILE,
@@ -34,7 +34,7 @@ const savedEnv = {
 };
 
 process.env.PATCHPILOT_DATA_DIR = path.join(tmpRoot, 'data');
-process.env.PATCHPILOT_KEYS_FILE = path.join(tmpRoot, 'keys', '.patchpilot-keys.json');
+process.env.PATCHPILOT_KEYS_FILE = path.join(tmpRoot, 'keys', '.patchpulse-keys.json');
 delete process.env.PATCHPILOT_REQUIRE_AUTH;
 delete process.env.PATCHPILOT_ADMIN_PASSCODE;
 process.env.PATCHPILOT_ALLOW_SIGNUP = 'true';
@@ -367,7 +367,7 @@ describe('Security, Auth, Tenant Isolation, and HTTP APIs', () => {
     const createSshRes = await reqApi('/api/credentials', {
       method: 'POST', token: tenantAToken,
       body: {
-        name: 'Prod Linux Root Key', protocol: 'SSH Ed25519', username: 'patchpilot', port: 22,
+        name: 'Prod Linux Root Key', protocol: 'SSH Ed25519', username: 'patchpulse', port: 22,
         privilegeEscalation: 'sudo', scope: 'Production Linux Fleet', rotationIntervalDays: 90,
         secrets: { privateKeyPem: secretPrivateKey, escalationPassword: secretSudoPass },
       },

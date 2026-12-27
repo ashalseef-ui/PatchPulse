@@ -5,7 +5,7 @@ import type {
   Deployment,
   DeploymentTarget,
   MaintenanceWindow,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   UpdateItem,
 } from '../../shared/types/index.ts';
 import {
@@ -14,7 +14,7 @@ import {
 } from '../remote-scan/index.ts';
 
 export function resolveWindowsDeployCredentialContext(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId: string,
   asset: Asset,
   options?: {
@@ -71,7 +71,7 @@ export function checkAssetDiskPreHealth(
 }
 
 export function resolveConnectorForTargets(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   targets: DeploymentTarget[],
   assetById: Map<string, Asset>
 ): string {
@@ -135,7 +135,7 @@ export function orderAndBatchTargets(
 }
 
 export function pushJobEvent(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   jobId: string,
   deploymentId: string | null,
   assetId: string | null,
@@ -155,7 +155,7 @@ export function pushJobEvent(
 }
 
 export function applyTargetVerifiedSuccess(
-  _db: PatchPilotDatabase,
+  _db: PatchPulseDatabase,
   target: DeploymentTarget,
   asset: Asset,
   update: UpdateItem,
@@ -183,7 +183,7 @@ export function applyTargetVerifiedSuccess(
 }
 
 export function maybePauseForFailureThreshold(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   deployment: Deployment,
   jobId: string,
   asset: Asset,

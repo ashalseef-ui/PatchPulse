@@ -752,9 +752,9 @@ export function buildAppHandlers(ctx: {
       ctx.setPolicyConfirmed(false);
       ctx.setChecklistDismissed(false);
       try {
-        localStorage.removeItem(`patchpilot_setup_startup_${workspace.tenant.id}`);
-        localStorage.removeItem(`patchpilot_setup_policy_${workspace.tenant.id}`);
-        localStorage.removeItem(`patchpilot_setup_checklist_hidden_${workspace.tenant.id}`);
+        localStorage.removeItem(`patchpulse_setup_startup_${workspace.tenant.id}`);
+        localStorage.removeItem(`patchpulse_setup_policy_${workspace.tenant.id}`);
+        localStorage.removeItem(`patchpulse_setup_checklist_hidden_${workspace.tenant.id}`);
       } catch { /* ignore */ }
       await refreshWorkspace();
       notify(`Exported ${filename} (${sheets} sheets), cleared database, and removed ${res.cleanedPatchFiles} staged patch file(s).`);

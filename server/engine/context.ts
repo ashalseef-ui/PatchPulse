@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import type { PatchPilotDatabase } from '../../shared/types/index.ts';
+import type { PatchPulseDatabase } from '../../shared/types/index.ts';
 export { isAssetReachableAndFresh } from '../../shared/compliance.ts';
 export { appendAudit } from '../logging-audit/index.ts';
 import { hasVaultSecret } from '../security/vault.ts';
@@ -15,14 +15,14 @@ export const CREDENTIALS_REQUIRED_ERROR =
   'No credentials are configured. Add at least one credential profile with a saved secret in Credentials before running scans or other tasks.';
 
 export function hasUsableVaultCredentials(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId: string
 ): boolean {
   return (db.credentialRefs ?? []).some((c) => hasVaultSecret(c.vaultKeyId, tenantId));
 }
 
 export function requireVaultCredentials(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId: string,
   res: Response,
   opts?: { allowInline?: boolean }
@@ -37,7 +37,7 @@ export function requireVaultCredentials(
   return false;
 }
 
-export function getDatabase(): PatchPilotDatabase {
+export function getDatabase(): PatchPulseDatabase {
   return getTenantDatabase(getCurrentTenantId());
 }
 

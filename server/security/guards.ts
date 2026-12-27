@@ -331,7 +331,7 @@ export function getRuntimeGuardDiagnostics(): RuntimeGuardDiagnostics {
   const sqliteStable = nodeMajor >= 24;
   const sqlitePath = process.env.PATCHPILOT_SQLITE_FILE?.trim()
     ? path.resolve(process.cwd(), process.env.PATCHPILOT_SQLITE_FILE.trim())
-    : path.join(resolveGuardDataDir(), 'patchpilot.sqlite');
+    : path.join(resolveGuardDataDir(), 'patchpulse.sqlite');
 
   try {
     const db = openGuardDb();

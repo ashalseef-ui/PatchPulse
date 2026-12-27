@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import type { PatchPilotDatabase, PatchRepoHealth, UpdateItem } from '../../shared/types/index.ts';
+import type { PatchPulseDatabase, PatchRepoHealth, UpdateItem } from '../../shared/types/index.ts';
 import { formatByteSize } from '../../shared/patchRepoUtils.ts';
 
 const FORBIDDEN_EXACT_ROOTS = new Set(['/', '/var']);
@@ -111,7 +111,7 @@ export function getUpdateFolderRelativePath(update: UpdateItem | null | undefine
   return `${typeSeg}/${idSeg}`;
 }
 
-export function isUpdateFolderOrganizationEnabled(db: PatchPilotDatabase): boolean {
+export function isUpdateFolderOrganizationEnabled(db: PatchPulseDatabase): boolean {
   return Boolean(db.settings.organizeByUpdateFolders);
 }
 

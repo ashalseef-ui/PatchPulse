@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type {
   Asset,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   SoftwareSourceCategory,
   UninstallJob,
   UninstallTargetResult,
@@ -28,7 +28,7 @@ export {
 } from './uninstallHelpers.ts';
 
 export function createUninstallJob(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   input: {
     packageName: string;
     targetAssetIds: string[];
@@ -178,7 +178,7 @@ export function createUninstallJob(
 }
 
 export function approveUninstallJob(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   uninstallJobId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>
 ): UninstallJob {
@@ -224,7 +224,7 @@ export function approveUninstallJob(
 }
 
 export function cancelUninstallJob(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   uninstallJobId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>
 ): UninstallJob {

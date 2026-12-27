@@ -64,7 +64,7 @@ import {
 } from '../server/storage/index.ts';
 import { createLiveDatabase } from '../server/storage/seed.ts';
 import { closeSqlite } from '../server/storage/sqlite/db.ts';
-import type { AutoGroupRule, CredentialRef, DomainDiscoveredHost, PatchPilotDatabase } from '../shared/types/index.ts';
+import type { AutoGroupRule, CredentialRef, DomainDiscoveredHost, PatchPulseDatabase } from '../shared/types/index.ts';
 import {
   buildAutoGroupPreview,
   classifyEnvironmentCriticalityGroup,
@@ -196,7 +196,7 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
       rotatedAt: new Date().toISOString(),
       vaultKeyId: 'vk-a',
     };
-    const fakeDb = { credentialRefs: [credA, { ...credA, id: 'cred-b', name: 'Override' }] } as unknown as PatchPilotDatabase;
+    const fakeDb = { credentialRefs: [credA, { ...credA, id: 'cred-b', name: 'Override' }] } as unknown as PatchPulseDatabase;
 
     assert.deepEqual(resolveDiscoveryCredentialId(fakeDb, undefined), { credentialRefId: 'cred-a' });
     assert.deepEqual(resolveDiscoveryCredentialId(fakeDb, null), { credentialRefId: null });
@@ -228,7 +228,7 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
     assert.equal(failExec.ok, false);
     assert.equal(failExec.exitCode, 42);
     assert.equal(failExec.stderr, 'bad');
-    const missingExec = await safeExecFile('nonexistent-patchpilot-binary-xyz', []);
+    const missingExec = await safeExecFile('nonexistent-patchpulse-binary-xyz', []);
     assert.equal(missingExec.exitCode, 'ENOENT');
   });
 
@@ -762,7 +762,7 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
     assert.match(netProbeSrc, /credentialVerified:\s*isAuthError\s*\?\s*false\s*:\s*response\.statusCode\s*<\s*400\s*\?\s*true\s*:\s*undefined/, 'networkProbes.ts must not mark API tokens Verified on 404/429 or Failed on 5xx');
 
     const appActionsSrc = fs.readFileSync('src/utils/appActions.ts', 'utf8');
-    assert.ok(!appActionsSrc.includes('patchpilot_setup_dismissed_'), 'appActions.ts must clear patchpilot_setup_startup_ rather than stale key');
+    assert.ok(!appActionsSrc.includes('patchpulse_setup_dismissed_'), 'appActions.ts must clear patchpulse_setup_startup_ rather than stale key');
 
     for (const rel of [
       'server/remote-scan/windowsInventory.ts',
@@ -781,9 +781,9 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
         /New-CimSessionOption[^\n]*-(?:UseSsl|SkipCACheck|SkipCNCheck|SkipRevocationCheck)[^\n]*-Protocol\s+/i,
         `${rel} must not mix WSManParameterSet flags with -Protocol on New-CimSessionOption (PS 5.1 parameter-set error)`
       );
-      assert.doesNotMatch(src, /ProgramData['"]?\s*['"]?PatchPilot|\\PatchPilot\\tmp/i, `${rel} must not create persistent ProgramData\\PatchPilot folders on remote PCs`);
-      assert.doesNotMatch(src, /patchpilot-dep-/i, `${rel} must use neutral short temp directory names on remote PCs`);
-      assert.doesNotMatch(src, /\bPatchPilot(?:WUA|WGDep|Uninst|CimUn)_/i, `${rel} must use neutral short scheduled task names on remote PCs`);
+      assert.doesNotMatch(src, /ProgramData['"]?\s*['"]?PatchPulse|\\PatchPulse\\tmp/i, `${rel} must not create persistent ProgramData\\PatchPulse folders on remote PCs`);
+      assert.doesNotMatch(src, /patchpulse-dep-/i, `${rel} must use neutral short temp directory names on remote PCs`);
+      assert.doesNotMatch(src, /\bPatchPulse(?:WUA|WGDep|Uninst|CimUn)_/i, `${rel} must use neutral short scheduled task names on remote PCs`);
       assert.doesNotMatch(src, /\s\/l\*v\b|\s\/logpath:/i, `${rel} must not write installer log files onto remote PCs`);
     }
 

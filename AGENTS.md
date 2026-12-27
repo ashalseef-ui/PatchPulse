@@ -1,4 +1,4 @@
-# SeefPatchPulse v1.0.0 — AI & Contributor Guide
+# PatchPulse v1.0.0 — AI & Contributor Guide
 
 Read and follow this checklist strictly in order for every task: **complete Steps 1 & 2 before writing or modifying any code**, and **complete Step 3 after coding is finished** (before final verification).
 

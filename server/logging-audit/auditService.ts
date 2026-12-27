@@ -10,7 +10,7 @@ import {
 import type {
   AuditChainIntegrityReport,
   AuditEvent,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   UserAccount,
 } from '../../shared/types/index.ts';
 import { ensurePatchRepoDir, isPathWithinDir, resolvePatchRepoDir } from '../patch-repo/paths.ts';
@@ -105,7 +105,7 @@ export function computeAuditEventHash(
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
-function resolveAuditChainPath(db: PatchPilotDatabase, tenantId?: string, ensure = false): string | null {
+function resolveAuditChainPath(db: PatchPulseDatabase, tenantId?: string, ensure = false): string | null {
   try {
     const repoPath = db.settings?.localPatchRepoPath || './patch-repository';
     const hasCustomRepo = Boolean(repoPath && repoPath !== './patch-repository');
@@ -137,7 +137,7 @@ function resolveAuditChainPath(db: PatchPilotDatabase, tenantId?: string, ensure
   }
 }
 
-function getLastChainHashForFile(chainFile: string, db: PatchPilotDatabase): string {
+function getLastChainHashForFile(chainFile: string, db: PatchPulseDatabase): string {
   const cached = chainTailByFile.get(chainFile);
   if (cached) return cached;
   try {
@@ -158,7 +158,7 @@ function getLastChainHashForFile(chainFile: string, db: PatchPilotDatabase): str
   return db.auditLog[0]?.integrityHash || GENESIS_HASH;
 }
 
-export function resetAuditChainLedger(db: PatchPilotDatabase, tenantId?: string): void {
+export function resetAuditChainLedger(db: PatchPulseDatabase, tenantId?: string): void {
   const activeTenantId = tenantId || safeGetTenantId();
   const chainFile = resolveAuditChainPath(db, activeTenantId, false);
   if (!chainFile) return;
@@ -193,7 +193,7 @@ export function enrichAuditEvent(ev: AuditEvent): AuditEvent {
 }
 
 export function appendAudit(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
   action: string,
   targetType: string,
@@ -351,7 +351,7 @@ export function filterAuditEvents(
 }
 
 export function verifyAuditLogIntegrity(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId?: string
 ): AuditChainIntegrityReport {
   const activeTenantId = tenantId || safeGetTenantId();

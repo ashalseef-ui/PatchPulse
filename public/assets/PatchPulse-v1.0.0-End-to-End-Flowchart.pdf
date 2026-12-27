@@ -45,7 +45,7 @@ f
 Q
 q
 0.06 0.09 0.16 rg
-BT /F2 15 Tf 1 0 0 1 28 565 Tm (PatchPilot v1.0.0 - End-to-End Application Flowchart) Tj ET
+BT /F2 15 Tf 1 0 0 1 28 565 Tm (PatchPulse v1.0.0 - End-to-End Application Flowchart) Tj ET
 Q
 q
 0.39 0.45 0.55 rg
@@ -91,7 +91,7 @@ f
 Q
 q
 1 1 1 rg
-BT /F2 8.6 Tf 1 0 0 1 49.13 513 Tm (Open PatchPilot) Tj ET
+BT /F2 8.6 Tf 1 0 0 1 49.13 513 Tm (Open PatchPulse) Tj ET
 Q
 q
 0.8 0.84 0.88 rg
@@ -1228,7 +1228,7 @@ BT /F1 6.9 Tf 1 0 0 1 371 21.5 Tm (Downloads & Device Changes \(Gated\)) Tj ET
 Q
 q
 0.58 0.64 0.72 rg
-BT /F1 6.7 Tf 1 0 0 1 578.43 21.5 Tm (PatchPilot v1.0.0 End-to-End Reference  \267  Cancel keeps all selections intact) Tj ET
+BT /F1 6.7 Tf 1 0 0 1 578.43 21.5 Tm (PatchPulse v1.0.0 End-to-End Reference  \267  Cancel keeps all selections intact) Tj ET
 Q
 endstream
 endobj
@@ -1268,7 +1268,7 @@ f
 Q
 q
 0.06 0.09 0.16 rg
-BT /F2 15 Tf 1 0 0 1 28 565 Tm (PatchPilot v1.0.0 - Technical Lifecycle & Architecture) Tj ET
+BT /F2 15 Tf 1 0 0 1 28 565 Tm (PatchPulse v1.0.0 - Technical Lifecycle & Architecture) Tj ET
 Q
 q
 0.39 0.45 0.55 rg
@@ -2251,7 +2251,7 @@ BT /F2 6 Tf 1 0 0 1 666 155.5 Tm (Built-in node:sqlite \(WAL\)) Tj ET
 Q
 q
 0.2 0.25 0.33 rg
-BT /F1 5.9 Tf 1 0 0 1 666 143.5 Tm (Single file: patchpilot.sqlite) Tj ET
+BT /F1 5.9 Tf 1 0 0 1 666 143.5 Tm (Single file: patchpulse.sqlite) Tj ET
 Q
 q
 0.2 0.25 0.33 rg
@@ -2319,7 +2319,7 @@ BT /F1 6.1 Tf 1 0 0 1 438 69 Tm (\225 Native CSV & Excel \(XLSX\) compliance exp
 Q
 q
 0.39 0.45 0.55 rg
-BT /F1 6.7 Tf 1 0 0 1 28 21.5 Tm (PatchPilot v1.0.0  \267  Portable SQLite \(node:sqlite\)  \267  Zero external PDF dependencies) Tj ET
+BT /F1 6.7 Tf 1 0 0 1 28 21.5 Tm (PatchPulse v1.0.0  \267  Portable SQLite \(node:sqlite\)  \267  Zero external PDF dependencies) Tj ET
 Q
 q
 0.58 0.64 0.72 rg
@@ -2331,7 +2331,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
 endobj
 9 0 obj
-<< /Title (PatchPilot v1.0.0 End-to-End Flowchart) /Subject (Patch Management Workflow & Architecture) /Creator (PatchPilot) >>
+<< /Title (PatchPulse v1.0.0 End-to-End Flowchart) /Subject (Patch Management Workflow & Architecture) /Creator (PatchPulse) >>
 endobj
 xref
 0 10

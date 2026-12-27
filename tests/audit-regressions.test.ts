@@ -164,7 +164,7 @@ describe('Audit Regression & Hardening Coverage (P0–P2)', () => {
 
       // Corrupt backup config preserved and surfaced as failed
       const cfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-audit-cfg-'));
-      fs.writeFileSync(path.join(cfgDir, '.patchpilot-backup-config.json'), '{not-valid-json', 'utf8');
+      fs.writeFileSync(path.join(cfgDir, '.patchpulse-backup-config.json'), '{not-valid-json', 'utf8');
       const cfgRes = runIsolated(
         `
         import assert from 'node:assert/strict';

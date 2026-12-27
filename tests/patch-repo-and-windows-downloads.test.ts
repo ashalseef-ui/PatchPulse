@@ -64,7 +64,7 @@ describe('Patch Repository, Windows Downloads & Install Sequence', () => {
     }
     assert.equal(resolvePatchRepoDir('./patch-repository'), path.resolve(process.cwd(), './patch-repository'));
     assert.equal(resolvePatchRepoDir('/srv/patches'), '/srv/patches');
-    assert.equal(resolvePatchRepoDir('/var/lib/patchpilot-repo'), '/var/lib/patchpilot-repo');
+    assert.equal(resolvePatchRepoDir('/var/lib/patchpulse-repo'), '/var/lib/patchpulse-repo');
 
     const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-repo-safe-'));
     try {

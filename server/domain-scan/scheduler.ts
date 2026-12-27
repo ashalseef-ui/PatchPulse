@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { Asset, DomainDiscoveredHost, PatchPilotDatabase, UserAccount } from '../../shared/types/index.ts';
+import type { Asset, DomainDiscoveredHost, PatchPulseDatabase, UserAccount } from '../../shared/types/index.ts';
 import {
   addActivityStep,
   finishActivity,
@@ -42,7 +42,7 @@ interface AutoDiscoveryRunResult {
 }
 
 export function resolveDiscoveryCredentialId(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   requestedCredId: string | null | undefined
 ): { credentialRefId: string | null; error?: string } {
   if (requestedCredId === null) {
@@ -64,7 +64,7 @@ export function resolveDiscoveryCredentialId(
 }
 
 function enrollDiscoveredHost(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   _tenantId: string,
   host: DomainDiscoveredHost,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,

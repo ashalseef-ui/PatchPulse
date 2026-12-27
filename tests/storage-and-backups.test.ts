@@ -246,7 +246,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
 
   it('stores vault secrets exclusively in SQLite vault_entries, migrates legacy vault-store.json, guards corrupt keys, and isolates tenant deletes', () => {
     const dataDir = createTempDir('pp-vault-sqlite-');
-    const keysFile = path.join(dataDir, '.patchpilot-keys.json');
+    const keysFile = path.join(dataDir, '.patchpulse-keys.json');
     const legacyVaultFile = path.join(dataDir, 'vault-store.json');
 
     const writeRes = runIsolatedNodeScript(
@@ -541,7 +541,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         assert.equal(preview.counts.credentials, 1);
         assert.equal(preview.counts.deployments, 1);
 
-        assert.throws(() => resolveSafeBackupFile('../.patchpilot-keys.json'), /Invalid backup/i);
+        assert.throws(() => resolveSafeBackupFile('../.patchpulse-keys.json'), /Invalid backup/i);
         assert.throws(() => deleteLocalBackupArchive('../../etc/passwd'), /Invalid backup/i);
 
         const badKdf1 = JSON.parse(rawText); badKdf1.kdf.N = 16385;
@@ -553,10 +553,10 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         const badTag = JSON.parse(rawText); badTag.tag = Buffer.alloc(12).toString('base64');
         assert.throws(() => previewEncryptedBackup({ archiveContent: JSON.stringify(badTag), filename: 'b4.ppbackup', passphrase: 'CorrectHorseBatteryStaple!' }), /cryptographic header lengths are invalid/i);
 
-        const symlinkName = 'patchpilot-symlink-test.ppbackup';
+        const symlinkName = 'patchpulse-symlink-test.ppbackup';
         const symlinkPath = path.join(process.env.PATCHPILOT_DATA_DIR!, 'backups', symlinkName);
         try {
-          fs.symlinkSync(path.join(process.env.PATCHPILOT_DATA_DIR!, '.patchpilot-keys.json'), symlinkPath);
+          fs.symlinkSync(path.join(process.env.PATCHPILOT_DATA_DIR!, '.patchpulse-keys.json'), symlinkPath);
           assert.throws(() => resolveSafeBackupFile(symlinkName), /not found/i);
           assert.throws(() => deleteLocalBackupArchive(symlinkName), /not found/i);
           fs.unlinkSync(symlinkPath);
@@ -571,8 +571,8 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         NODE_ENV: 'test',
         PATCHPILOT_REQUIRE_AUTH: 'false',
         PATCHPILOT_DATA_DIR: dataDir,
-        PATCHPILOT_SQLITE_FILE: path.join(dataDir, 'patchpilot.sqlite'),
-        PATCHPILOT_KEYS_FILE: path.join(dataDir, '.patchpilot-keys.json'),
+        PATCHPILOT_SQLITE_FILE: path.join(dataDir, 'patchpulse.sqlite'),
+        PATCHPILOT_KEYS_FILE: path.join(dataDir, '.patchpulse-keys.json'),
         TEST_EXT_DIR: extDir,
         TEST_EXPORT_PATH: exportPath,
       }
@@ -606,8 +606,8 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         NODE_ENV: 'test',
         PATCHPILOT_REQUIRE_AUTH: 'false',
         PATCHPILOT_DATA_DIR: freshDataDir,
-        PATCHPILOT_SQLITE_FILE: path.join(freshDataDir, 'patchpilot.sqlite'),
-        PATCHPILOT_KEYS_FILE: path.join(freshDataDir, '.patchpilot-keys.json'),
+        PATCHPILOT_SQLITE_FILE: path.join(freshDataDir, 'patchpulse.sqlite'),
+        PATCHPILOT_KEYS_FILE: path.join(freshDataDir, '.patchpulse-keys.json'),
         TEST_BACKUP_FILE: exportPath,
       }
     );

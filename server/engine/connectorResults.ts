@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import os from 'node:os';
-import type { Deployment, PatchPilotDatabase, UserAccount } from '../../shared/types/index.ts';
+import type { Deployment, PatchPulseDatabase, UserAccount } from '../../shared/types/index.ts';
 import { isLocalHostAsset, resolveAdapterForAsset } from '../adapters/index.ts';
 import { assessAllAssetsAgainstUpdates } from '../feeds/index.ts';
 import {
@@ -25,8 +25,8 @@ import { applyConnectorRollbackResult } from './rollback/index.ts';
 export { executeDeploymentRollback, rollbackDeployment } from './rollback/index.ts';
 
 export function applyConnectorJobResult(
-  db: PatchPilotDatabase,
-  job: PatchPilotDatabase['jobs'][number],
+  db: PatchPulseDatabase,
+  job: PatchPulseDatabase['jobs'][number],
   status: 'Completed' | 'Failed',
   summary: string
 ): void {
@@ -166,7 +166,7 @@ export function applyConnectorJobResult(
 }
 
 export async function verifyRebootedDeployment(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   deploymentId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
   options?: {
