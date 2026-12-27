@@ -69,7 +69,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
   {
     term: 'Update Sources & Firewall Allowlist',
     category: 'Updates & Threat Intel',
-    summary: 'Central registry of every threat feed, Microsoft Update Catalog, Windows, M365, Edge, Defender, and CRL endpoint.',
+    summary: 'Central registry of every OS threat feed, Microsoft Update Catalog, Windows OS, Defender, and CRL endpoint.',
     details: 'Located under Patches → Storage & Sources → Update Sources. Lets you verify live HTTPS links, export TXT/CSV/JSON domain allowlists for proxy/firewall teams, and add custom approved vendor update hosts.',
   },
   {
@@ -105,7 +105,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
   {
     term: 'Direct Deployments, Failure Types & Readiness Checks',
     category: 'Deployment & Governance',
-    summary: 'Pre-flight reachability, Wake-on-LAN, separated failure reasons, BitLocker BIOS gates, and explicit Unverified / Not executed outcomes.',
+    summary: 'Pre-flight reachability, Wake-on-LAN, separated failure reasons, and explicit Unverified / Not executed outcomes.',
     details: 'Before execution, SeefPatchPulse checks transport support (unsupported targets record Not executed, never Compliant), offers Wake-on-LAN with a 3-minute wait (marking timeouts as Failed: Wake timeout), and re-checks approved unexpired exclusions. Failures are separated into Auth Failed (2-attempt login cap), Safety Failed (pre-check retry limit or disk blocker), Exec Failed (install, rollback, or verification error), and Failed: Wake timeout. SeefPatchPulse never auto-retries after Auth Failed or Safety Failed, and offers Retry / Rollback only for Exec Failed outcomes. If saving a finished result fails, it is held as Unsaved for a save-only retry that never re-runs device changes.',
   },
   {
@@ -124,13 +124,13 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     term: 'Patch Impact & Reboot Estimator',
     category: 'Deployment & Governance',
     summary: 'Pre-deploy calculator shown when opening an update or scheduling a deployment.',
-    details: 'Estimates total local payload transfer size, reachable vs. offline targets, reboot wave counts, estimated duration range, approval tier (Standard vs. Dual-Control), and pre-flight warnings (low disk space, missing prerequisites, BitLocker/backup or restore-point requirements) before you queue changes.',
+    details: 'Estimates total local payload transfer size, reachable vs. offline targets, reboot wave counts, estimated duration range, approval tier (Standard vs. Dual-Control), and pre-flight warnings (low disk space, missing prerequisites, or restore-point requirements) before you queue changes.',
   },
   {
-    term: 'Pre-Patch Restore Point & BitLocker Safeguard',
+    term: 'Pre-Patch Restore Point Safeguard',
     category: 'Deployment & Governance',
-    summary: 'Creates a Windows System Restore checkpoint and optionally suspends BitLocker for 1 reboot before risky OS, driver, or firmware changes.',
-    details: 'Configured under Settings → Policy & Safety (or triggered manually on a Windows endpoint under Hardware & Drivers). Before installation, SeefPatchPulse creates a local restore point (Checkpoint-Computer) and safely suspends BitLocker protection for 1 reboot cycle on BIOS/Firmware rollouts.',
+    summary: 'Creates a Windows System Restore checkpoint before deploying OS patches to Windows endpoints.',
+    details: 'Configured under Settings → Policy & Safety (or triggered manually on a Windows endpoint under Hardware & Drivers). Before installing OS updates, SeefPatchPulse reuses a recent checkpoint or creates a local restore point (Checkpoint-Computer).',
   },
   {
     term: 'Post-Patch Reboot Orchestration',
@@ -208,8 +208,8 @@ export function buildTutorialSteps(
         { action: 'Inspect collected software, patches & hardware specs', detail: 'Inside any device drawer, open "Hardware & Drivers", "Software", and "Installed Patches" to review CPU, RAM, disks, BIOS, installed programs, and missing Windows updates.' },
       ],
       keyOutputs: [
-        'Real OS/firmware, hardware, BIOS, driver, SMART health, and KB data (never placeholder specs)',
-        'Complete Software Catalog across HKLM/HKCU/HKU Registry, Store/Appx, winget, dpkg, rpm, and hotfixes',
+        'Real OS, hardware, BIOS, driver, SMART health, and KB read-only inventory (never placeholder specs)',
+        'Complete read-only Software Catalog across HKLM/HKCU/HKU Registry, Store/Appx, winget, dpkg, rpm, and hotfixes (no online driver/BIOS/3rd-party update checks)',
       ],
       completed: scannedAssetsCount > 0 || workspace.installedSoftware.length > 0,
       statusSummary: scannedAssetsCount > 0 ? `${scannedAssetsCount}/${workspace.assets.length} scanned · ${workspace.installedSoftware.length} software items` : 'Devices have not been scanned for software yet',
@@ -218,18 +218,18 @@ export function buildTutorialSteps(
     {
       id: 'feeds',
       number: 4,
-      title: 'Run Threat Check & Match Advisories',
+      title: 'Run Threat Check & Match OS Advisories',
       shortTitle: 'Threat Check',
       Icon: PackageCheck,
-      definition: 'Running a Threat Check fetches live vulnerability advisories from CISA KEV, Microsoft MSRC, FIRST EPSS, and NVD CVSS, then automatically correlates them against every asset’s collected software and OS versions.',
-      whyItMatters: 'This is the step that turns raw software lists into actionable patch intelligence—telling you which CVEs, KBs, or package upgrades apply to which specific devices.',
+      definition: 'Running a Threat Check fetches live OS vulnerability advisories from CISA KEV, Microsoft MSRC, FIRST EPSS, and NVD CVSS, then automatically correlates them against every asset’s operating system version.',
+      whyItMatters: 'This is the step that turns OS version inventory into actionable patch intelligence—telling you which OS CVEs and KBs apply to which specific devices.',
       steps: [
-        { action: 'Run Threat Check from Overview or Patches', detail: 'Click "Run Threat Check" on Overview or inside Patches to sync CISA KEV, MSRC, EPSS, and CVSS feeds and refresh matches against collected inventory without sweeping devices.' },
-        { action: 'Optionally import custom vendor advisories', detail: 'Use "Import Advisory" for internal applications, network appliance firmware, or vendor-specific bulletins not covered by public feeds.' },
+        { action: 'Run Threat Check from Overview or Patches', detail: 'Click "Run Threat Check" on Overview or inside Patches to sync OS advisories from CISA KEV, MSRC, EPSS, and CVSS feeds and refresh matches against collected OS versions without sweeping devices.' },
+        { action: 'Optionally import custom OS advisories', detail: 'Use "Import Advisory" for OS-specific bulletins not covered by public feeds. Hardware driver, BIOS/firmware, and third-party application updates are disabled.' },
       ],
       keyOutputs: [
-        'Live Windows Update / WinGet findings and threat feeds populate the Advisory Catalog automatically',
-        'Required Patches ("Collect Required Patches") and Device Drawer "Download Missing" enable right after scanning',
+        'Live Windows Update OS patch findings and OS threat feeds populate the Advisory Catalog automatically',
+        'Required OS Patches ("Collect Required Patches") and Device Drawer "Download OS Patches" enable right after scanning',
       ],
       completed: workspace.updates.length > 0,
       statusSummary: workspace.updates.length > 0 ? `${workspace.updates.length} advisories · ${applicablePairsCount} applicable matches` : 'No vulnerability feeds synced yet',
@@ -273,9 +273,9 @@ export function buildTutorialSteps(
       definition: 'Stage SHA-256 verified installers under Patches → Storage & Sources and deploy updates directly to all eligible devices or a selected subset — no mode lock to unlock first.',
       whyItMatters: 'You can prepare downloads and inspect devices freely, while every install, uninstall, deployment, or rollback prompts for credentials and records a complete audit trail.',
       steps: [
-        { action: 'Review policy safeguards & impact estimates before scheduling', detail: 'Under Settings → Policy & Safety, enable Windows System Restore checkpoints, 1-reboot BitLocker suspension for BIOS/firmware updates, and default Post-Patch Reboot policy. When opening an update or scheduling a deployment, review the Patch Impact & Reboot Estimate (transfer size, duration, reboot waves, and safety warnings) first.' },
-        { action: 'Stage OS patches and drivers separately (with existing-file pre-check)', detail: 'In a device’s Updates tab or under Patches, OS Patches and Drivers show item sizes plus total size on top and download separately with an inline progress bar. Before downloading, SeefPatchPulse checks local storage for existing files and disables the download button once everything in that category is stored.' },
-        { action: 'Deploy from local storage & orchestrate post-patch reboots', detail: 'The Patch button only activates after an update’s verified file is stored locally (never online). Click Deploy Update, confirm credentials in the popup so endpoints install from local storage and record restore-point/BitLocker safeguards, and when endpoints report Reboot required, launch Staggered, Immediate, or Verify-Only reboot orchestration directly from Deployment Details.' },
+        { action: 'Review policy safeguards & impact estimates before scheduling', detail: 'Under Settings → Policy & Safety, enable Windows System Restore checkpoints and default Post-Patch Reboot policy. When opening an update or scheduling a deployment, review the Patch Impact & Reboot Estimate (transfer size, duration, reboot waves, and safety warnings) first.' },
+        { action: 'Stage OS patches locally (with existing-file pre-check)', detail: 'In a device’s Updates tab or under Patches, missing OS patches show item sizes plus total size on top and download with an inline progress bar. Before downloading, SeefPatchPulse checks local storage for existing files and disables the download button once everything is stored.' },
+        { action: 'Deploy from local storage & orchestrate post-patch reboots', detail: 'The Patch button only activates after an OS patch’s verified file is stored locally (never online). Click Deploy Update, confirm credentials in the popup so endpoints install from local storage and record restore-point safeguards, and when endpoints report Reboot required, launch Staggered, Immediate, or Verify-Only reboot orchestration directly from Deployment Details.' },
       ],
       keyOutputs: [
         'Change-controlled rollouts with pre-update backups and audit trail',

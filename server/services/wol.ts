@@ -1,6 +1,6 @@
 import dgram from 'node:dgram';
 
-export interface WolResult {
+interface WolResult {
   mac: string;
   success: boolean;
   error?: string;

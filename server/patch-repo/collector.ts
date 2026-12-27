@@ -18,13 +18,11 @@ import { PATCH_FEED_URLS } from '../../shared/update-sources/index.ts';
 import { WORKFLOW_LIMITS } from '../../shared/workflowLimits.ts';
 import {
   extractKbNumber,
-  getDriverCatalogQueries,
   isLinuxOnlyUpdate,
   probeMsCatalogPackageSize,
   probeRemotePackageSize,
   resolveAndDownloadFromMsCatalog,
   streamHttpsDownloadToDisk,
-  tryWingetDownload,
   type CatalogDownloadOutcome,
   type RemoteSizeProbeResult,
   type StreamedDownloadResult,
@@ -182,7 +180,7 @@ function writeUpdateFolderManifest(
       : '',
     '',
     'Instructions:',
-    'Place the official Windows installer (.msu, .cab, .msi, .exe, .msix, .zip, .bin) inside',
+    'Place the official Windows OS update package (.msu, .cab, .msi, .exe, .zip) inside',
     'this folder and click "Scan Local Folder" in SeefPatchPulse -> Patches -> Storage & Sources.',
   ].filter((l) => l !== '');
   fs.writeFileSync(path.join(targetDir, 'README_PATCH_INFO.txt'), `${lines.join('\n')}\n`, 'utf8');
@@ -280,17 +278,6 @@ export interface CollectRequiredPatchesOptions {
       getFreeBytes?: (dir: string) => number | null;
     }
   ) => Promise<StreamedDownloadResult>;
-  wingetDownloader?: (
-    upd: UpdateItem,
-    destDir: string
-  ) => Promise<{
-    ok: boolean;
-    filename?: string;
-    filePath?: string;
-    sizeBytes?: number;
-    sha256?: string;
-    reason?: string;
-  }>;
 }
 
 function buildPreflightAlerts(items: PatchDownloadPreflight['items']) {
@@ -567,7 +554,7 @@ export function preflightPatchDownload(
 
 /**
  * Async preflight wrapper that verifies real package sizes before download via HTTPS HEAD
- * (for direct URLs) or Microsoft Update Catalog size listings (for Windows KBs/drivers).
+ * (for direct URLs) or Microsoft Update Catalog size listings (for Windows OS KBs).
  */
 export async function verifyPatchDownloadPreflight(
   db: PatchPilotDatabase,
@@ -727,9 +714,6 @@ export async function collectRequiredPatchesToRepo(
   const useFolders = isUpdateFolderOrganizationEnabled(db);
   const catalogFn = options?.msCatalogDownloader ?? resolveAndDownloadFromMsCatalog;
   const urlFn = options?.urlDownloader ?? streamHttpsDownloadToDisk;
-  const wingetFn =
-    options?.wingetDownloader ??
-    ((u: UpdateItem, dir: string) => tryWingetDownload(u, db.installedSoftware, dir));
 
   let alreadyStagedCount = 0;
   let downloadedCount = 0;
@@ -776,7 +760,7 @@ export async function collectRequiredPatchesToRepo(
       skippedLinuxCount++;
       skippedLinuxIds.push(upd.externalId);
       notes.push(
-        `Skipped Linux package ${upd.externalId} (auto-download is configured for Windows KBs, drivers, firmware, and third-party installers only).`
+        `Skipped Linux package ${upd.externalId} (auto-download is configured for Windows OS updates and KBs only).`
       );
       options?.onProgress?.({
         phase: 'checking',
@@ -920,11 +904,7 @@ export async function collectRequiredPatchesToRepo(
     }
     const willAttemptDownload =
       Boolean(upd.downloadUrl?.trim()) ||
-      (!options?.skipNetworkLookups &&
-        (Boolean(extractKbNumber(upd)) ||
-          upd.updateType === 'Driver' ||
-          (upd.updateType === 'Application Update' &&
-            (process.platform === 'win32' || Boolean(options?.wingetDownloader)))));
+      (!options?.skipNetworkLookups && Boolean(extractKbNumber(upd)));
 
     if (willAttemptDownload) {
       if (!batchSpaceChecked) {
@@ -1082,84 +1062,6 @@ export async function collectRequiredPatchesToRepo(
       notes.push(catRes.reason || `Could not auto-download ${kbCode} from Microsoft Update Catalog.`);
     }
 
-    if (upd.updateType === 'Driver' && !options?.skipNetworkLookups) {
-      const driverQueries = getDriverCatalogQueries(upd, affectedAssets);
-      let driverDownloaded = false;
-      for (const dq of driverQueries) {
-        if (options?.signal?.aborted) break;
-        const catRes = await catalogFn(dq, targetDir, affectedAssets, { requireKbMatch: false });
-        if (catRes.ok && catRes.downloaded) {
-          recordStagedArtifact(db, upd, folderRel, {
-            filename: sanitizePatchFilename(catRes.downloaded.filename),
-            filePath: catRes.downloaded.filePath,
-            sizeBytes: catRes.downloaded.sizeBytes,
-            sha256: catRes.downloaded.sha256,
-            sourceType: 'MS Update Catalog',
-            sourceUrl: catRes.downloaded.finalUrl,
-          });
-          options?.onCheckpoint?.();
-          downloadedCount++;
-          driverDownloaded = true;
-          notes.push(
-            `Downloaded driver ${catRes.downloaded.filename} for ${upd.externalId} (${catRes.matchedTitle || dq}) from Microsoft Update Catalog.`
-          );
-          break;
-        }
-      }
-      if (driverDownloaded) {
-        options?.onProgress?.({
-          phase: 'downloading',
-          current: idx + 1,
-          total,
-          externalId: upd.externalId,
-          label: `Downloaded driver for ${upd.externalId} (${idx + 1}/${total})`,
-        });
-        continue;
-      }
-      if (driverQueries.length > 0) {
-        notes.push(
-          `No direct driver package found on Microsoft Update Catalog for ${upd.externalId}; save a vendor HTTPS download URL or place the installer in ${folderRel || 'repo root'}.`
-        );
-      }
-    }
-
-    if (
-      upd.updateType === 'Application Update' &&
-      !options?.skipNetworkLookups &&
-      (process.platform === 'win32' || options?.wingetDownloader)
-    ) {
-      const wgRes = await wingetFn(upd, targetDir);
-      if (wgRes.ok && wgRes.filename && wgRes.filePath && wgRes.sizeBytes && wgRes.sha256) {
-        recordStagedArtifact(db, upd, folderRel, {
-          filename: sanitizePatchFilename(wgRes.filename),
-          filePath: wgRes.filePath,
-          sizeBytes: wgRes.sizeBytes,
-          sha256: wgRes.sha256,
-          sourceType: 'Winget Collect',
-          sourceUrl: null,
-        });
-        options?.onCheckpoint?.();
-        downloadedCount++;
-        notes.push(
-          `Downloaded third-party installer ${wgRes.filename} for ${upd.externalId} via Windows Package Manager (winget).`
-        );
-        options?.onProgress?.({
-          phase: 'downloading',
-          current: idx + 1,
-          total,
-          externalId: upd.externalId,
-          label: `Downloaded ${wgRes.filename} (${idx + 1}/${total})`,
-        });
-        continue;
-      }
-      if (wgRes.reason) notes.push(wgRes.reason);
-    }
-
-    if (upd.updateType === 'Firmware' && !upd.downloadUrl?.trim()) {
-      notes.push(
-        `Firmware update ${upd.externalId} needs a direct vendor HTTPS download URL (or manual file in ${folderRel || 'repo root'}).`
-      );
-    }
     awaitingManualIds.push(upd.externalId);
     options?.onProgress?.({
       phase: 'downloading',

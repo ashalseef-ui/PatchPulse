@@ -13,7 +13,7 @@ export function ImportUpdateModal({
 }) {
   const [extId, setExtId] = useState('');
   const [title, setTitle] = useState('');
-  const [uType, setUType] = useState<UpdateType>('Application Update');
+  const [uType, setUType] = useState<UpdateType>('OS Patch');
   const [vendor, setVendor] = useState('');
   const [sev, setSev] = useState<Severity>('Important');
   const [cvss, setCvss] = useState('7.5');
@@ -50,7 +50,7 @@ export function ImportUpdateModal({
             aria-label="Update ID"
             value={extId}
             onChange={(e) => setExtId(e.target.value)}
-            placeholder="Update ID (e.g. FIREFOX-133.0.3)"
+            placeholder="Update ID (e.g. KB5048654)"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono"
           />
           <input
@@ -68,9 +68,6 @@ export function ImportUpdateModal({
               className="rounded-lg border border-slate-300 px-2.5 py-2"
             >
               <option value="OS Patch">OS Patch</option>
-              <option value="Application Update">Application Update</option>
-              <option value="Driver">Driver</option>
-              <option value="Firmware">Firmware</option>
             </select>
             <select
               aria-label="Severity"

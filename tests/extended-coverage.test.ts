@@ -246,7 +246,9 @@ describe('Extended Coverage: Vault Rotation, Parsers, Reporting, Gates & SQLite 
     const deployPs = buildRemoteWindowsDeployPsScript();
     assert.ok(deployPs.includes('\'"\' + $wrapFile + \'"\''));
     assert.equal(deployPs.includes("'\\\"' + $wrapFile + '\\\"'"), false);
-    assert.ok(deployPs.includes('pnputil.exe -i -a'));
+    assert.equal(deployPs.includes('pnputil.exe'), false);
+    assert.equal(deployPs.includes('winget.exe'), false);
+    assert.ok(deployPs.includes("Type='Software'"));
 
     const verifyPs = buildRemoteWindowsVerifyPsScript();
     assert.ok(verifyPs.includes("Get-WmiObject -Class 'Win32_OperatingSystem'"));

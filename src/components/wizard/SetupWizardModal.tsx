@@ -62,13 +62,9 @@ export function SetupWizardModal({
   const completedCount = steps.filter((s) => s.complete).length;
 
   const [stepId, setStepId] = useState<WizardStepId>(initialStep);
-  const [skippedStepIds, setSkippedStepIds] = useState<string[]>(
-    () => workspace.wizardProgress?.skippedStepIds || []
-  );
+  const skippedStepIds = workspace.wizardProgress?.skippedStepIds || [];
   const stepIndex = Math.max(0, steps.findIndex((s) => s.id === stepId));
   const currentStep = steps[stepIndex] || steps[0];
-
-  const hasUsableCredentials = workspace.credentialRefs.some((c) => c.secretPresent !== false);
 
   const persistProgress = useCallback(
     async (
@@ -115,31 +111,12 @@ export function SetupWizardModal({
     contentScrollRef.current?.scrollTo({ top: 0 });
   }, [stepId]);
 
-  const goToIndex = (nextIdx: number, markSkippedId?: WizardStepId) => {
+  const goToIndex = (nextIdx: number) => {
     setInlineError(null);
     const bounded = Math.max(0, Math.min(steps.length - 1, nextIdx));
     const nextStep = steps[bounded].id;
-    const nextSkipped = markSkippedId
-      ? Array.from(new Set([...skippedStepIds, markSkippedId]))
-      : skippedStepIds;
-    if (markSkippedId) setSkippedStepIds(nextSkipped);
-    const skippingCreds = markSkippedId === 'credentials' && !hasUsableCredentials;
-    if (skippingCreds) {
-      onNotify('Credentials Pending — continuing to Discover & Group. Scans stay blocked until a credential is saved.');
-    }
     setStepId(nextStep);
-    void persistProgress(
-      nextStep,
-      nextSkipped,
-      null,
-      skippingCreds ? true : hasUsableCredentials ? false : undefined
-    );
-  };
-
-  const handleSaveAndExit = async () => {
-    await persistProgress(currentStep.id, skippedStepIds);
-    onNotify(`Setup progress saved at step ${stepIndex + 1} (${currentStep.shortLabel}).`);
-    onClose();
+    void persistProgress(nextStep, skippedStepIds);
   };
 
   const handleSavePolicyAndNext = async () => {
@@ -382,9 +359,7 @@ export function SetupWizardModal({
                 workspace={workspace}
                 isAdmin={isAdmin}
                 canOperate={canOperate}
-                onClose={onClose}
                 onRefreshWorkspace={onRefreshWorkspace}
-                onNavigate={onNavigate}
                 onNotify={onNotify}
                 onInlineError={setInlineError}
               />
@@ -418,14 +393,6 @@ export function SetupWizardModal({
                   <span>Back</span>
                 </button>
               )}
-              <button
-                type="button"
-                disabled={navLocked}
-                onClick={() => void handleSaveAndExit()}
-                className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 disabled:opacity-40 whitespace-nowrap"
-              >
-                Save &amp; exit
-              </button>
 
               {onToggleRunOnStartup && (
                 <label className="md:hidden inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
@@ -448,49 +415,29 @@ export function SetupWizardModal({
               )}
 
               {currentStep.id === 'policy' && (
-                <>
-                  <button
-                    type="button"
-                    disabled={savingPolicy}
-                    onClick={() => goToIndex(stepIndex + 1, 'policy')}
-                    className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 disabled:opacity-40 whitespace-nowrap"
-                  >
-                    Skip
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingPolicy}
-                    onClick={handleSavePolicyAndNext}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap"
-                  >
-                    <span>
-                      {savingPolicy ? 'Saving…' : isAdmin ? 'Save & Continue' : 'Continue'}
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </>
+                <button
+                  type="button"
+                  disabled={savingPolicy}
+                  onClick={handleSavePolicyAndNext}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap"
+                >
+                  <span>
+                    {savingPolicy ? 'Saving…' : isAdmin ? 'Save & Continue' : 'Continue'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               )}
 
               {currentStep.id === 'credentials' && (
-                <>
-                  <button
-                    type="button"
-                    disabled={navLocked}
-                    onClick={() => goToIndex(stepIndex + 1, 'credentials')}
-                    className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
-                  >
-                    Skip
-                  </button>
-                  <button
-                    type="button"
-                    disabled={navLocked}
-                    onClick={() => goToIndex(stepIndex + 1)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-                  >
-                    <span>Continue</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </>
+                <button
+                  type="button"
+                  disabled={navLocked}
+                  onClick={() => goToIndex(stepIndex + 1)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  <span>Continue</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               )}
 
               {currentStep.id === 'discover' && (

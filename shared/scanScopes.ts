@@ -59,11 +59,11 @@ export const SCAN_SCOPES: ScanScopeDefinition[] = [
   },
   {
     id: 'pending_updates',
-    title: 'Pending Windows Updates (WUA / WinGet)',
-    shortLabel: 'Pending Updates',
+    title: 'Pending Windows OS Updates (WUA)',
+    shortLabel: 'Pending OS Updates',
     badge: 'Live WUA',
     badgeTone: 'warning',
-    description: 'Queries Windows Update Agent and WinGet for currently pending OS patches, driver updates, and reboot required flags.',
+    description: 'Queries Windows Update Agent for currently pending OS patches, security fixes, and reboot required flags.',
     approxDuration: '~20-45s',
     requiresCredentials: true,
     requiresNetworkProbe: true,
@@ -80,10 +80,6 @@ export const SCAN_SCOPES: ScanScopeDefinition[] = [
     requiresNetworkProbe: false,
   },
 ];
-
-export function getScanScopeDefinition(scope: ScanScope = 'all'): ScanScopeDefinition {
-  return SCAN_SCOPES.find((s) => s.id === scope) ?? SCAN_SCOPES[0];
-}
 
 export function getActivityTitleForScope(scope: ScanScope, targetCount: number): string {
   const targetLabel = targetCount === 1 ? '1 Device' : `${targetCount} Devices`;

@@ -1381,6 +1381,23 @@ export const NORMALIZED_SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_exclusions_tenant_status ON exclusions (tenant_id, status);
   CREATE INDEX IF NOT EXISTS idx_domain_scan_jobs_tenant_status ON domain_scan_jobs (tenant_id, status);
   CREATE INDEX IF NOT EXISTS idx_uninstall_jobs_tenant_status ON uninstall_jobs (tenant_id, status);
+
+  CREATE TABLE IF NOT EXISTS rate_limit_buckets (
+    bucket_key TEXT PRIMARY KEY,
+    hit_count INTEGER NOT NULL,
+    expires_at_ms INTEGER NOT NULL,
+    updated_at_ms INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_rate_limit_buckets_expires ON rate_limit_buckets (expires_at_ms);
+
+  CREATE TABLE IF NOT EXISTS upload_concurrency_leases (
+    lease_id TEXT PRIMARY KEY,
+    scope TEXT NOT NULL,
+    owner_pid INTEGER NOT NULL,
+    expires_at_ms INTEGER NOT NULL,
+    created_at_ms INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_upload_leases_scope_expires ON upload_concurrency_leases (scope, expires_at_ms);
 `;
 
 export function withSqliteTransaction<T>(db: DatabaseSync, fn: () => T): T {

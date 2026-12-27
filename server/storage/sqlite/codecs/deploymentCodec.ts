@@ -13,7 +13,6 @@ import type {
 import {
   type CollectionDiffRecord,
   fromBoolInt,
-  fromNullableBoolInt,
   groupByKey,
   toBoolInt,
 } from './types.ts';
@@ -547,5 +546,3 @@ export function upsertDeploymentTargets(
     );
   }
 }
-
-void fromNullableBoolInt;

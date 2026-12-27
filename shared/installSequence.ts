@@ -5,10 +5,7 @@ export type FixSelectionMode = 'all' | 'urgent' | 'important' | 'risky';
 
 type InstallPhaseKey =
   | 'prerequisites'
-  | 'firmware'
-  | 'drivers'
-  | 'os_patches'
-  | 'applications';
+  | 'os_patches';
 
 interface InstallPhaseMeta {
   key: InstallPhaseKey;
@@ -23,35 +20,14 @@ const INSTALL_PHASES: Record<InstallPhaseKey, InstallPhaseMeta> = {
     order: 1,
     label: 'Phase 1: Servicing Stack & Prerequisites',
     rationale:
-      'Install Servicing Stack Updates (SSU), .NET/installer prerequisites, and explicitly required base packages first so later Windows KBs do not fail.',
-  },
-  firmware: {
-    key: 'firmware',
-    order: 2,
-    label: 'Phase 2: BIOS & Firmware',
-    rationale:
-      'Apply BIOS/UEFI and hardware firmware before OS rollups. Verify AC power and configuration backups on servers before rebooting.',
-  },
-  drivers: {
-    key: 'drivers',
-    order: 3,
-    label: 'Phase 3: Hardware Drivers',
-    rationale:
-      'Update chipset, network, storage, and display drivers so devices are stable prior to cumulative OS patching.',
+      'Install Servicing Stack Updates (SSU) and explicitly required OS base packages first so later Windows KBs do not fail.',
   },
   os_patches: {
     key: 'os_patches',
-    order: 4,
-    label: 'Phase 4: Windows OS & Cumulative Updates',
+    order: 2,
+    label: 'Phase 2: Windows OS & Cumulative Updates',
     rationale:
-      'Install applicable Windows KB security and cumulative updates in dependency order, skipping obsolete superseded releases.',
-  },
-  applications: {
-    key: 'applications',
-    order: 5,
-    label: 'Phase 5: Third-Party Apps & Runtimes',
-    rationale:
-      'Update browsers, compression tools, runtimes, and third-party agents after OS updates finish to avoid Windows Installer lock conflicts.',
+      'Install applicable Windows KB security and cumulative OS updates in dependency order, skipping obsolete superseded releases.',
   },
 };
 
@@ -158,9 +134,6 @@ function classifyInstallPhase(
   if (isReferencedAsPrereq || isServicingStackOrPrereqTitle(upd)) {
     return 'prerequisites';
   }
-  if (upd.updateType === 'Firmware') return 'firmware';
-  if (upd.updateType === 'Driver') return 'drivers';
-  if (upd.updateType === 'Application Update') return 'applications';
   return 'os_patches';
 }
 
@@ -200,7 +173,6 @@ function classifyFixFlags(row: RankedVulnerabilityRow): {
 
   if (upd.serviceDisruption) riskyReasons.push('Potential service disruption');
   if (upd.rebootRequired) riskyReasons.push('Requires reboot');
-  if (upd.updateType === 'Firmware') riskyReasons.push('BIOS / firmware flash');
   if (upd.prerequisites.length > 0) riskyReasons.push(`Has ${upd.prerequisites.length} prerequisite(s)`);
   if (upd.intermediateReleases.length > 0) {
     riskyReasons.push(`Multi-step upgrade (${upd.intermediateReleases.length} intermediate)`);
@@ -314,10 +286,14 @@ export function buildInstallSequencePlan(input: {
     else actionablePairsByUpdate.set(au.updateId, [au]);
   }
 
-  const scopedAssetUpdates = input.assetUpdates.filter((au) => scopedAssetIds.has(au.assetId));
+  const osUpdates = input.updates.filter((u) => u.updateType === 'OS Patch');
+  const osUpdateIds = new Set(osUpdates.map((u) => u.id));
+  const scopedAssetUpdates = input.assetUpdates.filter(
+    (au) => scopedAssetIds.has(au.assetId) && osUpdateIds.has(au.updateId)
+  );
   const ranked = rankVulnerabilitiesByRisk({
     assets: scopedAssets,
-    updates: input.updates,
+    updates: osUpdates,
     assetUpdates: scopedAssetUpdates,
     stagedPatches: input.stagedPatches,
     staleHours: input.staleHours ?? 72,
@@ -328,7 +304,7 @@ export function buildInstallSequencePlan(input: {
     ranked.map((r) => [r.update.externalId.toUpperCase(), r])
   );
 
-  // Only updates with actionable missing pairs in scope
+  // Only OS updates with actionable missing pairs in scope
   const missingRows = ranked.filter((r) => (actionablePairsByUpdate.get(r.update.id)?.length ?? 0) > 0);
   const missingIds = new Set(missingRows.map((r) => r.update.id));
 
@@ -455,7 +431,7 @@ export function buildInstallSequencePlan(input: {
       serverAssetCount,
       hasStagedArtifact: row.hasStagedArtifact,
       stagedFilename: row.stagedFilename,
-      needsReboot: Boolean(upd.rebootRequired || upd.updateType === 'Firmware'),
+      needsReboot: Boolean(upd.rebootRequired),
     });
   }
 
@@ -466,10 +442,7 @@ export function buildInstallSequencePlan(input: {
 
   const phaseOrder: InstallPhaseKey[] = [
     'prerequisites',
-    'firmware',
-    'drivers',
     'os_patches',
-    'applications',
   ];
 
   const phases: InstallSequencePhaseGroup[] = [];
@@ -478,8 +451,7 @@ export function buildInstallSequencePlan(input: {
     const phaseSteps = ordered.filter((s) => s.phase === key);
     if (phaseSteps.length === 0) continue;
     const hasReboot = phaseSteps.some((s) => s.needsReboot);
-    // Add reboot checkpoint whenever a phase needs a reboot and another phase follows (or firmware/OS needs restart)
-    const rebootCheckpointAfter = hasReboot && key !== 'applications';
+    const rebootCheckpointAfter = hasReboot;
     if (rebootCheckpointAfter) rebootCheckpoints++;
     phases.push({
       meta: INSTALL_PHASES[key],

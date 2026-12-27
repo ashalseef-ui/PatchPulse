@@ -1,7 +1,6 @@
 import { CheckCircle2, Download, Globe, Network, Search, Server } from 'lucide-react';
 import type { DomainDiscoveredHost, DomainScanResult } from '../../../shared/types/index.ts';
 import { SegmentedToggle } from '../dashboard/DashboardCharts.tsx';
-import { StatCard } from '../ui/ModalShell.tsx';
 
 export type HostFilterScope = 'all' | 'new' | 'reachable' | 'existing' | 'skipped';
 
@@ -50,26 +49,26 @@ export function DomainScanResultsTable({
 }) {
   if (!result) {
     return (
-      <section className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center space-y-2">
+      <section className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-6 text-center space-y-1.5">
         {isDomain ? (
-          <Globe className="w-8 h-8 text-slate-300 mx-auto" />
+          <Globe className="w-6 h-6 text-slate-300 mx-auto" />
         ) : (
-          <Network className="w-8 h-8 text-slate-300 mx-auto" />
+          <Network className="w-6 h-6 text-slate-300 mx-auto" />
         )}
-        <div className="text-sm font-semibold text-slate-800">
+        <div className="text-xs font-semibold text-slate-800">
           {isDomain
             ? isNonWindows
               ? 'Active Directory scanning is unavailable on this Linux server'
               : 'Ready for Active Directory domain scan'
             : 'Ready for CIDR & subnet scan'}
         </div>
-        <p className="text-xs text-slate-500 max-w-md mx-auto">
+        <p className="text-[11px] text-slate-500 max-w-md mx-auto">
           {isDomain ? (
             isNonWindows ? (
-              'Active Directory discovery queries LDAP using Windows domain credentials and requires hosting SeefPatchPulse on a domain-joined Windows machine.'
+              'Active Directory discovery requires a domain-joined Windows host or a vaulted AD / LDAP Bind credential.'
             ) : (
               <>
-                Click <span className="font-medium text-slate-700">Run Domain Scan</span> to enumerate Active Directory computer objects with optional OU filtering.
+                Click <span className="font-medium text-slate-700">Run Domain Scan</span> to enumerate Active Directory computer objects.
               </>
             )
           ) : (
@@ -84,73 +83,81 @@ export function DomainScanResultsTable({
   }
 
   return (
-    <section className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard
-          label="Discovered Hosts"
-          value={result.totalFound.toLocaleString()}
-          subtext={
-            <>
+    <section className="space-y-2">
+      <div className="rounded-lg border border-slate-200 bg-white grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+        <div className="px-3 py-2 flex items-baseline justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10px] uppercase tracking-wide font-semibold text-slate-400">Discovered</div>
+            <div className="text-[10px] text-slate-500 truncate tabular-nums">
               {(result.durationMs / 1000).toFixed(1)}s
               {typeof result.totalTargetsChecked === 'number'
-                ? ` · ${result.totalTargetsChecked.toLocaleString()} checked${
-                    result.durationMs > 0 && result.totalTargetsChecked > 0
-                      ? ` (${Math.round(result.totalTargetsChecked / (result.durationMs / 1000))}/s)`
-                      : ''
-                  }`
+                ? ` · ${result.totalTargetsChecked.toLocaleString()} chk`
                 : ''}
               {result.skippedNonWindowsCount && result.skippedNonWindowsCount > 0
-                ? ` · ${result.skippedNonWindowsCount} skipped (non-Windows/printer)`
+                ? ` · ${result.skippedNonWindowsCount} skip`
                 : ''}
-            </>
-          }
-        />
-        <StatCard
-          label="Reachable Online"
-          value={
-            result.portProbingEnabled === false
-              ? 'Not Probed'
-              : result.reachableCount.toLocaleString()
-          }
-          valueClassName={
-            result.portProbingEnabled === false ? 'text-slate-500' : 'text-emerald-700'
-          }
-          subtext={
-            result.portProbingEnabled === false
-              ? 'LDAP-only mode (TCP probe off)'
-              : result.totalFound > 0
-                ? `${Math.round((result.reachableCount / result.totalFound) * 100)}% responding`
-                : '0% responding'
-          }
-        />
-        <StatCard
-          label="New to Inventory"
-          value={result.newCount.toLocaleString()}
-          valueClassName="text-blue-700"
-          subtext="Ready to import"
-        />
-        <StatCard
-          label="Already Tracked"
-          value={result.existingCount.toLocaleString()}
-          valueClassName="text-slate-700"
-          subtext="Matched hostname/IP"
-        />
+            </div>
+          </div>
+          <div className="font-display text-lg font-bold tabular-nums text-slate-900 shrink-0">
+            {result.totalFound.toLocaleString()}
+          </div>
+        </div>
+
+        <div className="px-3 py-2 flex items-baseline justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10px] uppercase tracking-wide font-semibold text-slate-400">Online</div>
+            <div className="text-[10px] text-slate-500 truncate tabular-nums">
+              {result.portProbingEnabled === false
+                ? 'TCP probe off'
+                : result.totalFound > 0
+                  ? `${Math.round((result.reachableCount / result.totalFound) * 100)}% responding`
+                  : '0% responding'}
+            </div>
+          </div>
+          <div
+            className={`font-display text-lg font-bold tabular-nums shrink-0 ${
+              result.portProbingEnabled === false ? 'text-slate-400 text-xs' : 'text-emerald-700'
+            }`}
+          >
+            {result.portProbingEnabled === false ? 'Not Probed' : result.reachableCount.toLocaleString()}
+          </div>
+        </div>
+
+        <div className="px-3 py-2 flex items-baseline justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10px] uppercase tracking-wide font-semibold text-slate-400">New</div>
+            <div className="text-[10px] text-slate-500 truncate">Ready to import</div>
+          </div>
+          <div className="font-display text-lg font-bold tabular-nums text-blue-700 shrink-0">
+            {result.newCount.toLocaleString()}
+          </div>
+        </div>
+
+        <div className="px-3 py-2 flex items-baseline justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10px] uppercase tracking-wide font-semibold text-slate-400">Tracked</div>
+            <div className="text-[10px] text-slate-500 truncate">In inventory</div>
+          </div>
+          <div className="font-display text-lg font-bold tabular-nums text-slate-700 shrink-0">
+            {result.existingCount.toLocaleString()}
+          </div>
+        </div>
       </div>
 
       <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="px-3 py-2 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
               <input
                 value={searchTerm}
                 onChange={(e) => onSearchTermChange(e.target.value)}
                 placeholder={
                   isDomain
-                    ? 'Filter hostname, IP, OS, OU, AD group…'
-                    : 'Filter hostname, IP, OS…'
+                    ? 'Filter host, IP, OS, OU…'
+                    : 'Filter host, IP, OS…'
                 }
-                className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 text-xs w-56"
+                className="pl-7 pr-2.5 py-1 rounded-md border border-slate-300 text-xs w-48"
               />
             </div>
             <SegmentedToggle
@@ -180,30 +187,30 @@ export function DomainScanResultsTable({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <input
               value={defaultSite}
               onChange={(e) => onDefaultSiteChange(e.target.value)}
-              placeholder="Site for import"
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs w-36"
+              placeholder="Site"
+              className="rounded-md border border-slate-300 px-2 py-1 text-xs w-28"
             />
             <input
               value={defaultDepartment}
               onChange={(e) => onDefaultDepartmentChange(e.target.value)}
-              placeholder="Department"
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs w-32"
+              placeholder="Dept"
+              className="rounded-md border border-slate-300 px-2 py-1 text-xs w-28"
             />
             <button
               type="button"
               onClick={onSelectAllNew}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+              className="px-2 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 whitespace-nowrap"
             >
               Select New
             </button>
             <button
               type="button"
               onClick={onSelectAllVisible}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+              className="px-2 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 whitespace-nowrap"
             >
               Select Visible
             </button>
@@ -211,13 +218,13 @@ export function DomainScanResultsTable({
               type="button"
               disabled={!canOperate || importing || selectedIds.size === 0}
               onClick={onImport}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800 disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-700 text-white font-semibold hover:bg-emerald-800 disabled:opacity-50 whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3 h-3" />
               <span>
                 {importing
                   ? 'Importing…'
-                  : `Import Selected (${selectedIds.size.toLocaleString()})`}
+                  : `Import (${selectedIds.size.toLocaleString()})`}
               </span>
             </button>
           </div>
@@ -266,7 +273,7 @@ export function DomainScanResultsTable({
             <table className="w-full text-xs text-left">
               <thead className="bg-slate-50 text-slate-500 uppercase tracking-wide text-[10px] sticky top-0 z-10">
                 <tr>
-                  <th scope="col" className="w-10 px-4 py-2.5">
+                  <th scope="col" className="w-8 px-2.5 py-1.5">
                     <input
                       type="checkbox"
                       aria-label="Toggle all visible hosts"
@@ -280,18 +287,18 @@ export function DomainScanResultsTable({
                       }}
                     />
                   </th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Hostname</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">IPv4</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">OS / Role Hint</th>
+                  <th scope="col" className="px-2.5 py-1.5 font-semibold">Hostname</th>
+                  <th scope="col" className="px-2.5 py-1.5 font-semibold">IPv4</th>
+                  <th scope="col" className="px-2.5 py-1.5 font-semibold">OS / Role Hint</th>
                   {isDomain && (
                     <>
-                      <th scope="col" className="px-3 py-2.5 font-semibold">Group / Sub-Group</th>
-                      <th scope="col" className="px-3 py-2.5 font-semibold">AD Details</th>
+                      <th scope="col" className="px-2.5 py-1.5 font-semibold">Group / Sub-Group</th>
+                      <th scope="col" className="px-2.5 py-1.5 font-semibold">AD Details</th>
                     </>
                   )}
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Open Ports</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Source</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Status</th>
+                  <th scope="col" className="px-2.5 py-1.5 font-semibold">Open Ports</th>
+                  <th scope="col" className="px-2.5 py-1.5 font-semibold">Source</th>
+                  <th scope="col" className="px-2.5 py-1.5 font-semibold">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -312,7 +319,7 @@ export function DomainScanResultsTable({
                         checked ? 'bg-blue-50/40' : 'hover:bg-slate-50'
                       }`}
                     >
-                      <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-2.5 py-1.5" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           aria-label={`Select ${h.hostname}`}
@@ -320,7 +327,7 @@ export function DomainScanResultsTable({
                           onChange={() => onToggleHost(h.id)}
                         />
                       </td>
-                      <td className="px-3 py-2.5 font-medium text-slate-900">
+                      <td className="px-2.5 py-1.5 font-medium text-slate-900">
                         <div className="flex items-center gap-1.5">
                           {h.suggestedAssetType.includes('Server') ? (
                             <Server className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -330,18 +337,18 @@ export function DomainScanResultsTable({
                           <span>{h.hostname}</span>
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-slate-700 tabular-nums">
+                      <td className="px-2.5 py-1.5 font-mono text-slate-700 tabular-nums">
                         {h.ip || '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-slate-700">
+                      <td className="px-2.5 py-1.5 text-slate-700">
                         <div>{h.osHint}</div>
                         {filterScope === 'skipped' && h.skipReason ? (
-                          <div className="text-[10px] text-amber-800 font-medium mt-0.5">
+                          <div className="text-[10px] text-amber-800 font-medium">
                             {h.skipReason}
                           </div>
                         ) : h.verificationNote ? (
                           <div
-                            className={`text-[10px] mt-0.5 ${
+                            className={`text-[10px] ${
                               h.windowsConfidence === 'verified'
                                 ? 'text-emerald-700'
                                 : h.windowsConfidence === 'likely'
@@ -357,7 +364,7 @@ export function DomainScanResultsTable({
                       </td>
                       {isDomain && (
                         <>
-                          <td className="px-3 py-2.5 text-slate-700">
+                          <td className="px-2.5 py-1.5 text-slate-700">
                             <div className="font-medium text-slate-900">
                               {h.ouGroup}
                               {h.subGroup && (
@@ -365,7 +372,7 @@ export function DomainScanResultsTable({
                               )}
                             </div>
                           </td>
-                          <td className="px-3 py-2.5 text-slate-600">
+                          <td className="px-2.5 py-1.5 text-slate-600">
                             {h.adSite || h.adDepartment || h.adManagedBy ? (
                               <div className="text-[11px] text-slate-700">
                                 {[h.adSite, h.adDepartment, h.adManagedBy]
@@ -378,11 +385,11 @@ export function DomainScanResultsTable({
                           </td>
                         </>
                       )}
-                      <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600 tabular-nums">
+                      <td className="px-2.5 py-1.5 font-mono text-[11px] text-slate-600 tabular-nums">
                         {h.openPorts.length > 0 ? h.openPorts.join(', ') : '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-slate-500">{h.source}</td>
-                      <td className="px-3 py-2.5 whitespace-nowrap">
+                      <td className="px-2.5 py-1.5 text-slate-500">{h.source}</td>
+                      <td className="px-2.5 py-1.5 whitespace-nowrap">
                         {h.alreadyInInventory ? (
                           <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
                             <CheckCircle2 className="w-3.5 h-3.5" />

@@ -20,6 +20,13 @@ import { createUpdatesRouter } from './server/routes/updates.ts';
 import { createUpdateSourcesRouter } from './server/routes/updateSources.ts';
 import { createWorkspaceRouter } from './server/routes/workspace.ts';
 import { reconcileInterruptedWorkOnStartup } from './server/engine/index.ts';
+import {
+  acquireUploadLease,
+  checkSharedRateLimit,
+  DEFAULT_MAX_CONCURRENT_UPLOADS,
+  DEFAULT_UPLOAD_LEASE_TTL_MS,
+  releaseUploadLeasesForPid,
+} from './server/security/guards.ts';
 import { checkpointStorage, closeStorage, isStorageInitialized } from './server/storage/index.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -64,37 +71,19 @@ export function createApiApp(): express.Express {
     next();
   });
 
-  // Generous per-IP API rate limit (300 req/min) to stop runaway loops without affecting normal UI polling
-  const apiHits = new Map<string, { count: number; resetAt: number }>();
-  const MAX_API_RATE_LIMIT_ENTRIES = 5000;
+  // Generous per-IP API rate limit (300 req/min), shared across restarts & worker processes via SQLite WAL
   app.use('/api', (req, res, next) => {
     if (req.path === '/connector/heartbeat') {
       next();
       return;
     }
-    const now = Date.now();
-    if (apiHits.size > 1000) {
-      for (const [k, v] of apiHits.entries()) {
-        if (v.resetAt <= now) apiHits.delete(k);
-      }
-    }
     const ip = req.ip || 'local';
-    const entry = apiHits.get(ip);
-    if (!entry || entry.resetAt <= now) {
-      if (!entry && apiHits.size >= MAX_API_RATE_LIMIT_ENTRIES) {
-        const oldestKey = apiHits.keys().next().value;
-        if (oldestKey !== undefined) apiHits.delete(oldestKey);
-      }
-      apiHits.set(ip, { count: 1, resetAt: now + 60_000 });
-      next();
-      return;
-    }
-    if (entry.count >= 300) {
-      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((entry.resetAt - now) / 1000))));
+    const result = checkSharedRateLimit(`api:${ip}`, 300, 60_000);
+    if (!result.allowed) {
+      res.setHeader('Retry-After', String(Math.max(1, result.retryAfterSeconds)));
       res.status(429).json({ error: 'Too many API requests. Please wait a moment and retry.' });
       return;
     }
-    entry.count++;
     next();
   });
 
@@ -104,28 +93,24 @@ export function createApiApp(): express.Express {
   const msiUploadJson = express.json({ limit: '150mb' });
   const heartbeatJson = express.json({ limit: '10mb' });
 
-  const MAX_CONCURRENT_UPLOADS = 2;
-  let activeUploads = 0;
   const guardUpload = (parser: express.RequestHandler): express.RequestHandler => (req, res, next) => {
-    if (activeUploads >= MAX_CONCURRENT_UPLOADS) {
-      res.setHeader('Retry-After', '10');
+    const lease = acquireUploadLease(
+      'large-upload',
+      DEFAULT_MAX_CONCURRENT_UPLOADS,
+      DEFAULT_UPLOAD_LEASE_TTL_MS
+    );
+    if (!lease.acquired) {
+      res.setHeader('Retry-After', String(lease.retryAfterSeconds));
       res.status(429).json({
         error: 'Too many large uploads in progress. Please wait a moment and try again.',
       });
       return;
     }
-    activeUploads++;
-    let released = false;
-    const release = () => {
-      if (released) return;
-      released = true;
-      activeUploads = Math.max(0, activeUploads - 1);
-    };
-    res.once('finish', release);
-    res.once('close', release);
+    res.once('finish', lease.release);
+    res.once('close', lease.release);
     parser(req, res, (err) => {
       if (err) {
-        release();
+        lease.release();
         next(err);
         return;
       }
@@ -254,6 +239,11 @@ async function createServer(): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
     console.info(`[server] Received ${signal}; checkpointing storage and shutting down.`);
+    try {
+      releaseUploadLeasesForPid(process.pid);
+    } catch {
+      /* ignore lease cleanup error on shutdown */
+    }
     try {
       if (isStorageInitialized()) checkpointStorage();
     } catch {

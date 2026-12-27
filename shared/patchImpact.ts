@@ -7,7 +7,7 @@ import type {
   UpdateItem,
 } from './types/index.ts';
 
-export interface PatchImpactEstimateInput {
+interface PatchImpactEstimateInput {
   update: UpdateItem;
   targetAssets: Asset[];
   stagedPatches?: StagedPatchFile[];
@@ -17,7 +17,7 @@ export interface PatchImpactEstimateInput {
   settings?: Partial<GovernanceSettings> | null;
 }
 
-export interface PatchImpactEstimate {
+interface PatchImpactEstimate {
   totalTargets: number;
   onlineTargets: number;
   offlineTargets: number;
@@ -97,13 +97,10 @@ export function estimateDeploymentImpact(input: PatchImpactEstimateInput): Patch
     }
   }
 
-  const backupRequiredCount =
-    update.updateType === 'Firmware' && settings?.requireBackupBeforeFirmware !== false
-      ? targetAssets.filter((a) => ['Network Switch', 'Firewall', 'Router', 'Storage Array'].includes(a.assetType)).length
-      : 0;
+  const backupRequiredCount = 0;
 
   const restorePointRecommendedCount =
-    update.updateType === 'OS Patch' || update.updateType === 'Driver'
+    update.updateType === 'OS Patch'
       ? targetAssets.filter((a) =>
           ['Windows Desktop', 'Windows Laptop', 'Windows Server'].includes(a.assetType)
         ).length

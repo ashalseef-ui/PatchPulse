@@ -11,7 +11,6 @@ export const LARGE_PATCH_ALERT_BYTES = 1024 * 1024 * 1024;
  * until verified directly from Microsoft Update Catalog or HTTPS Content-Length.
  */
 export const MAX_PLAUSIBLE_WUA_SIZE_BYTES = 1024 * 1024 * 1024;
-export const MAX_PLAUSIBLE_WUA_SIZE_MB = MAX_PLAUSIBLE_WUA_SIZE_BYTES / (1024 * 1024);
 
 export function isLargePatchBytes(bytes?: number | null): boolean {
   return typeof bytes === 'number' && Number.isFinite(bytes) && bytes > LARGE_PATCH_ALERT_BYTES;

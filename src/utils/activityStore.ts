@@ -53,7 +53,7 @@ export function triggerActivityStartPoll(): void {
   }, 380);
 }
 
-export function getActiveScanFromSnapshot(snapshot: ActivitySnapshot | null): ActivityTask | null {
+function getActiveScanFromSnapshot(snapshot: ActivitySnapshot | null): ActivityTask | null {
   if (!snapshot?.active?.length) return null;
   return snapshot.active.find((t) => SCAN_ACTIVITY_KINDS.has(t.kind)) ?? null;
 }

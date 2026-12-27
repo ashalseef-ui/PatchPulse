@@ -171,7 +171,7 @@ export function getRequiredPatchManifest(db: PatchPilotDatabase) {
     if (actionable.has(au.status)) counts.set(au.updateId, (counts.get(au.updateId) ?? 0) + 1);
   }
   return db.updates
-    .filter((u) => (counts.get(u.id) ?? 0) > 0)
+    .filter((u) => u.updateType === 'OS Patch' && (counts.get(u.id) ?? 0) > 0)
     .map((upd) => {
       const stagedFile = findMatchingStagedPatch(staged, upd);
       const estimatedSizeBytes = resolvePatchSizeBytes({

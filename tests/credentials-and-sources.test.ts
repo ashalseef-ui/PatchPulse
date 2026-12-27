@@ -183,18 +183,18 @@ describe('Credentials Vault, Remote Safety & Update Sources', () => {
     const hosts = new Set(UPDATE_SOURCE_ENTRIES.map((e) => e.hostPattern));
     for (const pattern of [
       '*.windowsupdate.com', '*.update.microsoft.com', '*.windowsupdate.microsoft.com', '*.download.windowsupdate.com',
-      '*.download.microsoft.com', '*.delivery.mp.microsoft.com', '*.prod.do.dsp.mp.microsoft.com', 'tsfe.trafficshaping.dsp.mp.microsoft.com',
+      '*.download.microsoft.com', '*.delivery.mp.microsoft.com', '*.dl.delivery.mp.microsoft.com', '*.prod.do.dsp.mp.microsoft.com', 'tsfe.trafficshaping.dsp.mp.microsoft.com',
       'wustat.windows.com', 'ntservicepack.microsoft.com', 'go.microsoft.com', 'adl.windows.com',
-      '*.officecdn.microsoft.com', '*.cdn.office.net', '*.res.cdn.office.net', '*.static.microsoft', 'officeclient.microsoft.com', 'officeredir.microsoft.com', 'activation.sls.microsoft.com',
-      'msedge.api.cdp.microsoft.com', 'config.edge.skype.com', 'edge.microsoft.com', '*.dl.delivery.mp.microsoft.com',
       'definitionupdates.microsoft.com', '*.wd.microsoft.com', 'wdcp.microsoft.com', '*.smartscreen.microsoft.com', '*.checkappexec.microsoft.com', 'packages.microsoft.com', 'msdefender.download.prss.microsoft.com',
-      'storeedgefd.dsx.mp.microsoft.com', 'livetileedge.dsx.mp.microsoft.com', '*.wns.windows.com', '*.manage.microsoft.com', 'crl.microsoft.com', 'windowsupdate.com',
+      'crl.microsoft.com', 'windowsupdate.com',
       'api.msrc.microsoft.com', 'www.cisa.gov', 'api.first.org', 'services.nvd.nist.gov', 'api.osv.dev', 'endoflife.date', 'www.catalog.update.microsoft.com', '*.azureedge.net',
     ]) {
       assert.equal(hosts.has(pattern), true, `Missing expected host pattern: ${pattern}`);
     }
     assert.equal(UPDATE_SOURCE_ENTRIES.find((e) => e.hostPattern === 'windowsupdate.com')?.url, 'https://windowsupdate.com');
-    assert.equal(UPDATE_SOURCE_CATEGORIES.length, 7);
+    assert.equal(UPDATE_SOURCE_CATEGORIES.length, 5);
+    assert.equal(hosts.has('*.officecdn.microsoft.com'), false);
+    assert.equal(hosts.has('msedge.api.cdp.microsoft.com'), false);
 
     assert.equal(PATCH_FEED_URLS.msrcUpdatesUrl, 'https://api.msrc.microsoft.com/cvrf/v3.0/updates');
     assert.equal(PATCH_FEED_URLS.msrcCvrfDocUrl('2026-Dec'), 'https://api.msrc.microsoft.com/cvrf/v3.0/cvrf/2026-Dec');

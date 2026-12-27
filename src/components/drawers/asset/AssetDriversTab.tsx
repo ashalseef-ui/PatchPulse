@@ -1,15 +1,10 @@
-import { Cpu, Download, Search } from 'lucide-react';
+import { Download, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { Asset, AssetDriverInfo, AssetUpdate, UpdateItem } from '../../../../shared/types/index.ts';
+import type { Asset, AssetUpdate, UpdateItem } from '../../../../shared/types/index.ts';
 import { downloadCsvRows } from '../../../utils/download.ts';
-import { collectMissingUpdatesForCategory, MissingUpdatesBanner } from '../../dashboard/MissingUpdatesBanner.tsx';
-import { StatusBadge } from '../../ui/StatusBadge.tsx';
 
 export function AssetDriversTab({
   asset,
-  assetUpdates = [],
-  updates = [],
-  onSelectUpdate,
 }: {
   asset: Asset;
   assetUpdates?: AssetUpdate[];
@@ -24,19 +19,6 @@ export function AssetDriversTab({
     setQuery('');
     setClassFilter('ALL');
   };
-
-  const driverAssessments = useMemo(
-    () =>
-      assetUpdates
-        .map((au) => ({ au, upd: updates.find((u) => u.id === au.updateId) }))
-        .filter((e): e is { au: AssetUpdate; upd: UpdateItem } => Boolean(e.upd && e.upd.updateType === 'Driver')),
-    [assetUpdates, updates]
-  );
-
-  const missingDrivers = useMemo(
-    () => collectMissingUpdatesForCategory(asset, 'Driver', assetUpdates, updates),
-    [asset, assetUpdates, updates]
-  );
 
   const deviceClasses = useMemo(
     () => Array.from(new Set(drivers.map((d) => (d.deviceClass || 'Other').trim()).filter(Boolean))).sort(),
@@ -55,21 +37,6 @@ export function AssetDriversTab({
       .sort((a, b) => a.deviceName.localeCompare(b.deviceName));
   }, [drivers, query, classFilter]);
 
-  const findAssessmentForDriver = (d: AssetDriverInfo) => {
-    const devLower = d.deviceName.toLowerCase();
-    return driverAssessments.find(({ au, upd }) => {
-      const matchMinLen = (minLen: number) =>
-        upd.affectedProducts.some((p) => {
-          const pl = p.trim().toLowerCase();
-          return pl.length >= minLen && (devLower.includes(pl) || pl.includes(devLower));
-        });
-      if (au.detectedVersion && d.driverVersion && au.detectedVersion === d.driverVersion) {
-        if (matchMinLen(3) || au.evidence.toLowerCase().includes(devLower)) return true;
-      }
-      return matchMinLen(4);
-    });
-  };
-
   const exportCsv = () =>
     downloadCsvRows(
       ['Device Name', 'Class', 'Provider', 'Driver Version', 'Driver Date', 'Signer', 'INF', 'Hardware ID'],
@@ -79,44 +46,9 @@ export function AssetDriversTab({
 
   return (
     <div className="space-y-3 text-xs">
-      <MissingUpdatesBanner
-        title="Missing / Available Drivers"
-        emptyLabel="driver updates"
-        items={missingDrivers}
-        scannedAt={asset.pendingUpdatesScannedAt}
-        note={asset.pendingUpdatesNote}
-        onSelectUpdate={onSelectUpdate}
-      />
-
-      {driverAssessments.length > 0 && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 space-y-2">
-          <div className="font-semibold text-blue-950 flex items-center gap-1.5">
-            <Cpu className="w-4 h-4 text-blue-700" />
-            <span>Assessed Driver Updates ({driverAssessments.length})</span>
-          </div>
-          <div className="space-y-1.5">
-            {driverAssessments.map(({ au, upd }) => (
-              <div key={au.id} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-blue-200/80 rounded px-2.5 py-1.5">
-                <div className="min-w-0">
-                  {onSelectUpdate ? (
-                    <button type="button" onClick={() => onSelectUpdate(upd)} className="font-semibold text-blue-700 hover:underline text-left">
-                      <span className="font-mono">{upd.externalId}</span> — {upd.title}
-                    </button>
-                  ) : (
-                    <span className="font-semibold text-slate-900">
-                      <span className="font-mono">{upd.externalId}</span> — {upd.title}
-                    </span>
-                  )}
-                  <div className="text-[11px] font-mono text-slate-600 tabular-nums">
-                    Installed: {au.detectedVersion ?? 'N/A'} → Target: {au.targetVersion ?? upd.targetVersion}
-                  </div>
-                </div>
-                <StatusBadge label={au.status} compact />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+        Read-only driver inventory collected from this device. Online driver update checks and updates are disabled.
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <select
@@ -178,13 +110,12 @@ export function AssetDriversTab({
                   <th scope="col" className="px-3 py-2 font-medium">Class</th>
                   <th scope="col" className="px-3 py-2 font-medium">Provider / Signer</th>
                   <th scope="col" className="px-3 py-2 font-medium">Driver Version / Date</th>
-                  <th scope="col" className="px-3 py-2 font-medium text-right">Update Check</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-slate-500 space-y-2">
+                    <td colSpan={4} className="px-4 py-8 text-center text-slate-500 space-y-2">
                       <div>No matching drivers for this filter.</div>
                       {hasActiveFilters && (
                         <button
@@ -198,40 +129,27 @@ export function AssetDriversTab({
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((d, idx) => {
-                    const assessed = findAssessmentForDriver(d);
-                    return (
-                      <tr key={`${d.deviceName}-${d.infName || idx}`} className="hover:bg-slate-50">
-                        <td className="px-3 py-2 align-top">
-                          <div className="font-medium text-slate-900">{d.deviceName}</div>
-                          {(d.infName || d.hardwareId) && (
-                            <div className="font-mono text-[10px] text-slate-500 truncate max-w-[240px]">
-                              {[d.infName, d.hardwareId].filter(Boolean).join(' · ')}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 align-top text-slate-700 whitespace-nowrap">{d.deviceClass || 'Other'}</td>
-                        <td className="px-3 py-2 align-top">
-                          <div className="text-slate-800">{d.provider || 'Unknown'}</div>
-                          {d.signer && <div className="text-[10px] text-slate-500 truncate max-w-[180px]">Signed: {d.signer}</div>}
-                        </td>
-                        <td className="px-3 py-2 align-top font-mono text-[11px] tabular-nums whitespace-nowrap">
-                          <div className="text-slate-900">{d.driverVersion || 'N/A'}</div>
-                          <div className="text-[10px] text-slate-500">{d.driverDate || '—'}</div>
-                        </td>
-                        <td className="px-3 py-2 align-top text-right whitespace-nowrap">
-                          {assessed ? (
-                            <div className="inline-flex flex-col items-end gap-0.5">
-                              <StatusBadge label={assessed.au.status} compact />
-                              <span className="font-mono text-[10px] text-slate-500">→ {assessed.au.targetVersion ?? assessed.upd.targetVersion}</span>
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-slate-400">No advisory</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
+                  filtered.map((d, idx) => (
+                    <tr key={`${d.deviceName}-${d.infName || idx}`} className="hover:bg-slate-50">
+                      <td className="px-3 py-2 align-top">
+                        <div className="font-medium text-slate-900">{d.deviceName}</div>
+                        {(d.infName || d.hardwareId) && (
+                          <div className="font-mono text-[10px] text-slate-500 truncate max-w-[240px]">
+                            {[d.infName, d.hardwareId].filter(Boolean).join(' · ')}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 align-top text-slate-700 whitespace-nowrap">{d.deviceClass || 'Other'}</td>
+                      <td className="px-3 py-2 align-top">
+                        <div className="text-slate-800">{d.provider || 'Unknown'}</div>
+                        {d.signer && <div className="text-[10px] text-slate-500 truncate max-w-[180px]">Signed: {d.signer}</div>}
+                      </td>
+                      <td className="px-3 py-2 align-top font-mono text-[11px] tabular-nums whitespace-nowrap">
+                        <div className="text-slate-900">{d.driverVersion || 'N/A'}</div>
+                        <div className="text-[10px] text-slate-500">{d.driverDate || '—'}</div>
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>

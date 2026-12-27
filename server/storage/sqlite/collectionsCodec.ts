@@ -72,10 +72,6 @@ const COLLECTION_TABLE_MAP: Record<TenantCollectionKey, string> = {
   uninstallJobs: 'uninstall_jobs',
 };
 
-export function getCollectionTableName(key: TenantCollectionKey): string {
-  return COLLECTION_TABLE_MAP[key];
-}
-
 export function deleteAllTenantCollections(db: DatabaseSync, tenantId: string): void {
   for (const table of Object.values(COLLECTION_TABLE_MAP)) {
     db.prepare(`DELETE FROM ${table} WHERE tenant_id = ?`).run(tenantId);

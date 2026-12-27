@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { Asset, AssetUpdate, InstalledSoftware, PatchPilotDatabase, UpdateItem } from '../../shared/types/index.ts';
+import type { AssetUpdate, InstalledSoftware, PatchPilotDatabase, UpdateItem } from '../../shared/types/index.ts';
 import { isAssetReachableAndFresh } from '../../shared/compliance.ts';
 import {
   findMatchingStagedPatch,
@@ -102,10 +102,10 @@ function stableLiveUpdateId(
 }
 
 /**
- * Promotes live Windows Update / WinGet findings stored on each asset (`asset.pendingUpdates`)
+ * Promotes live Windows Update OS patch findings stored on each asset (`asset.pendingUpdates`)
  * into real Advisory Catalog items and `assetUpdates` assessment pairs, canonically merged by
- * `UpdateID + RevisionNumber` (falling back to KB / title) so every unique file is tracked and
- * downloaded once across the entire fleet.
+ * `UpdateID + RevisionNumber` (falling back to KB / title) so every unique OS patch is tracked
+ * and downloaded once across the entire fleet.
  */
 export function syncPendingUpdatesToCatalog(
   db: PatchPilotDatabase,
@@ -152,8 +152,10 @@ export function syncPendingUpdatesToCatalog(
     const seenLiveIds = new Set<string>();
 
     for (const p of pendingList) {
+      if (p.category !== 'OS Patch' || p.source !== 'Windows Update') continue;
       const cleanTitle = (p.title || '').trim();
       if (!cleanTitle) continue;
+      if (/\b(bios|uefi|firmware)\b/i.test(cleanTitle)) continue;
       const normTitle = cleanTitle.toLowerCase();
       const kb =
         p.kbId?.match(/\b(KB\d{4,})\b/i)?.[1]?.toUpperCase() ??
@@ -194,22 +196,14 @@ export function syncPendingUpdatesToCatalog(
           .digest('hex')
           .slice(0, 6)
           .toUpperCase();
-        const prefix = p.category === 'Driver' ? 'DRV' : p.category === 'Firmware' ? 'FW' : 'PKG';
-        const updateType: UpdateItem['updateType'] =
-          p.category === 'OS Patch'
-            ? 'OS Patch'
-            : p.category === 'Driver'
-              ? 'Driver'
-              : p.category === 'Firmware'
-                ? 'Firmware'
-                : 'Application Update';
+        const updateType: UpdateItem['updateType'] = 'OS Patch';
         upd = {
           id: liveId,
-          externalId: kb ?? `${prefix}-${shortHash}`,
+          externalId: kb ?? `OS-${shortHash}`,
           title: cleanTitle,
           updateType,
           vendor: inferLiveVendor(cleanTitle, p.source),
-          category: p.category,
+          category: 'OS Patch',
           bulletinId: kb ?? p.source,
           cves: [],
           severity,
@@ -333,54 +327,6 @@ export function syncPendingUpdatesToCatalog(
   return changed;
 }
 
-function findMatchingBiosTarget(asset: Asset, upd: UpdateItem): string | null {
-  if (upd.updateType !== 'Firmware' || !asset.hardware?.biosVersion) return null;
-  const cleanModel =
-    asset.model && !/^(unknown|auto-discovered endpoint|managed endpoint)$/i.test(asset.model.trim())
-      ? asset.model.trim()
-      : '';
-  const modelVariants = [cleanModel, asset.hardware.systemModel || '', asset.hardware.boardProduct || '']
-    .map((m) => m.trim())
-    .filter((m) => m.length >= 3);
-  const hwTokens = [
-    `${asset.manufacturer || ''} ${cleanModel}`.trim(),
-    `${asset.manufacturer || ''} ${asset.hardware.systemModel || ''}`.trim(),
-    ...modelVariants,
-    ...modelVariants.map((m) => `${m} BIOS`),
-    ...modelVariants.map((m) => `${m} System BIOS`),
-    ...modelVariants.map((m) => `${m} Firmware`),
-    asset.hardware.biosVendor ? `${asset.hardware.biosVendor} BIOS` : '',
-  ]
-    .map((s) => s.trim().toLowerCase())
-    .filter((s) => s.length >= 3);
-
-  return upd.affectedProducts.find((prod) => {
-    const norm = prod.trim().toLowerCase();
-    return (
-      norm.length >= 3 &&
-      (hwTokens.some((tok) => tok.includes(norm) || norm.includes(tok)) ||
-        doesAssetMatchAffectedProduct(asset, prod))
-    );
-  }) ?? null;
-}
-
-function findMatchingHardwareDriver(asset: Asset, upd: UpdateItem) {
-  const drivers = asset.hardware?.drivers;
-  if (upd.updateType !== 'Driver' || !drivers?.length) return null;
-  for (const prod of upd.affectedProducts) {
-    const norm = prod.trim().toLowerCase();
-    if (norm.length < 3) continue;
-    const hit = drivers.find((d) => {
-      const nameLower = d.deviceName.toLowerCase();
-      const hwIdLower = (d.hardwareId || '').toLowerCase();
-      const provAndName = `${d.provider || ''} ${d.deviceName}`.trim().toLowerCase();
-      return nameLower === norm || nameLower.includes(norm) || norm.includes(nameLower) || (hwIdLower && (hwIdLower.includes(norm) || norm.includes(hwIdLower))) || provAndName.includes(norm);
-    });
-    if (hit) return { driver: hit, matchedProduct: prod };
-  }
-  return null;
-}
-
 export function assessAllAssetsAgainstUpdates(db: PatchPilotDatabase): number {
   const now = new Date().toISOString();
   const staleHours = db.settings.staleAssetHours || 72;
@@ -400,7 +346,9 @@ export function assessAllAssetsAgainstUpdates(db: PatchPilotDatabase): number {
     const isFresh = isAssetReachableAndFresh(asset, staleHours);
 
     for (const upd of db.updates) {
-      // Live endpoint findings (Windows Update / WinGet) are authoritative for Pending status
+      // Only assess OS Patch updates; BIOS/firmware, hardware drivers, and 3rd-party software updates are disabled.
+      if (upd.updateType !== 'OS Patch') continue;
+      // Live endpoint findings (Windows Update) are authoritative for Pending status
       if (upd.id.startsWith('upd-live-')) continue;
       const pairKey = `${asset.id}::${upd.id}`;
       if (livePendingKeys.has(pairKey)) continue;
@@ -410,14 +358,12 @@ export function assessAllAssetsAgainstUpdates(db: PatchPilotDatabase): number {
       const matchedSw = findExactInstalledPackage(sw, upd);
       const kbCode = extractKbCode(upd);
       const matchedKbSw = !matchedSw && kbCode ? sw.find((s) => s.version.trim().toUpperCase() === kbCode || s.name.toUpperCase().includes(kbCode)) : undefined;
-      const matchedDriver = !matchedSw && !matchedKbSw ? findMatchingHardwareDriver(asset, upd) : null;
-      const matchedBiosProduct = !matchedSw && !matchedKbSw && !matchedDriver ? findMatchingBiosTarget(asset, upd) : null;
       const matchedProduct =
-        matchedSw || matchedKbSw || matchedDriver || matchedBiosProduct
+        matchedSw || matchedKbSw
           ? null
           : upd.affectedProducts.find((prod) => doesAssetMatchAffectedProduct(asset, prod)) ?? null;
 
-      if (!matchedSw && !matchedKbSw && !matchedDriver && !matchedBiosProduct && !matchedProduct) continue;
+      if (!matchedSw && !matchedKbSw && !matchedProduct) continue;
 
       let detectedVersion: string;
       let matchLabel: string;
@@ -429,14 +375,6 @@ export function assessAllAssetsAgainstUpdates(db: PatchPilotDatabase): number {
         detectedVersion = matchedKbSw.version || kbCode;
         matchLabel = `Windows Hotfix ${kbCode} installed (${matchedKbSw.source})`;
         forceKbCompliant = true;
-      } else if (matchedDriver) {
-        const rawDrvVer = matchedDriver.driver.driverVersion || '';
-        detectedVersion = extractComparableFirmwareOrBiosVersion(rawDrvVer) ?? (rawDrvVer || 'Unknown');
-        matchLabel = `Driver match: ${matchedDriver.driver.deviceName} (${rawDrvVer || 'Unknown'})`;
-      } else if (matchedBiosProduct && asset.hardware?.biosVersion) {
-        const rawBiosVer = asset.hardware.biosVersion;
-        detectedVersion = extractComparableFirmwareOrBiosVersion(rawBiosVer) ?? rawBiosVer;
-        matchLabel = `BIOS firmware match: ${asset.hardware.biosVendor || asset.manufacturer} BIOS (${rawBiosVer})`;
       } else {
         detectedVersion =
           extractVersionAfterProduct(asset.osOrFirmwareVersion, matchedProduct!) ??

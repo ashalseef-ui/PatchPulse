@@ -11,11 +11,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { Asset, AssetUpdate, PreInstallSafetyCheck, UpdateItem } from '../../../../shared/types/index.ts';
-import {
-  MissingUpdatesBanner,
-  collectMissingUpdatesForCategory,
-} from '../../dashboard/MissingUpdatesBanner.tsx';
-import { formatShortDate, StatusBadge } from '../../ui/StatusBadge.tsx';
+import { formatShortDate } from '../../ui/StatusBadge.tsx';
 
 function Field({ label, value, breakAll = false }: { label: string; value: string; breakAll?: boolean }) {
   return (
@@ -30,11 +26,8 @@ function Field({ label, value, breakAll = false }: { label: string; value: strin
 
 export function AssetHardwareTab({
   asset,
-  assetUpdates = [],
-  updates = [],
   canOperate = false,
   onRunRestorePoint,
-  onSelectUpdate,
 }: {
   asset: Asset;
   assetUpdates?: AssetUpdate[];
@@ -46,7 +39,6 @@ export function AssetHardwareTab({
   ) => Promise<PreInstallSafetyCheck | undefined>;
   onSelectUpdate?: (update: UpdateItem) => void;
 }) {
-  const [suspendBitlocker, setSuspendBitlocker] = useState(false);
   const [checkingRestore, setCheckingRestore] = useState(false);
   const [lastCheck, setLastCheck] = useState<PreInstallSafetyCheck | null>(null);
 
@@ -70,7 +62,7 @@ export function AssetHardwareTab({
               onClick={async () => {
                 setCheckingRestore(true);
                 try {
-                  const res = await onRunRestorePoint(asset.id, suspendBitlocker);
+                  const res = await onRunRestorePoint(asset.id, false);
                   if (res) setLastCheck(res);
                 } finally {
                   setCheckingRestore(false);
@@ -81,14 +73,6 @@ export function AssetHardwareTab({
               {checkingRestore ? 'Checking…' : 'Run Pre-Patch Check & Restore Point'}
             </button>
           </div>
-          <label className="flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={suspendBitlocker}
-              onChange={(e) => setSuspendBitlocker(e.target.checked)}
-            />
-            <span>Suspend BitLocker protection for 1 reboot (for BIOS/firmware updates)</span>
-          </label>
           {lastCheck && (
             <div className="rounded border border-slate-200 bg-white px-2.5 py-2 text-[11px] text-slate-700 space-y-0.5 tabular-nums">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-medium">
@@ -96,10 +80,6 @@ export function AssetHardwareTab({
                   Safety: {lastCheck.safe ? 'Clear' : lastCheck.reason || 'Blocked'}
                 </span>
                 <span>Restore Point: {lastCheck.restorePointStatus ?? 'Skipped'}</span>
-                {lastCheck.bitlockerStatus && <span>BitLocker: {lastCheck.bitlockerStatus}</span>}
-                {lastCheck.bitlockerSuspended && (
-                  <span className="text-blue-700">Suspended for 1 reboot</span>
-                )}
               </div>
               {lastCheck.restorePointDetail && (
                 <div className="text-slate-600">{lastCheck.restorePointDetail}</div>
@@ -132,33 +112,9 @@ export function AssetHardwareTab({
   const drivers = hw.drivers ?? [];
   const warnings = hw.warnings ?? [];
 
-  const firmwareAssessed = assetUpdates
-    .map((au) => ({
-      au,
-      upd: updates.find((u) => u.id === au.updateId),
-    }))
-    .filter((entry): entry is { au: AssetUpdate; upd: UpdateItem } =>
-      Boolean(entry.upd && entry.upd.updateType === 'Firmware')
-    );
-
-  const missingFirmware = collectMissingUpdatesForCategory(
-    asset,
-    'Firmware',
-    assetUpdates,
-    updates
-  );
-
   return (
     <div className="space-y-3 text-xs">
       {lifecycleAndSafeguardCards}
-      <MissingUpdatesBanner
-        title="Missing BIOS / Firmware Updates"
-        emptyLabel="BIOS or firmware updates"
-        items={missingFirmware}
-        scannedAt={asset.pendingUpdatesScannedAt}
-        note={missingFirmware.length > 0 ? asset.pendingUpdatesNote : null}
-        onSelectUpdate={onSelectUpdate}
-      />
       {warnings.length > 0 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900 space-y-1">
           <div className="font-semibold flex items-center gap-1.5">
@@ -304,24 +260,13 @@ export function AssetHardwareTab({
       {/* BIOS & Motherboard */}
       <section className="rounded-lg border border-slate-200 p-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="font-semibold text-slate-900">BIOS / Firmware &amp; System Board</div>
+          <div className="font-semibold text-slate-900">BIOS / System Board (Read-Only)</div>
           <div className="flex flex-wrap items-center gap-2">
             {drivers.length > 0 && (
               <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-mono text-slate-700 tabular-nums">
                 {drivers.length} signed driver(s)
               </span>
             )}
-            {firmwareAssessed.map(({ au, upd }) => (
-              <span
-                key={au.id}
-                className="inline-flex items-center gap-1.5 text-[11px]"
-              >
-                <StatusBadge label={au.status} compact />
-                <span className="font-mono text-slate-600">
-                  {upd.externalId} ({au.detectedVersion ?? 'N/A'} → {au.targetVersion ?? upd.targetVersion})
-                </span>
-              </span>
-            ))}
           </div>
         </div>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">

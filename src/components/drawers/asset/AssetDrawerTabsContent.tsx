@@ -266,19 +266,9 @@ export function AssetUpdatesTabContent({
     downloadingCategory !== null && !precheckingExisting
   );
 
-  const categories = ['OS Patch', 'Driver', 'Software', 'Firmware'] as const;
-  const titleMap: Record<PendingUpdateCategory, string> = {
-    'OS Patch': 'Missing OS Patches',
-    Driver: 'Missing / Available Drivers',
-    Software: 'Missing / Available Software Updates',
-    Firmware: 'Missing BIOS / Firmware Updates',
-  };
-  const downloadLabelMap: Record<PendingUpdateCategory, string> = {
-    'OS Patch': 'Download OS Patches',
-    Driver: 'Download Drivers',
-    Software: 'Download Software',
-    Firmware: 'Download Firmware',
-  };
+  const categories = ['OS Patch'] as const;
+  const osPatchTitle = 'Missing OS Patches';
+  const osPatchDownloadLabel = 'Download OS Patches';
 
   const categoryEntries = useMemo(
     () =>
@@ -300,7 +290,6 @@ export function AssetUpdatesTabContent({
     [allItems]
   );
   const osSizeBytes = categoryEntries.find((e) => e.cat === 'OS Patch')?.summary.totalBytes ?? 0;
-  const driverSizeBytes = categoryEntries.find((e) => e.cat === 'Driver')?.summary.totalBytes ?? 0;
 
   const handleDownloadCategory = async (
     category: PendingUpdateCategory,
@@ -310,11 +299,11 @@ export function AssetUpdatesTabContent({
     await runPrecheckedPatchCollect({
       targetIds: pendingIds,
       updates,
-      categoryLabel: titleMap[category],
+      categoryLabel: osPatchTitle,
       onCollect: onCollectRequiredPatches,
       loadStagedFiles: onPreCheckExistingFiles,
       onAllAlreadyStaged: () =>
-        onNotify?.(`All files for ${titleMap[category]} are already stored in your local repository.`),
+        onNotify?.(`All files for ${osPatchTitle} are already stored in your local repository.`),
       onStartPrecheck: () => {
         setDownloadingCategory(category);
         setPrecheckingExisting(true);
@@ -340,11 +329,6 @@ export function AssetUpdatesTabContent({
                 {osSizeBytes > 0 && (
                   <span className="font-mono text-slate-600 bg-white border border-slate-200 rounded px-1.5 py-0.5 tabular-nums">
                     OS: {formatByteSize(osSizeBytes)}
-                  </span>
-                )}
-                {driverSizeBytes > 0 && (
-                  <span className="font-mono text-slate-600 bg-white border border-slate-200 rounded px-1.5 py-0.5 tabular-nums">
-                    Drivers: {formatByteSize(driverSizeBytes)}
                   </span>
                 )}
                 <span className="text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5 font-medium tabular-nums">
@@ -378,8 +362,8 @@ export function AssetUpdatesTabContent({
             <MissingUpdatesBanner
               key={cat}
               category={cat}
-              downloadLabel={downloadLabelMap[cat]}
-              title={titleMap[cat]}
+              downloadLabel={osPatchDownloadLabel}
+              title={osPatchTitle}
               emptyLabel={cat.toLowerCase()}
               items={items}
               scannedAt={asset.pendingUpdatesScannedAt}
@@ -399,7 +383,7 @@ export function AssetUpdatesTabContent({
         {totalMissingCount === 0 && (
           <MissingUpdatesBanner
             title="Missing Updates"
-            emptyLabel="patches, drivers, software, or firmware updates"
+            emptyLabel="OS patches or updates"
             items={[]}
             scannedAt={asset.pendingUpdatesScannedAt}
             note={asset.pendingUpdatesNote}

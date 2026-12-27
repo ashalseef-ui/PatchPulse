@@ -155,7 +155,7 @@ export function pushJobEvent(
 }
 
 export function applyTargetVerifiedSuccess(
-  db: PatchPilotDatabase,
+  _db: PatchPilotDatabase,
   target: DeploymentTarget,
   asset: Asset,
   update: UpdateItem,
@@ -170,12 +170,8 @@ export function applyTargetVerifiedSuccess(
   target.verifiedByScanAt = now;
   asset.lastScanAt = now;
   asset.lastSuccessfulUpdateAt = now;
-  if (update.updateType === 'OS Patch' || update.updateType === 'Firmware') {
+  if (update.updateType === 'OS Patch') {
     asset.osOrFirmwareVersion = detectedVersion;
-  } else if (update.updateType === 'Application Update') {
-    const token = update.title.toLowerCase().split(' ')[0];
-    const sw = db.installedSoftware.find((s) => s.assetId === asset.id && token && update.title.toLowerCase().includes(s.name.toLowerCase().split(' ')[0]));
-    if (sw) sw.version = detectedVersion;
   }
   if (au) {
     au.status = 'Compliant';

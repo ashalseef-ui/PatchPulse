@@ -1,19 +1,12 @@
-import { execFile } from 'node:child_process';
-import fs from 'node:fs';
 import https from 'node:https';
 import net from 'node:net';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { parseCatalogSizeTextToBytes } from '../../shared/patchRepoUtils.ts';
-import type { Asset, InstalledSoftware, UpdateItem } from '../../shared/types/index.ts';
+import type { Asset, UpdateItem } from '../../shared/types/index.ts';
 import {
   isAllowedMicrosoftDownloadHost,
   PATCH_FEED_URLS,
 } from '../../shared/update-sources/index.ts';
-import {
-  computeFileSha256Async,
-  isPathWithinDir,
-} from './paths.ts';
 import {
   isAllowedInstallerExtension,
   streamHttpsDownloadResumable,
@@ -24,8 +17,6 @@ import { pinnedHttpsFetch, validateAndResolveSafeHttpsUrl } from '../security/ss
 
 export { isAllowedMicrosoftDownloadHost };
 export type { StreamedDownloadResult, StreamHttpsDownloadOptions };
-
-const execFileAsync = promisify(execFile);
 
 // Alert at >1 GB (LARGE_PATCH_ALERT_BYTES), but do not block legitimate larger updates; 5 GB prevents runaway transfers.
 const MAX_AUTO_DOWNLOAD_BYTES = 5 * 1024 * 1024 * 1024;
@@ -318,7 +309,7 @@ export async function probeRemotePackageSize(
 }
 
 /**
- * Look up the standalone package size listed on Microsoft Update Catalog for a KB or driver query.
+ * Look up the standalone package size listed on Microsoft Update Catalog for a Windows OS KB query.
  */
 export async function probeMsCatalogPackageSize(
   query: string,
@@ -456,74 +447,4 @@ export async function resolveAndDownloadFromMsCatalog(
   }
 
   return { ok: false, query: trimmedQuery, matchedTitle: lastMatchedTitle, reason: lastReason };
-}
-
-export function getDriverCatalogQueries(upd: UpdateItem, affectedAssets: Asset[]): string[] {
-  const queries = new Set<string>();
-  const kb = extractKbNumber(upd);
-  if (kb) queries.add(kb);
-
-  for (const asset of affectedAssets) {
-    const drivers = asset.hardware?.drivers;
-    if (!drivers) continue;
-    for (const prod of upd.affectedProducts) {
-      const norm = prod.trim().toLowerCase();
-      if (norm.length < 3) continue;
-      const hit = drivers.find((d) => d.deviceName.toLowerCase().includes(norm) || norm.includes(d.deviceName.toLowerCase()) || (d.hardwareId || '').toLowerCase().includes(norm));
-      if (hit?.hardwareId) {
-        const cleanHw = hit.hardwareId.trim().slice(0, 80);
-        if (/^[A-Za-z0-9\\&._-]+$/.test(cleanHw)) queries.add(cleanHw);
-      }
-    }
-  }
-
-  for (const prod of upd.affectedProducts) {
-    const clean = prod.trim();
-    if (clean.length >= 4 && clean.length <= 64 && !/^(all|windows|generic|driver)$/i.test(clean)) queries.add(clean);
-  }
-  return Array.from(queries).slice(0, 2);
-}
-
-function buildWingetExactQuery(upd: UpdateItem, installedSoftware: InstalledSoftware[]): string | null {
-  const candidates = [
-    ...upd.affectedProducts,
-    ...installedSoftware.filter((s) => upd.affectedProducts.some((p) => p.length >= 3 && s.name.toLowerCase().includes(p.toLowerCase()))).map((s) => s.name),
-  ];
-  for (const raw of candidates) {
-    const clean = raw.trim();
-    if (clean.length >= 3 && clean.length <= 64 && /^[A-Za-z0-9][A-Za-z0-9 .+_()-]*$/.test(clean)) return clean;
-  }
-  return null;
-}
-
-export async function tryWingetDownload(
-  upd: UpdateItem,
-  installedSoftware: InstalledSoftware[],
-  destDir: string
-): Promise<{ ok: boolean; filename?: string; filePath?: string; sizeBytes?: number; sha256?: string; reason?: string }> {
-  if (process.platform !== 'win32') return { ok: false, reason: 'winget auto-download is only available when running SeefPatchPulse on a Windows host.' };
-  const query = buildWingetExactQuery(upd, installedSoftware);
-  if (!query) return { ok: false, reason: 'No exact Windows package identifier found for winget download.' };
-
-  const before = new Set(fs.readdirSync(destDir));
-  try {
-    await execFileAsync(
-      'winget',
-      ['download', '--name', query, '--exact', '--download-directory', destDir, '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity'],
-      { timeout: 120000 }
-    );
-  } catch (err) {
-    return { ok: false, reason: `winget download unavailable for "${query}": ${err instanceof Error ? err.message : 'failed'}` };
-  }
-
-  const created = fs.readdirSync(destDir).filter((f) => !before.has(f) && !f.startsWith('.') && isAllowedInstallerExtension(f));
-  if (created.length === 0) return { ok: false, reason: `winget did not output a supported installer file for "${query}".` };
-
-  const filename = created[0];
-  const filePath = path.resolve(destDir, filename);
-  if (!isPathWithinDir(destDir, filePath)) return { ok: false, reason: 'winget output path escaped repository directory.' };
-  const stat = await fs.promises.stat(filePath);
-  const sha256 = await computeFileSha256Async(filePath);
-
-  return { ok: true, filename, filePath, sizeBytes: stat.size, sha256 };
 }

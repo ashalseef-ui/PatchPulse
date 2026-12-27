@@ -7,7 +7,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import express from 'express';
-import { assessAssetHardwareLifecycle, summarizeFleetHardwareLifecycle } from '../shared/hardwareLifecycle.ts';
 import { NetworkProbeAdapter, isLocalHostAsset } from '../server/adapters/index.ts';
 import {
   DEFAULT_READ_ONLY_PORTS,
@@ -37,7 +36,6 @@ import {
   normalizeRawWindowsPendingUpdates,
   normalizeRemoteWindowsCollectorPayload,
   parseSshInventoryOutput,
-  parseWinGetUpgradeOutput,
 } from '../server/remote-scan/index.ts';
 import { buildWinRmConnectionConfig } from '../server/remote-scan/context.ts';
 import { issueConnectorToken, verifyConnectorToken } from '../server/security/vault.ts';
@@ -83,7 +81,6 @@ import {
   makeDeployment,
   makeDeploymentTarget,
   makeDomainHost,
-  makeHardware,
   makeJob,
   makeSoftware,
   makeUpdate,
@@ -437,40 +434,28 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
       makeUpdate({ id: 'u-drv-aud', externalId: 'DRV-AUD', title: 'Realtek Audio', updateType: 'Driver', affectedProducts: ['Realtek High Definition Audio'], targetVersion: '6.0.9500.1' }),
       makeUpdate({ id: 'u-bios', externalId: 'BIOS-7010', title: 'OptiPlex 7010 BIOS', updateType: 'Firmware', affectedProducts: ['OptiPlex 7010 BIOS'], targetVersion: '1.18.0' }),
     ];
-    assert.equal(assessAllAssetsAgainstUpdates(db), 4);
+    assert.equal(assessAllAssetsAgainstUpdates(db), 1);
     assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-kb')?.status, 'Compliant');
-    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-drv-net')?.status, 'Pending');
-    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-drv-aud')?.status, 'Compliant');
-    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-bios')?.detectedVersion, '1.14.0');
+    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-drv-net'), undefined);
+    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-drv-aud'), undefined);
+    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-bios'), undefined);
 
-    // Noisy WinGet tables (ANSI spinners, overflow, < prefixes) & WUA /Date() timestamps
-    const noisyWinget = [
-      '\x1b[36m   -\x1b[0m\r\x1b[36m   \\\x1b[0m\rName                                         Id                                   Version     Available    Source',
-      '------------------------------------------------------------------------------------------------------------------------------',
-      'Microsoft Visual C++ 2015-2022 Redistributa…  Microsoft.VCRedist.2015+.x64       14.38.33135  14.42.34433  winget',
-      '7-Zip 23.01 (x64)                             7zip.7zip                          < 23.01.0    24.09        winget',
-      '\x1b[32mPowerToys (Preview) x64\x1b[0m                       Microsoft.PowerToys                0.84.0       0.88.0       winget',
-      'Some Unknown App                             Vendor.UnknownApp                  1.0.0        Unknown      winget',
-      '3 upgrades available.',
-    ].join('\r\n');
-    const wg = parseWinGetUpgradeOutput(noisyWinget);
-    assert.equal(wg.length, 3);
-    assert.equal(wg[0].id, 'winget-microsoft.vcredist.2015-.x64');
-    assert.equal(wg[1].currentVersion, '23.01.0');
-    assert.equal(wg[2].title, 'PowerToys (Preview) x64');
-    assert.deepEqual(parseWinGetUpgradeOutput(''), []);
-
+    // WUA normalization drops BIOS/UEFI/firmware and drivers, keeping OS patches only
     const wua = normalizeRawWindowsPendingUpdates([
       { title: 'Intel - Net - 12.19.2.60', updateId: 'aaaa1111-2222-3333-4444-555566667777', type: 2, categories: ['Drivers'], driverVerDate: '/Date(1760227200000)/', driverClass: 'Net' },
       { title: 'Dell Inc. - Firmware - 1.24.0', updateId: '55555555-aaaa-bbbb-cccc-666666666666', type: 2, categories: ['Firmware'], driverVerDate: '2025-09-01', rebootRequired: true },
+      { title: '2026-10 Cumulative Update for Windows 11 (KB5044284)', updateId: '99999999-aaaa-bbbb-cccc-111111111111', type: 1, categories: ['Security Updates'], kbIds: ['5044284'], rebootRequired: true },
     ]);
-    assert.equal(wua[0].availableVersion, '2025-10-12');
-    assert.equal(wua[1].category, 'Firmware');
+    assert.equal(wua.length, 1);
+    assert.equal(wua[0].category, 'OS Patch');
+    assert.equal(wua[0].kbId, 'KB5044284');
     assert.equal(normalizeDateString('00000000000000.000000+000'), null);
     assert.equal(normalizeDateString('20251012000000.000000+000'), '2025-10-12');
 
     const psPending = buildPendingUpdatesPowerShellScript();
     assert.ok(psPending.length < 12000);
+    assert.ok(psPending.includes("Type='Software'"));
+    assert.ok(!psPending.toLowerCase().includes('winget'));
     assert.ok(psPending.includes('7971f918-a847-4430-9279-4a52d1efe18d') && psPending.includes('$srch.Online=$false') && !psPending.includes('`'));
   });
 
@@ -556,68 +541,7 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
     assert.ok(computeAlerts(db).some((a) => a.id === 'alr-conn-conn-branch' && /Stale Heartbeat/i.test(a.title)));
   });
 
-  it('assesses fleet hardware, warranty, BIOS age & SMART health and validates warranty/EoL PATCH routes', async () => {
-    const fixedNowMs = Date.parse('2026-12-25T12:00:00Z');
-    const expiredAsset = makeAsset({
-      id: 'hw-exp',
-      hostname: 'OLD-SRV-01',
-      warrantyEndDate: '2026-11-01',
-      purchaseDate: '2020-01-15',
-      supportStatus: 'End of Life',
-      eolDate: '2026-10-14',
-      hardware: makeHardware({
-        osName: 'Windows Server 2016',
-        osVersion: '10.0.14393',
-        osBuild: '14393',
-        kernelVersion: '10.0.14393',
-        uptimeHours: 500,
-        biosVersion: '1.2.0',
-        biosReleaseDate: '2020-05-10',
-        physicalDisks: [{ model: 'Samsung NVMe', mediaType: 'SSD', busType: 'NVMe', sizeGb: 512, serialNumber: 'SN-NVME-1', healthStatus: 'Degraded' }],
-        disks: [{ mount: 'C:', device: 'Disk0', filesystem: 'NTFS', totalGb: 500, usedGb: 460, freeGb: 40, usedPercent: 92 }],
-        collectedAt: '2026-12-25T00:00:00Z',
-        collectionSources: ['WinRM'],
-      }),
-    });
-    const expiringSoonAsset = makeAsset({
-      id: 'hw-soon',
-      hostname: 'LAPTOP-SOON-02',
-      warrantyEndDate: '2027-02-15',
-      purchaseDate: '2024-02-15',
-      supportStatus: 'Supported',
-      hardware: makeHardware({
-        osName: 'Windows 11 Pro',
-        osVersion: '10.0.22631',
-        osBuild: '22631',
-        kernelVersion: '10.0.22631',
-        uptimeHours: 12,
-        biosVersion: '2.1.0',
-        biosReleaseDate: '2025-06-01',
-        disks: [{ mount: 'C:', device: 'Disk0', filesystem: 'NTFS', totalGb: 500, usedGb: 150, freeGb: 350, usedPercent: 30 }],
-        collectedAt: '2026-12-25T00:00:00Z',
-        collectionSources: ['WinRM'],
-      }),
-    });
-
-    const a1 = assessAssetHardwareLifecycle(expiredAsset, fixedNowMs);
-    assert.equal(a1.warrantyStatus, 'Expired');
-    assert.equal(a1.biosHealth, 'Outdated');
-    assert.equal(a1.diskHealth, 'SMART Warning');
-    assert.equal(a1.overallHealth, 'Action Required');
-
-    const a2 = assessAssetHardwareLifecycle(expiringSoonAsset, fixedNowMs);
-    assert.equal(a2.warrantyStatus, 'Expiring Soon');
-    assert.equal(a2.biosHealth, 'Current');
-    assert.equal(a2.diskHealth, 'Healthy');
-    assert.equal(a2.overallHealth, 'Attention Needed');
-
-    const fleet = summarizeFleetHardwareLifecycle([expiredAsset, expiringSoonAsset], fixedNowMs);
-    assert.equal(fleet.warrantyExpiredCount, 1);
-    assert.equal(fleet.warrantyExpiringSoonCount, 1);
-    assert.equal(fleet.biosOutdatedCount, 1);
-    assert.equal(fleet.lowDiskOrSmartCount, 1);
-    assert.equal(fleet.actionRequiredCount, 1);
-
+  it('validates warranty/EoL YYYY-MM-DD dates on PATCH /api/assets/:id', async () => {
     // HTTP PATCH /api/assets/:id validates YYYY-MM-DD dates and persists valid warrantyEndDate / purchaseDate
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-hw-api-'));
     const prevDataDir = process.env.PATCHPILOT_DATA_DIR;
@@ -857,8 +781,8 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
       assert.doesNotMatch(src, /\s\/l\*v\b|\s\/logpath:/i, `${rel} must not write installer log files onto remote PCs`);
     }
 
+    assert.equal(fs.readFileSync('server/remote-scan/windowsPending.ts', 'utf8').includes('schtasks.exe'), false, 'windowsPending.ts must not spawn SYSTEM scheduled tasks after removing WinGet scanning');
     for (const rel of [
-      'server/remote-scan/windowsPending.ts',
       'server/remote-scan/windowsDeploy.ts',
       'server/remote-scan/windowsUninstall.ts',
     ]) {

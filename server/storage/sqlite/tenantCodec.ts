@@ -21,31 +21,7 @@ import type {
   UpdateItem,
 } from '../../../shared/types/index.ts';
 
-function toBoolInt(val: boolean | null | undefined): number | null {
-  if (val === undefined || val === null) return null;
-  return val ? 1 : 0;
-}
-
-function fromBoolInt(val: number | null | undefined): boolean | undefined {
-  if (val === null || val === undefined) return undefined;
-  return Boolean(val);
-}
-
-function fromNullableBoolInt(val: number | null | undefined): boolean | null | undefined {
-  if (val === null || val === undefined) return null;
-  return Boolean(val);
-}
-
-function groupByKey<T>(rows: T[], keyFn: (r: T) => string): Map<string, T[]> {
-  const map = new Map<string, T[]>();
-  for (const r of rows) {
-    const k = keyFn(r);
-    const arr = map.get(k);
-    if (arr) arr.push(r);
-    else map.set(k, [r]);
-  }
-  return map;
-}
+import { groupByKey, toBoolInt } from './codecs/types.ts';
 
 // ---------- Tenants + SSO Config ----------
 
@@ -1275,5 +1251,3 @@ export function upsertAuditLogRelational(
     );
   }
 }
-
-export { fromBoolInt, fromNullableBoolInt, groupByKey, toBoolInt };

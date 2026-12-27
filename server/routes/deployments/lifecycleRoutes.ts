@@ -8,7 +8,6 @@ import {
   applyApprovalDecision,
   countActiveEligibleApprovers,
   determineApprovalRequirement,
-  hasRecentVerifiedBackup,
   validateMaintenanceWindowEligibility,
 } from '../../engine/gates.ts';
 import { findVerifiedStagedPatchForUpdate } from '../../patch-repo/index.ts';
@@ -129,6 +128,13 @@ export function registerDeploymentLifecycleRoutes(router: Router): void {
       res.status(400).json({ error: 'Valid updateId is required.' });
       return;
     }
+    if (update.updateType !== 'OS Patch') {
+      res.status(400).json({
+        error:
+          'Only OS Patch deployments are supported. Hardware driver, BIOS/firmware, and third-party application updates are disabled.',
+      });
+      return;
+    }
 
     if (outsideWindowOverride && actor.role !== 'Administrator') {
       res.status(403).json({
@@ -166,23 +172,6 @@ export function registerDeploymentLifecycleRoutes(router: Router): void {
             : `No devices are currently eligible for ${update.externalId} (they are excluded, not applicable, or not yet scanned). Select specific devices manually or run a scan first.`;
       res.status(400).json({ error: reason });
       return;
-    }
-
-    const isFirmware = update.updateType === 'Firmware';
-    if (isFirmware && db.settings.requireBackupBeforeFirmware) {
-      const missingBackups = candidateAssets.filter(
-        (a) =>
-          ['Network Switch', 'Firewall', 'Router', 'Storage Array'].includes(a.assetType) &&
-          !hasRecentVerifiedBackup(db, a.id)
-      );
-      if (missingBackups.length > 0) {
-        res.status(400).json({
-          error: `Pre-change configuration backup required before scheduling firmware for: ${missingBackups
-            .map((a) => a.hostname)
-            .join(', ')}. Capture backups first.`,
-        });
-        return;
-      }
     }
 
     if (update.prerequisites.length > 0) {
@@ -269,7 +258,7 @@ export function registerDeploymentLifecycleRoutes(router: Router): void {
       requestedByName: actor.name,
       outsideWindowOverride: Boolean(outsideWindowOverride),
       overrideReason: effectiveOverrideReason,
-      requirePreBackup: isFirmware,
+      requirePreBackup: false,
       adapterMode,
       createdAt: nowIso,
       startedAt: null,
@@ -281,9 +270,7 @@ export function registerDeploymentLifecycleRoutes(router: Router): void {
         : null,
       rollbackPlan:
         rollbackPlan?.trim() ||
-        (isFirmware
-          ? 'Revert bootvar to prior firmware image and restore verified running-config backup.'
-          : 'Revert package version via OS package manager or restore VM snapshot.'),
+        'Revert package version via OS package manager or restore VM snapshot.',
       validationSummary: `${candidateAssets.length} target device(s) via ${adapterMode} · ${dualControlNote}.${slotNote}`,
     };
 

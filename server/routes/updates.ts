@@ -33,13 +33,7 @@ import {
 } from '../logging-audit/index.ts';
 import { validateSafeHttpsUrl } from '../security/sso.ts';
 
-const VALID_UPDATE_TYPES: readonly UpdateType[] = [
-  'OS Patch',
-  'Application Update',
-  'Driver',
-  'Firmware',
-  'Config Backup',
-];
+const VALID_UPDATE_TYPES: readonly UpdateType[] = ['OS Patch'];
 const VALID_SEVERITIES: readonly Severity[] = ['Critical', 'Important', 'Moderate', 'Low'];
 
 export function createUpdatesRouter(): Router {
@@ -190,7 +184,10 @@ export function createUpdatesRouter(): Router {
         return;
       }
       if (!VALID_UPDATE_TYPES.includes(body.updateType)) {
-        res.status(400).json({ error: 'Invalid updateType value.' });
+        res.status(400).json({
+          error:
+            'Only OS Patch updates are supported. Hardware drivers, BIOS/firmware, and third-party application updates are disabled.',
+        });
         return;
       }
       if (body.severity !== undefined && !VALID_SEVERITIES.includes(body.severity)) {

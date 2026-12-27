@@ -24,25 +24,25 @@ export type {
   ThemePresetId,
 };
 
-export interface LayoutOption {
+interface LayoutOption {
   id: LayoutMode;
   label: string;
   description: string;
 }
 
-export interface AccentPreset {
+interface AccentPreset {
   id: string;
   label: string;
   hex: string | null;
 }
 
-export interface DensityOption {
+interface DensityOption {
   id: DensityMode;
   label: string;
   description: string;
 }
 
-export interface RadiusOption {
+interface RadiusOption {
   id: RadiusMode;
   label: string;
   description: string;
@@ -271,7 +271,7 @@ function shiftHex(hex: string, factor: number): string {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
 
-export function getAccentHoverHex(hex: string, isDark: boolean): string {
+function getAccentHoverHex(hex: string, isDark: boolean): string {
   return shiftHex(hex, isDark ? 1.12 : 0.88);
 }
 

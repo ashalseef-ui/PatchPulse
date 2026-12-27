@@ -91,7 +91,7 @@ function resolveValidatedFilename(raw: string, fallbackPrefix = 'patch'): string
   return !clean || clean === '.' || clean === '..' ? `${fallbackPrefix}-${Date.now()}.bin` : clean.slice(0, 140);
 }
 
-export function getDeterministicPartPaths(destDir: string, url: string): {
+function getDeterministicPartPaths(destDir: string, url: string): {
   partPath: string;
   metaPath: string;
 } {

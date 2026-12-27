@@ -8,7 +8,7 @@ import { getDataDirPath } from '../../storage/store.ts';
 
 export const MIN_PASSPHRASE_LENGTH = 12;
 
-export interface BackupConfigDisk {
+interface BackupConfigDisk {
   enabled: boolean;
   intervalHours: number;
   retentionCount: number;

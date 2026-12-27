@@ -1,6 +1,6 @@
 import zlib from 'node:zlib';
 
-export type XlsxCellValue = string | number | boolean | null | undefined;
+type XlsxCellValue = string | number | boolean | null | undefined;
 
 export interface XlsxSheetInput {
   name: string;

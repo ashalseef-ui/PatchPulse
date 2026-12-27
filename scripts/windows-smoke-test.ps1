@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Run this on a Windows 10/11 or Windows Server host to verify:
-    1. Node.js 26 LTS (22.5+ minimum) runtime, npm, and built production artifacts
+    1. Node.js 26 LTS runtime, npm, and built production artifacts
     2. Local Windows inventory (CIM, HotFix, Uninstall registry, winget UTF-8)
     3. Space-safe quoted process execution (matching SeefPatchPulse's Invoke-ProcBounded)
     4. Active Directory RootDSE / DirectorySearcher connectivity (optional)
@@ -74,14 +74,12 @@ if (-not $nodeCmd) {
   Report 'FAIL' 'Node.js runtime' 'node.exe not found in PATH (install Node.js 26 LTS).'
 } else {
   $verRaw = (& node.exe --version 2>$null).Trim()
-  $major = 0; $minor = 0
-  if ($verRaw -match '^v(\d+)\.(\d+)') { $major = [int]$Matches[1]; $minor = [int]$Matches[2] }
+  $major = 0
+  if ($verRaw -match '^v(\d+)\.') { $major = [int]$Matches[1] }
   if ($major -ge 26) {
-    Report 'PASS' "Node.js version ($verRaw)" 'Meets Node.js 26 LTS target and built-in SQLite requirement.'
-  } elseif ($major -gt 22 -or ($major -eq 22 -and $minor -ge 5)) {
-    Report 'PASS' "Node.js version ($verRaw)" 'Meets 22.5+ SQLite minimum (Node.js 26 LTS recommended).'
+    Report 'PASS' "Node.js version ($verRaw)" 'Meets Node.js 26 LTS requirement.'
   } else {
-    Report 'FAIL' "Node.js version ($verRaw)" 'SeefPatchPulse requires Node.js 22.5 or newer (Node.js 26 LTS recommended).'
+    Report 'FAIL' "Node.js version ($verRaw)" 'SeefPatchPulse requires Node.js 26 LTS or newer.'
   }
 }
 

@@ -303,13 +303,14 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
     pDb.assets = [pHost];
     pDb.installedSoftware = [makeSoftware({ id: 'sw-1', assetId: pHost.id, name: 'curl', version: '8.5.0', installDate: pNowIso }), makeSoftware({ id: 'sw-2', assetId: pHost.id, name: 'openssl', version: '3.0.10', installDate: pNowIso })];
     pDb.updates = [
-      makeUpdate({ id: 'u-imp-kev', updateType: 'Application Update', severity: 'Important', cvssScore: 7.8, knownExploited: true, knownRansomwareCampaign: true, epssScore: 0.9, affectedProducts: ['curl'], targetVersion: '8.6.0', releaseDate: pNowIso }),
-      makeUpdate({ id: 'u-crit-no-kev', updateType: 'Application Update', severity: 'Critical', cvssScore: 9.8, knownExploited: false, epssScore: 0.01, affectedProducts: ['openssl'], targetVersion: '3.0.15', releaseDate: pNowIso }),
+      makeUpdate({ id: 'u-imp-kev', updateType: 'OS Patch', severity: 'Important', cvssScore: 7.8, knownExploited: true, knownRansomwareCampaign: true, epssScore: 0.9, affectedProducts: ['Windows 11'], targetVersion: '10.0.22631.4602', releaseDate: pNowIso }),
+      makeUpdate({ id: 'u-crit-no-kev', updateType: 'OS Patch', severity: 'Critical', cvssScore: 9.8, knownExploited: false, epssScore: 0.01, affectedProducts: ['Windows 11'], targetVersion: '10.0.22631.4602', releaseDate: pNowIso }),
     ];
+    pHost.osOrFirmwareVersion = 'Windows 11 Pro 10.0.22631.4317';
     assert.equal(assessAllAssetsAgainstUpdates(pDb), 2);
     assert.equal(computeDashboardAnalytics({ assets: pDb.assets, installedSoftware: pDb.installedSoftware, updates: pDb.updates, assetUpdates: pDb.assetUpdates, staleHours: 72 }).topRiskPriorities[0].update.id, 'u-imp-kev');
     pDb.assetUpdates.find((p) => p.updateId === 'u-crit-no-kev')!.status = 'Excluded';
-    pDb.installedSoftware[0].version = '8.6.1';
+    pHost.osOrFirmwareVersion = 'Windows 11 Pro 10.0.22631.4602';
     assert.equal(assessAllAssetsAgainstUpdates(pDb), 1);
     assert.equal(pDb.assetUpdates.find((p) => p.updateId === 'u-imp-kev')?.status, 'Compliant');
     assert.equal(pDb.assetUpdates.find((p) => p.updateId === 'u-crit-no-kev')?.status, 'Excluded');
@@ -386,13 +387,13 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
     ];
     assessAllAssetsAgainstUpdates(db);
     assert.equal(db.assetUpdates.some((a) => a.updateId === 'u-noise'), false);
-    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-curl')?.status, 'Pending');
-    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-nginx')?.status, 'Compliant');
-    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-curl-kev')?.status, 'Not assessed');
+    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-curl'), undefined);
+    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-nginx'), undefined);
+    assert.equal(db.assetUpdates.find((a) => a.updateId === 'u-curl-kev'), undefined);
     assert.equal(db.assetUpdates.find((a) => a.updateId === 'upd-msrc')?.detectedVersion, '10.0.22631');
-    assert.equal(db.assetUpdates.find((a) => a.updateId === 'upd-bios')?.detectedVersion, '1.29');
-    assert.equal(db.assetUpdates.find((a) => a.updateId === 'upd-iosxe')?.detectedVersion, '17.9.4a');
-    assert.equal(db.assetUpdates.find((a) => a.updateId === 'upd-fortios')?.detectedVersion, '7.2.4');
+    assert.equal(db.assetUpdates.find((a) => a.updateId === 'upd-bios'), undefined);
+    assert.equal(db.assetUpdates.find((a) => a.updateId === 'upd-iosxe'), undefined);
+    assert.equal(db.assetUpdates.find((a) => a.updateId === 'upd-fortios'), undefined);
   });
 
   it('extracts fixed versions from NVD/OSV/endoflife/MSRC CVRF, filters recent/fleet KEVs, and resolves umbrella feeds online', async () => {
@@ -416,7 +417,8 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
         { package: { name: 'openssl', ecosystem: 'Debian:12' }, ranges: [{ type: 'ECOSYSTEM', events: [{ fixed: '3.0.15-1~deb12u1' }] }] },
       ],
     }, ['OpenSSL']), '3.0.15-1~deb12u1');
-    assert.deepEqual(inferOsFirmwareEndoflifeSlug(['FortiOS'], 'Fortinet FortiOS 7.2 Auth Bypass', 'Fortinet'), { slug: 'fortios', cycleHint: '7.2' });
+    assert.equal(inferOsFirmwareEndoflifeSlug(['FortiOS'], 'Fortinet FortiOS 7.2 Auth Bypass', 'Fortinet'), null);
+    assert.deepEqual(inferOsFirmwareEndoflifeSlug(['Ubuntu'], 'Ubuntu 22.04 Kernel Bug', 'Canonical'), { slug: 'ubuntu', cycleHint: '22.04' });
     assert.equal(inferOsFirmwareEndoflifeSlug(['Google Chrome'], 'Chrome V8 Bug', 'Google'), null);
     assert.equal(extractFixedVersionFromEndoflife([{ cycle: '2022', latest: '2022', eol: false }], 'windows-server', '2022'), null);
 
@@ -430,20 +432,23 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
     });
     assert.deepEqual(cvrf.remediations[0]?.cves, ['CVE-2026-1001', 'CVE-2026-1002']);
 
-    // KEV selection
-    const forti = makeAsset({ id: 'fw-k', hostname: 'FW-01', manufacturer: 'Fortinet', osOrFirmwareVersion: 'FortiOS 7.2.4', assetType: 'Firewall' });
+    // KEV selection: OS-only KEVs included; firmware/3rd-party excluded
+    const linAsset = makeAsset({ id: 'lin-k', hostname: 'LNX-01', manufacturer: 'Canonical', osOrFirmwareVersion: 'Ubuntu 22.04', assetType: 'Linux Server' });
     const kevs: CisaKevEntry[] = [
       { cveID: 'CVE-2026-0002', vendorProject: 'Apache', product: 'Tomcat', vulnerabilityName: 'Recent', dateAdded: '2026-12-18', shortDescription: '', requiredAction: '', dueDate: '2026-12-28' },
       { cveID: 'CVE-2026-0001', vendorProject: 'Adobe', product: 'ColdFusion', vulnerabilityName: 'Existing', dateAdded: '2026-12-19', shortDescription: '', requiredAction: '', dueDate: '2026-12-29' },
-      { cveID: 'CVE-2023-27997', vendorProject: 'Fortinet', product: 'FortiOS', vulnerabilityName: 'Old Match', dateAdded: '2023-06-13', shortDescription: '', requiredAction: '', dueDate: '2023-07-04' },
+      { cveID: 'CVE-2023-27997', vendorProject: 'Fortinet', product: 'FortiOS', vulnerabilityName: 'Firmware', dateAdded: '2023-06-13', shortDescription: '', requiredAction: '', dueDate: '2023-07-04' },
+      { cveID: 'CVE-2026-7777', vendorProject: 'Canonical', product: 'Ubuntu', vulnerabilityName: 'Ubuntu Kernel', dateAdded: '2026-12-10', shortDescription: '', requiredAction: '', dueDate: '2026-12-24' },
       { cveID: 'CVE-2021-99999', vendorProject: 'Other', product: 'LegacySCADA', vulnerabilityName: 'Unmatched', dateAdded: '2021-11-03', shortDescription: '', requiredAction: '', dueDate: '2021-11-17' },
     ];
-    const picked = selectKevsForImport(kevs, [forti], [], new Set(['CVE-2026-0001']), 1).map((k) => k.cveID);
+    const picked = selectKevsForImport(kevs, [linAsset], [], new Set(['CVE-2026-0001']), 1).map((k) => k.cveID);
     assert.equal(picked.includes('CVE-2026-0001'), false);
+    assert.equal(picked.includes('CVE-2026-0002'), false);
+    assert.equal(picked.includes('CVE-2023-27997'), false);
     assert.equal(picked.includes('CVE-2021-99999'), false);
-    assert.equal(picked.includes('CVE-2023-27997'), true);
+    assert.equal(picked.includes('CVE-2026-7777'), true);
 
-    // Online syncLiveVulnerabilityFeeds umbrella resolution + NVD + endoflife
+    // Online syncLiveVulnerabilityFeeds umbrella resolution + NVD (OS-only)
     const nowIso = new Date().toISOString();
     const db = createLiveDatabase();
     db.assets = [
@@ -464,19 +469,19 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
       if (url.includes('/cvrf/v3.0/cvrf/2026-Dec')) return new Response(JSON.stringify({ ProductTree: { FullProductName: [{ ProductID: '11923', Value: 'Windows Server 2022' }] }, Vulnerability: [{ CVE: 'CVE-2026-49112', CVSSScoreSets: [{ BaseScore: 9.8, ProductID: ['11923'] }], Remediations: [{ Type: 2, Description: { Value: '5048654' }, ProductID: ['11923'], FixedBuild: '10.0.20348.2966' }] }] }), { status: 200 });
       if (url.includes('known_exploited_vulnerabilities.json')) return new Response(JSON.stringify({ vulnerabilities: [{ cveID: 'CVE-2026-7777', vendorProject: 'Canonical', product: 'Ubuntu', vulnerabilityName: 'Ubuntu Kernel', dateAdded: '2026-12-10', shortDescription: '', requiredAction: '', dueDate: '2026-12-24', knownRansomwareCampaignUse: 'Known' }] }), { status: 200 });
       if (url.includes('services.nvd.nist.gov') && url.includes('CVE-2026-7777')) return new Response(JSON.stringify({ vulnerabilities: [{ cve: { metrics: { cvssMetricV31: [{ cvssData: { baseScore: 8.4 } }] }, configurations: [{ nodes: [{ cpeMatch: [{ vulnerable: true, criteria: 'cpe:2.3:o:canonical:ubuntu_linux:*:*:*:*:*:*:*:*', versionEndExcluding: '22.04.5' }] }] }] } }] }), { status: 200 });
-      if (url.includes('endoflife.date/api/fortios.json')) return new Response(JSON.stringify([{ cycle: '7.4', latest: '7.4.5', eol: false }, { cycle: '7.2', latest: '7.2.10', eol: false }]), { status: 200 });
       return new Response(JSON.stringify({ data: [], vulnerabilities: [], affected: [] }), { status: 200 });
     }) as typeof fetch;
 
     try {
       const result = await syncLiveVulnerabilityFeeds(db);
       assert.equal(result.errors.length, 0);
-      assert.ok(result.fixedVersionsResolvedCount >= 3);
+      assert.ok(result.fixedVersionsResolvedCount >= 2);
       assert.equal(db.updates.some((u) => u.externalId === 'MSRC-2026-Dec'), false);
       assert.equal(db.updates.find((u) => u.externalId === 'KB5048654')?.targetVersion, '10.0.20348.2966');
-      assert.equal(db.updates.find((u) => u.externalId === 'CVE-2026-5555')?.targetVersion, '7.2.10');
+      assert.equal(db.updates.find((u) => u.externalId === 'CVE-2026-5555')?.targetVersion, UNSPECIFIED_TARGET_VERSION);
       assert.equal(db.updates.find((u) => u.externalId === 'CVE-2026-7777')?.targetVersion, '22.04.5');
-      assert.ok(db.assetUpdates.filter((au) => ['win-srv-1', 'fw-eol', 'lin-osv'].includes(au.assetId)).every((p) => p.status === 'Pending'));
+      assert.ok(db.assetUpdates.filter((au) => ['win-srv-1', 'lin-osv'].includes(au.assetId)).every((p) => p.status === 'Pending'));
+      assert.equal(db.assetUpdates.some((au) => au.assetId === 'fw-eol'), false);
     } finally {
       globalThis.fetch = origFetch;
     }
@@ -490,6 +495,7 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
       id: 'win-live-1', hostname: 'WIN10-LAB-01', osOrFirmwareVersion: 'Windows 10 Pro 22H2', pendingUpdatesScannedAt: '2026-12-22T13:28:00.000Z',
       pendingUpdates: [
         { id: 'pu-msrc', category: 'OS Patch', title: 'Cumulative Update (KB5039211)', kbId: 'KB5039211', source: 'Windows Update', rebootRequired: true },
+        { id: 'pu-os-2', category: 'OS Patch', title: '2026-10 Servicing Stack Update (KB5040123)', kbId: 'KB5040123', source: 'Windows Update', rebootRequired: false },
         { id: 'pu-drv', category: 'Driver', title: 'Intel - Display - 27.20.100.8854', availableVersion: '2020-10-14', source: 'Windows Update', rebootRequired: false },
       ],
     });
@@ -499,13 +505,14 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
     assessAllAssetsAgainstUpdates(db);
     assert.equal(db.assetUpdates.find((au) => au.updateId === msrc.id)?.status, 'Pending');
     assert.ok(getRequiredPatchManifest(db).some((m) => m.externalId === 'KB5039211'));
-    const liveDrvAu = db.assetUpdates.find((au) => au.updateId.startsWith('upd-live-'))!;
-    assert.equal(liveDrvAu.status, 'Pending');
+    const liveOsAu = db.assetUpdates.find((au) => au.updateId.startsWith('upd-live-'))!;
+    assert.equal(liveOsAu.status, 'Pending');
+    assert.equal(db.updates.some((u) => u.title.includes('Intel - Display')), false);
     assert.equal(syncPendingUpdatesToCatalog(db), 0);
 
-    winAsset.pendingUpdates = winAsset.pendingUpdates!.filter((p) => p.id !== 'pu-drv');
+    winAsset.pendingUpdates = winAsset.pendingUpdates!.filter((p) => p.id !== 'pu-os-2');
     syncPendingUpdatesToCatalog(db);
-    assert.equal(liveDrvAu.status, 'Compliant');
+    assert.equal(liveOsAu.status, 'Compliant');
 
     // 2. UpdateID+RevisionNumber disambiguation & WUA failure / rebootPending guards
     const normalized = normalizeRawWindowsPendingUpdates([

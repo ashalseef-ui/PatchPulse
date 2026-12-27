@@ -69,7 +69,7 @@ export function registerAssetScanRoutes(router: Router): void {
           completedCount: 1,
           totalCount: localTotalSteps,
           currentStep: isWindowsLocal
-            ? 'Checking missing Windows updates & WinGet upgrades'
+            ? 'Checking missing Windows OS updates'
             : 'Matching inventory against advisory catalog',
         });
         let stopped = isActivityCancelled(tenantId, actId);
@@ -81,10 +81,9 @@ export function registerAssetScanRoutes(router: Router): void {
             {
               tenantId,
               actId,
-              label: 'Checking missing Windows updates & WinGet upgrades',
-              command:
-                'Microsoft.Update.Session.Search("IsInstalled=0 and IsHidden=0") + winget.exe upgrade --accept-source-agreements --disable-interactivity',
-              pluralUnit: 'update(s)/upgrade(s) reported',
+              label: 'Checking missing Windows OS updates',
+              command: `Microsoft.Update.Session.Search("IsInstalled=0 and IsHidden=0 and Type='Software'")`,
+              pluralUnit: 'OS update(s) reported',
             },
             signal
           );

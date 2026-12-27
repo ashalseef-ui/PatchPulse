@@ -43,7 +43,7 @@ function parseLegacyJson<T>(raw: string, context: string): T {
   }
 }
 
-export function needsLegacyBlobMigration(db: DatabaseSync): boolean {
+function needsLegacyBlobMigration(db: DatabaseSync): boolean {
   return (
     tableHasColumn(db, 'tenants', 'sso_config_json') ||
     tableExists(db, 'tenant_state') ||

@@ -24,7 +24,6 @@ export {
 export {
   buildPendingUpdatesPowerShellScript,
   normalizeRawWindowsPendingUpdates,
-  parseWinGetUpgradeOutput,
   runWindowsPendingUpdatesScan,
   type RawWuaUpdateItem,
 } from './windowsPending.ts';

@@ -198,6 +198,10 @@ function openSqliteDatabase(dataDir: string): DatabaseSync {
   return db;
 }
 
+export function getSqliteDatabase(dataDir: string): DatabaseSync {
+  return openSqliteDatabase(dataDir);
+}
+
 export function loadPlatformFromSqlite(dataDir: string): PlatformState | null {
   const db = openSqliteDatabase(dataDir);
   const schemaRow = db
@@ -828,11 +832,6 @@ export function checkpointSqlite(dataDir: string): void {
   } catch {
     // Best-effort checkpoint; WAL remains intact on failure
   }
-}
-
-export function clearAllSqliteHashes(): void {
-  sqliteCollectionHashes.clear();
-  sqliteRowHashes.clear();
 }
 
 export function createSqliteSnapshotFile(dataDir: string, destinationPath: string): void {

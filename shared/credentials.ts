@@ -67,13 +67,6 @@ interface ProtocolDefinition {
   secretFields: SecretFieldDescriptor[];
 }
 
-export const CREDENTIAL_CATEGORIES: CredentialCategory[] = [
-  'Windows / AD',
-  'Linux / Unix',
-  'Network / SNMP',
-  'API & Cloud',
-];
-
 export const CREDENTIAL_PROTOCOL_CATALOG: ProtocolDefinition[] = [
   {
     protocol: 'Domain User / Password',

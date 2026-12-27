@@ -656,9 +656,6 @@ export function buildAppHandlers(ctx: {
       summaryLines: [
         'Checks free disk, battery AC status, and pending reboot flags',
         'Creates a Windows System Restore checkpoint if none was taken in the last 24h',
-        ...(suspendBitlocker
-          ? ['Suspends BitLocker protection for 1 reboot cycle']
-          : []),
       ],
       preferredCredentialRefId: target?.credentialRefId || null,
       allowDefaultSession: !needsFirstCred,
@@ -679,7 +676,7 @@ export function buildAppHandlers(ctx: {
       checkResult = res.safetyCheck;
       const statusLabel = res.safetyCheck.restorePointStatus ?? 'Skipped';
       return {
-        msg: `Pre-patch check (${target?.hostname ?? assetId}): Restore Point ${statusLabel}${res.safetyCheck.bitlockerSuspended ? ' · BitLocker suspended for 1 reboot' : ''}.`,
+        msg: `Pre-patch check (${target?.hostname ?? assetId}): Restore Point ${statusLabel}.`,
         err: !res.safetyCheck.safe,
       };
     }, 'Restore point check failed');

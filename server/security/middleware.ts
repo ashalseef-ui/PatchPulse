@@ -20,6 +20,7 @@ import {
   verifyConnectorRegistration,
 } from '../storage/index.ts';
 import { verifyConnectorToken, verifySessionToken } from './vault.ts';
+import { checkSharedRateLimit, clearSharedRateLimit } from './guards.ts';
 
 export function asyncHandler(
   fn: (req: AuthedRequest, res: Response, next: NextFunction) => unknown
@@ -86,33 +87,13 @@ export const VALID_ENVIRONMENTS: EnvironmentType[] = ['Production', 'Staging', '
 export const VALID_CRITICALITIES: Criticality[] = ['Critical', 'High', 'Medium', 'Low'];
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// In-memory brute-force throttle for auth routes with bounded sweep & hard cap
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-const MAX_RATE_LIMIT_ENTRIES = 5000;
-
+// Shared SQLite-backed brute-force throttle (persists across restarts & cluster workers)
 export function checkAuthRateLimit(key: string, maxAttempts = 10, windowMs = 15 * 60_000): boolean {
-  const now = Date.now();
-  if (loginAttempts.size > 500) {
-    for (const [k, v] of loginAttempts.entries()) {
-      if (v.resetAt < now) loginAttempts.delete(k);
-    }
-  }
-  const entry = loginAttempts.get(key);
-  if (!entry || entry.resetAt < now) {
-    if (!entry && loginAttempts.size >= MAX_RATE_LIMIT_ENTRIES) {
-      const oldestKey = loginAttempts.keys().next().value;
-      if (oldestKey !== undefined) loginAttempts.delete(oldestKey);
-    }
-    loginAttempts.set(key, { count: 1, resetAt: now + windowMs });
-    return true;
-  }
-  if (entry.count >= maxAttempts) return false;
-  entry.count++;
-  return true;
+  return checkSharedRateLimit(`auth:${key}`, maxAttempts, windowMs).allowed;
 }
 
 export function clearAuthRateLimit(key: string): void {
-  loginAttempts.delete(key);
+  clearSharedRateLimit(`auth:${key}`);
 }
 
 export function isAuthBypassed(): boolean {

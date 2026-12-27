@@ -42,7 +42,6 @@ export function DeploymentsView({
     preselectedUpdateId || workspace.updates[0]?.id || ''
   );
   const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
-  const [rollbackPlan, setRollbackPlan] = useState('');
   const [depStatusFilter, setDepStatusFilter] = useState('ALL');
   const [busy, setBusy] = useState(false);
 
@@ -197,13 +196,11 @@ export function DeploymentsView({
           busy={busy}
           schedUpdateId={schedUpdateId}
           selectedAssetIds={selectedAssetIds}
-          rollbackPlan={rollbackPlan}
           onUpdateChange={(nextUpdateId) => {
             setSchedUpdateId(nextUpdateId);
             setSelectedAssetIds([]);
           }}
           onSelectedAssetIdsChange={setSelectedAssetIds}
-          onRollbackPlanChange={setRollbackPlan}
           onDownloadUpdate={
             onCollectRequiredPatches
               ? async (updateId) => {
@@ -218,7 +215,6 @@ export function DeploymentsView({
               await onCreateDeployment({
                 updateId: schedUpdateId,
                 targetAssetIds: selectedAssetIds.length > 0 ? selectedAssetIds : undefined,
-                rollbackPlan: rollbackPlan || undefined,
               });
               setSelectedAssetIds([]);
               setShowSchedule(false);

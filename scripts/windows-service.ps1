@@ -364,6 +364,10 @@ switch ($Action) {
       throw 'node.exe was not found in PATH. Run install.bat first to install Node.js 26 LTS.'
     }
     $nodeExe = $nodeCmd.Source
+    $nodeVer = (& $nodeExe --version 2>$null).Trim()
+    if (-not ($nodeVer -match '^v(\d+)\.') -or [int]$Matches[1] -lt 26) {
+      throw "Node.js $nodeVer detected; SeefPatchPulse requires Node.js 26 LTS or newer. Run install.bat to upgrade."
+    }
     $serverEntry = Join-Path $resolvedDir 'dist-server\server.js'
     $indexHtml = Join-Path $resolvedDir 'dist\index.html'
     if (-not (Test-Path -LiteralPath $serverEntry) -or -not (Test-Path -LiteralPath $indexHtml)) {

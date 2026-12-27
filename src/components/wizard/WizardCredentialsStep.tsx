@@ -3,25 +3,20 @@ import { useMemo, useState } from 'react';
 import { doesAssetMatchCredential, getProtocolDefinition } from '../../../shared/credentials.ts';
 import type { CredentialProtocol } from '../../../shared/types/index.ts';
 import { api, type WorkspacePayload } from '../../api.ts';
-import type { NavView } from '../../types/nav.ts';
 import { WIZARD_PROTOCOLS } from './wizardStepsMeta.ts';
 
 export function WizardCredentialsStep({
   workspace,
   isAdmin,
   canOperate,
-  onClose,
   onRefreshWorkspace,
-  onNavigate,
   onNotify,
   onInlineError,
 }: {
   workspace: WorkspacePayload;
   isAdmin: boolean;
   canOperate: boolean;
-  onClose: () => void;
   onRefreshWorkspace: () => Promise<void>;
-  onNavigate: (view: NavView, filterHint?: Record<string, string>) => void;
   onNotify: (message: string, isError?: boolean) => void;
   onInlineError: (err: string | null) => void;
 }) {
@@ -250,25 +245,13 @@ export function WizardCredentialsStep({
 
   return (
     <div className="space-y-2.5">
-      {/* Compact status header + vault shortcut */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs text-slate-700">
-          <KeyRound className="w-3.5 h-3.5 text-blue-700 shrink-0" />
-          <span className="font-semibold tabular-nums">
-            {workspace.credentialRefs.length} saved
-          </span>
-          <span className="text-[11px] text-slate-500">· Encrypted at rest</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onNavigate('credentials');
-          }}
-          className="text-[11px] font-medium text-blue-700 hover:underline whitespace-nowrap"
-        >
-          Open full Credential Vault →
-        </button>
+      {/* Compact status header */}
+      <div className="flex items-center gap-2 text-xs text-slate-700">
+        <KeyRound className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+        <span className="font-semibold tabular-nums">
+          {workspace.credentialRefs.length} saved
+        </span>
+        <span className="text-[11px] text-slate-500">· Encrypted at rest</span>
       </div>
 
       {credSavedMsg && (
@@ -387,7 +370,7 @@ export function WizardCredentialsStep({
         </div>
       ) : (
         <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-          Administrator access is required to add credentials. You can test saved credentials below or skip this step.
+          Administrator access is required to add credentials. You can test saved credentials below or click Continue.
         </p>
       )}
 

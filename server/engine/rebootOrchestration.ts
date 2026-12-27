@@ -33,7 +33,7 @@ import {
   resolveWindowsDeployCredentialContext,
 } from './deploymentHelpers.ts';
 
-export interface RebootOrchestrationOptions {
+interface RebootOrchestrationOptions {
   strategy?: 'Staggered' | 'Immediate' | 'VerifyOnly';
   delaySeconds?: number;
   batchSize?: number;

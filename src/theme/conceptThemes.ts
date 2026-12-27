@@ -2,7 +2,7 @@ import type { ConceptThemePresetId, DesignStyle, ThemePreset } from './themeType
 
 export type { ConceptThemePresetId };
 
-export type ConceptThemePreset = Omit<ThemePreset, 'id'> & {
+type ConceptThemePreset = Omit<ThemePreset, 'id'> & {
   id: ConceptThemePresetId;
   designStyle: DesignStyle;
   designLabel: string;

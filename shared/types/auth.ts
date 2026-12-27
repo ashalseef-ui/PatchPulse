@@ -117,7 +117,7 @@ export interface UserAccount {
   lastLoginAt?: string | null;
 }
 
-export type SubscriptionStatus = 'Active' | 'Suspended';
+type SubscriptionStatus = 'Active' | 'Suspended';
 
 export interface SsoConfig {
   enabled: boolean;

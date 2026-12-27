@@ -198,7 +198,7 @@ export async function runInventoryScanForTargets(
         command: isReachabilityOnly
           ? 'Local host loopback reachability probe'
           : isPendingOnly
-            ? 'Microsoft.Update.Session.Search + winget.exe upgrade'
+            ? 'Microsoft.Update.Session.Search (OS Updates)'
             : os.platform() === 'win32'
               ? 'powershell.exe -> Local OS, hardware, drivers, KBs, software'
               : 'Local host OS & package inventory collector',
@@ -231,7 +231,7 @@ export async function runInventoryScanForTargets(
         setActivityProgress(tenantId, actId, {
           currentStep: `Checking live updates on ${asset.hostname}`,
           currentCommand:
-            'Microsoft.Update.Session.Search("IsInstalled=0 and IsHidden=0") + winget.exe upgrade --accept-source-agreements --disable-interactivity',
+            `Microsoft.Update.Session.Search("IsInstalled=0 and IsHidden=0 and Type='Software'")`,
         });
         await scanLivePendingUpdatesForAsset(asset, null, true, undefined, scanSignal);
       }
@@ -287,7 +287,7 @@ export async function runInventoryScanForTargets(
           if (isPendingOnly) {
             const stepId = addActivityStep(tenantId, actId, {
               label: `Probing ${targetHint} for pending updates`,
-              command: `TCP reachability probe -> ${targetHint} (followed by WUA / WinGet scan)`,
+              command: `TCP reachability probe -> ${targetHint} (followed by Windows OS update scan)`,
             });
             const probeRes = await resolveAdapterForAsset(asset).discover(asset);
             return {
@@ -554,7 +554,7 @@ export async function runInventoryScanForTargets(
         }
       }
 
-      // Live pending Windows Update / WinGet checks in bounded concurrent batches (for all or pending_updates scopes)
+      // Live pending Windows OS update checks in bounded concurrent batches (for all or pending_updates scopes)
       if (
         (!opts.scanScope || opts.scanScope === 'all' || opts.scanScope === 'pending_updates') &&
         !stoppedByUser &&
@@ -585,7 +585,7 @@ export async function runInventoryScanForTargets(
                   tenantId,
                   actId,
                   label: `Checking missing updates on ${asset.hostname}`,
-                  command: `Invoke-Command -> Microsoft.Update.Session.Search("IsInstalled=0 and IsHidden=0") + winget.exe upgrade -> ${asset.hostname}`,
+                  command: `Invoke-Command -> Microsoft.Update.Session.Search("IsInstalled=0 and IsHidden=0 and Type='Software'") -> ${asset.hostname}`,
                 },
                 scanSignal
               )

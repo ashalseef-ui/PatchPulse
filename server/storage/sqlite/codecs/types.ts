@@ -14,11 +14,6 @@ export function fromBoolInt(val: number | null | undefined): boolean | undefined
   return Boolean(val);
 }
 
-export function fromNullableBoolInt(val: number | null | undefined): boolean | null | undefined {
-  if (val === null || val === undefined) return null;
-  return Boolean(val);
-}
-
 export function groupByKey<T>(rows: T[], keyFn: (row: T) => string): Map<string, T[]> {
   const map = new Map<string, T[]>();
   for (const row of rows) {

@@ -48,7 +48,7 @@ import {
   resolveConnectorForTargets,
   resolveWindowsDeployCredentialContext,
 } from '../deploymentHelpers.ts';
-import { hasRecentVerifiedBackup, validateMaintenanceWindowEligibility } from '../gates.ts';
+import { validateMaintenanceWindowEligibility } from '../gates.ts';
 import { findActiveApprovedExclusion, sweepExpiredExclusions } from '../exclusions.ts';
 import { sendWakeOnLanPacket } from '../../services/wol.ts';
 import { WORKFLOW_LIMITS } from '../../../shared/workflowLimits.ts';
@@ -193,15 +193,6 @@ export async function runDeploymentExecution(
   for (const target of targets) {
     const asset = assetById.get(target.assetId);
     if (!asset) continue;
-    if (
-      update.updateType === 'Firmware' &&
-      deployment.requirePreBackup &&
-      db.settings.requireBackupBeforeFirmware &&
-      ['Network Switch', 'Firewall', 'Router', 'Storage Array'].includes(asset.assetType) &&
-      !hasRecentVerifiedBackup(db, asset.id)
-    ) {
-      throw new Error(`Deployment blocked: ${asset.hostname} lacks a verified pre-change configuration backup (< 7d). Capture backup before deploying firmware.`);
-    }
     for (const preExtId of update.prerequisites) {
       const preUpd = updateByExternalId.get(preExtId);
       const preAu = preUpd ? assetUpdateByKey.get(`${asset.id}|${preUpd.id}`) : null;
@@ -729,12 +720,9 @@ export async function runDeploymentExecution(
             signal: abortSignal,
             checkDisk: runDiskPreCheck,
             createRestorePoint: Boolean(
-              db.settings.requireRestorePointBeforeOsPatch &&
-                (update.updateType === 'OS Patch' || update.updateType === 'Driver')
+              db.settings.requireRestorePointBeforeOsPatch && update.updateType === 'OS Patch'
             ),
-            suspendBitlocker: Boolean(
-              db.settings.suspendBitlockerForFirmware && update.updateType === 'Firmware'
-            ),
+            suspendBitlocker: false,
           });
           if (effectiveTenantId && actId) {
             updateActivityStep(effectiveTenantId, actId, preStepId, {

@@ -20,7 +20,6 @@ import {
   SCAN_ACTIVITY_KINDS,
   publishActivitySnapshot,
 } from '../../utils/activityStore.ts';
-import { buildAutoGroupPreview, type AutoGroupStrategy } from '../../utils/assetManagement.ts';
 import type { NavView } from '../../types/nav.ts';
 import {
   inferConnectionMethod,
@@ -61,8 +60,6 @@ export function WizardDiscoverStep({
 
   const [sweepingCidr, setSweepingCidr] = useState(false);
   const [stoppingScan, setStoppingScan] = useState(false);
-  const [groupingBusy, setGroupingBusy] = useState(false);
-  const [groupStrategy, setGroupStrategy] = useState<AutoGroupStrategy>('osFamily');
   const [discoverFeedback, setDiscoverFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [completedScanInSession, setCompletedScanInSession] = useState(false);
 
@@ -304,45 +301,6 @@ export function WizardDiscoverStep({
     }
   };
 
-  const handleQuickAutoGroup = async () => {
-    onInlineError(null);
-    setGroupingBusy(true);
-    try {
-      const buckets = buildAutoGroupPreview({
-        assets: workspace.assets,
-        strategy: groupStrategy,
-        onlyUngrouped: false,
-      });
-      const assignments: Array<{ assetId: string; groupTag: string }> = [];
-      for (const b of buckets) {
-        for (const a of b.assets) {
-          assignments.push({ assetId: a.id, groupTag: b.groupName });
-        }
-      }
-      if (assignments.length === 0) {
-        setDiscoverFeedback({ ok: true, msg: 'No endpoints available to group yet.' });
-        return;
-      }
-      const strategyLabel =
-        groupStrategy === 'osFamily'
-          ? 'OS Family'
-          : groupStrategy === 'environmentCriticality'
-            ? 'Prod vs Test Tiers'
-            : 'Department';
-      const res = await api.autoGroupAssets({ assignments, strategyLabel });
-      await onRefreshWorkspace();
-      const msg = `Grouped ${res.updatedCount} endpoint${res.updatedCount === 1 ? '' : 's'} into ${res.groupCount} group${res.groupCount === 1 ? '' : 's'} by ${strategyLabel}.`;
-      setDiscoverFeedback({ ok: true, msg });
-      onNotify(msg);
-    } catch (err) {
-      onInlineError(err instanceof Error ? err.message : 'Auto-grouping failed.');
-    } finally {
-      setGroupingBusy(false);
-    }
-  };
-
-  const showQuickGroup = workspace.assets.length > 0 && canOperate;
-
   return (
     <div className="space-y-2.5">
       {/* Top fleet status + shared credential assignment bar */}
@@ -552,62 +510,28 @@ export function WizardDiscoverStep({
         </div>
       </div>
 
-      {/* Bottom Utility Strip: Active Directory + Quick-Group */}
-      <div className={`grid grid-cols-1 ${showQuickGroup ? 'lg:grid-cols-2' : ''} gap-2.5`}>
-        <div className="px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <FolderTree className="w-4 h-4 text-blue-700 shrink-0" />
-            <div className="min-w-0">
-              <div className="font-semibold text-slate-900">Active Directory</div>
-              <div className="text-[11px] text-slate-500 truncate">
-                Query domain computers &amp; OUs
-              </div>
+      {/* Active Directory shortcut */}
+      <div className="px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <FolderTree className="w-4 h-4 text-blue-700 shrink-0" />
+          <div className="min-w-0">
+            <div className="font-semibold text-slate-900">Active Directory</div>
+            <div className="text-[11px] text-slate-500 truncate">
+              Query domain computers &amp; OUs
             </div>
           </div>
-          <button
-            type="button"
-            disabled={isScanning}
-            onClick={() => {
-              onClose();
-              onNavigate('domain-scan');
-            }}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-medium hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
-          >
-            Open AD Scanner
-          </button>
         </div>
-
-        {showQuickGroup && (
-          <div className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="font-semibold text-slate-900">Quick-group fleet</div>
-              <div className="text-[11px] text-slate-500 truncate">
-                Organize devices before patching
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <select
-                aria-label="Grouping strategy"
-                disabled={isScanning}
-                value={groupStrategy}
-                onChange={(e) => setGroupStrategy(e.target.value as AutoGroupStrategy)}
-                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] disabled:bg-slate-50"
-              >
-                <option value="osFamily">By OS Family</option>
-                <option value="environmentCriticality">By Prod vs Test</option>
-                <option value="department">By Department</option>
-              </select>
-              <button
-                type="button"
-                disabled={groupingBusy || isScanning}
-                onClick={handleQuickAutoGroup}
-                className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
-              >
-                {groupingBusy ? 'Grouping…' : 'Auto-Group'}
-              </button>
-            </div>
-          </div>
-        )}
+        <button
+          type="button"
+          disabled={isScanning}
+          onClick={() => {
+            onClose();
+            onNavigate('domain-scan');
+          }}
+          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-medium hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
+        >
+          Open AD Scanner
+        </button>
       </div>
     </div>
   );

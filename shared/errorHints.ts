@@ -300,7 +300,7 @@ export function formatFriendlyError(raw: string | null | undefined, fallback = '
   return `${hint.summary} ${hint.suggestion}`;
 }
 
-export interface RolloutFailureAnalysis {
+interface RolloutFailureAnalysis {
   category: 'Credentials' | 'Connectivity' | 'Installer Lock' | 'Integrity' | 'Disk Space' | 'OS Applicability' | 'Package Error';
   count: number;
   summary: string;

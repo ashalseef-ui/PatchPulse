@@ -25,7 +25,7 @@ if %errorLevel% neq 0 (
 )
 echo [OK] Running with Administrator privileges.
 
-:: 2. Check Node.js Runtime (Node.js 26 LTS target; 22.5+ minimum for built-in SQLite)
+:: 2. Check Node.js Runtime (Node.js 26 LTS or newer required)
 set "NEED_NODE=0"
 where node >nul 2>&1
 if %errorLevel% neq 0 (
@@ -55,7 +55,9 @@ if "!NEED_NODE!"=="1" (
         exit /b 1
     )
     if exist "%TEMP%\node_installer.msi" (
-        echo [*] Installing Node.js silently...
+        echo [*] Removing older Node.js MSI installations ^(versions below 26^)...
+        powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Continue'; $paths=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'); $found=Get-ItemProperty -Path $paths -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'Node.js' -and $_.DisplayVersion -match '^(\d+)\.' -and [int]$Matches[1] -lt 26 }; foreach($item in $found){ $ver=$item.DisplayVersion; $code=$item.PSChildName; if($code -match '^\{[0-9A-Fa-f-]{36}\}$'){ Write-Output ('Removing older Node.js v'+$ver+' ('+$code+')...'); $p=Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x',$code,'/qn','/norestart') -Wait -PassThru; if($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010){ Write-Output ('[WARN] Uninstall returned code '+$p.ExitCode+' for Node.js v'+$ver) } } else { Write-Output ('[WARN] Skipping non-MSI Node.js entry v'+$ver+' (uninstall manually if needed).') } }"
+        echo [*] Installing Node.js 26 LTS silently...
         msiexec.exe /i "%TEMP%\node_installer.msi" /qn /norestart
         set "MSI_RC=!errorLevel!"
         del /q "%TEMP%\node_installer.msi" >nul 2>&1
@@ -74,13 +76,26 @@ if "!NEED_NODE!"=="1" (
 )
 
 set "NODE_VER="
+set "NODE_MAJOR="
 for /f "delims=" %%g in ('node --version 2^>nul') do set "NODE_VER=%%g"
 if not defined NODE_VER (
     echo [!] Node.js still not found in PATH. Restart this terminal and try again.
     pause
     exit /b 1
 )
+for /f "tokens=1 delims=." %%a in ("!NODE_VER:v=!") do set "NODE_MAJOR=%%a"
+if not defined NODE_MAJOR (
+    echo [!] Could not parse active Node.js version "!NODE_VER!". Remove older Node.js copies and retry.
+    pause
+    exit /b 1
+)
+if !NODE_MAJOR! lss 26 (
+    echo [!] Active node.exe in PATH is still !NODE_VER! ^(expected Node.js 26 LTS or newer^). Remove any portable/nvm Node.js copies appearing earlier in PATH and retry.
+    pause
+    exit /b 1
+)
 echo [OK] Node.js version !NODE_VER! detected.
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$seen=@{}; $bins=(& where.exe node 2>$null) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }; foreach($b in $bins){ $norm=$b.Trim().ToLowerInvariant(); if($seen.ContainsKey($norm)){ continue }; $seen[$norm]=$true; try { $v=(& $b --version 2>$null).Trim(); if($v -match '^v(\d+)\.' -and [int]$Matches[1] -lt 26){ Write-Output ('[WARN] Extra older Node.js binary found: '+$b+' ('+$v+'). Remove it manually (e.g., nvm uninstall or delete portable folder).') } } catch {} }"
 
 :: 3. Check NPM
 where npm >nul 2>&1

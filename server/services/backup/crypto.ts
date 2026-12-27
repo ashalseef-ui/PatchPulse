@@ -4,7 +4,7 @@ import { APP_VERSION } from '../../../shared/buildInfo.ts';
 import type { BackupManifestCounts, BackupReason } from '../../../shared/types/index.ts';
 import type { MasterKeyBundle } from '../../security/vault.ts';
 
-export const BACKUP_MAGIC = 'PPBAK1';
+const BACKUP_MAGIC = 'PPBAK1';
 export const BACKUP_FORMAT_VERSION = 1;
 const MAX_DECOMPRESSED_BYTES = 100 * 1024 * 1024;
 

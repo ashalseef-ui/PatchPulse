@@ -152,10 +152,6 @@ export function ReportsFilterPanel({
           >
             <option value="ALL">All Update Types</option>
             <option value="OS Patch">OS Patch</option>
-            <option value="Application Update">Application Update</option>
-            <option value="Driver">Driver</option>
-            <option value="Firmware">Firmware</option>
-            <option value="Config Backup">Config Backup</option>
           </select>
           <select
             aria-label="Filter by status"

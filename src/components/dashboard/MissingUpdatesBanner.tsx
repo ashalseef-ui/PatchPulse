@@ -39,10 +39,7 @@ const NON_MISSING_STATUSES = new Set([
 ]);
 
 function mapUpdateTypeToPendingCategory(updateType: UpdateItem['updateType']): PendingUpdateCategory | null {
-  if (updateType === 'Firmware') return 'Firmware';
-  if (updateType === 'Driver') return 'Driver';
   if (updateType === 'OS Patch') return 'OS Patch';
-  if (updateType === 'Application Update') return 'Software';
   return null;
 }
 
@@ -89,8 +86,11 @@ export function collectMissingUpdatesForCategory(
   const seenTitles = new Set<string>();
   const seenSourceKeys = new Set<string>();
 
-  // 1. Live pending updates from Windows Update Agent / WinGet
-  const live = (asset.pendingUpdates ?? []).filter((p) => p.category === category);
+  // 1. Live pending OS updates from Windows Update Agent
+  const live =
+    category === 'OS Patch'
+      ? (asset.pendingUpdates ?? []).filter((p) => p.category === 'OS Patch')
+      : [];
   for (const p of live) {
     const kbNorm = p.kbId?.trim().toUpperCase() || null;
     const titleNorm = p.title.trim().toLowerCase();
@@ -195,9 +195,9 @@ export function getMissingCountsByCategory(
 ): Record<PendingUpdateCategory, number> {
   return {
     'OS Patch': collectMissingUpdatesForCategory(asset, 'OS Patch', assetUpdates, updates).length,
-    Driver: collectMissingUpdatesForCategory(asset, 'Driver', assetUpdates, updates).length,
-    Software: collectMissingUpdatesForCategory(asset, 'Software', assetUpdates, updates).length,
-    Firmware: collectMissingUpdatesForCategory(asset, 'Firmware', assetUpdates, updates).length,
+    Driver: 0,
+    Software: 0,
+    Firmware: 0,
   };
 }
 

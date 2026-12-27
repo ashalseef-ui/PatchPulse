@@ -10,7 +10,7 @@ export type WorkspaceViewMode =
   | 'fleet-map'
   | 'swiss-editorial';
 
-export type DeviceVisualState = 'healthy' | 'ready' | 'reboot' | 'login-failed';
+type DeviceVisualState = 'healthy' | 'ready' | 'reboot' | 'login-failed';
 
 export interface WorkspaceDeviceSummary {
   asset: Asset;
@@ -25,7 +25,6 @@ export interface WorkspaceDeviceSummary {
   openUpdates: Array<{
     update: UpdateItem;
     status: string;
-    phase: 'Firmware' | 'Driver' | 'OS Security' | 'App';
   }>;
   worstDiskPct: number | null;
   ramUsedPct: number | null;
@@ -33,7 +32,7 @@ export interface WorkspaceDeviceSummary {
   lastScanLabel: string;
 }
 
-export interface PhasedStageMetric {
+interface PhasedStageMetric {
   id: string;
   number: string;
   label: string;
@@ -44,7 +43,7 @@ export interface PhasedStageMetric {
   pctDone: number;
 }
 
-export interface SiteClusterGroup {
+interface SiteClusterGroup {
   site: string;
   devices: WorkspaceDeviceSummary[];
   healthyCount: number;
@@ -67,23 +66,6 @@ export interface LiveFleetOverviewStats {
 }
 
 const OPEN_STATUSES = new Set(['Pending', 'Approved', 'Scheduled', 'Reboot required', 'Failed']);
-
-function classifyPhase(update: UpdateItem): 'Firmware' | 'Driver' | 'OS Security' | 'App' {
-  const hay = `${update.category || ''} ${update.title} ${update.externalId}`.toLowerCase();
-  if (hay.includes('bios') || hay.includes('firmware') || hay.includes('uefi')) return 'Firmware';
-  if (hay.includes('driver') || hay.includes('chipset') || hay.includes('wi-fi') || hay.includes('nvidia') || hay.includes('intel')) return 'Driver';
-  if (
-    hay.includes('cumulative') ||
-    hay.includes('servicing stack') ||
-    hay.includes('windows') ||
-    hay.includes('security update') ||
-    hay.startsWith('kb') ||
-    update.externalId.toUpperCase().startsWith('KB')
-  ) {
-    return 'OS Security';
-  }
-  return 'App';
-}
 
 function formatShortAge(iso: string | null): string {
   if (!iso) return 'Never scanned';
@@ -135,23 +117,16 @@ export function buildLiveFleetStats(
   const updateMap = new Map(workspace.updates.map((u) => [u.id, u]));
   const matrixMap = new Map(analytics.matrixRows.map((r) => [r.asset.id, r]));
 
-  const openByAsset = new Map<
-    string,
-    Array<{ update: UpdateItem; status: string; phase: 'Firmware' | 'Driver' | 'OS Security' | 'App' }>
-  >();
+  const openByAsset = new Map<string, Array<{ update: UpdateItem; status: string }>>();
 
-  let firmwareOpen = 0;
-  let driverOpen = 0;
   let osOpen = 0;
-  let appOpen = 0;
 
   for (const au of workspace.assetUpdates) {
     if (!OPEN_STATUSES.has(au.status)) continue;
     const upd = updateMap.get(au.updateId);
-    if (!upd) continue;
-    const phase = classifyPhase(upd);
+    if (!upd || upd.updateType !== 'OS Patch') continue;
     const list = openByAsset.get(au.assetId) ?? [];
-    list.push({ update: upd, status: au.status, phase });
+    list.push({ update: upd, status: au.status });
     openByAsset.set(au.assetId, list);
   }
 
@@ -162,14 +137,10 @@ export function buildLiveFleetStats(
       return rank(a.update.severity) - rank(b.update.severity);
     });
 
-    for (const item of openUpdates) {
-      if (item.phase === 'Firmware') firmwareOpen++;
-      else if (item.phase === 'Driver') driverOpen++;
-      else if (item.phase === 'OS Security') osOpen++;
-      else appOpen++;
-    }
+    osOpen += openUpdates.length;
 
-    const pendingUpdatesCount = asset.pendingUpdates?.length ?? 0;
+    const pendingOsUpdates = (asset.pendingUpdates ?? []).filter((p) => p.category === 'OS Patch');
+    const pendingUpdatesCount = pendingOsUpdates.length;
     const openCount = openUpdates.length + (openUpdates.length === 0 ? pendingUpdatesCount : 0);
     const openCriticalCount = openUpdates.filter((o) => o.update.severity === 'Critical').length;
     const openExploitedCount = openUpdates.filter(
@@ -212,8 +183,8 @@ export function buildLiveFleetStats(
 
     const topKbLabel =
       openUpdates[0]?.update.externalId ||
-      asset.pendingUpdates?.[0]?.kbId ||
-      asset.pendingUpdates?.[0]?.title ||
+      pendingOsUpdates[0]?.kbId ||
+      pendingOsUpdates[0]?.title ||
       '—';
 
     return {
@@ -290,7 +261,7 @@ export function buildLiveFleetStats(
     (d) => d.status === 'Failed' || d.status === 'Partially Completed'
   );
 
-  const totalOpenPhases = Math.max(1, firmwareOpen + driverOpen + osOpen + appOpen);
+  const verifyCount = rebootCount + failedDeployments.length;
   const stages: PhasedStageMetric[] = [
     {
       id: 'logins',
@@ -303,47 +274,24 @@ export function buildLiveFleetStats(
       pctDone: devices.length > 0 ? Math.round(((devices.length - failedLoginCount) / devices.length) * 100) : 100,
     },
     {
-      id: 'firmware',
-      number: '02',
-      label: 'Firmware',
-      detail: firmwareOpen > 0 ? `${firmwareOpen} open` : 'Done',
-      count: firmwareOpen,
-      tone: firmwareOpen > 0 ? 'accent' : 'emerald',
-      targetView: 'updates',
-      pctDone: firmwareOpen === 0 ? 100 : Math.max(15, 100 - Math.round((firmwareOpen / totalOpenPhases) * 100)),
-    },
-    {
-      id: 'drivers',
-      number: '03',
-      label: 'Drivers',
-      detail: driverOpen > 0 ? `${driverOpen} open` : 'Done',
-      count: driverOpen,
-      tone: driverOpen > 0 ? 'accent' : 'emerald',
-      targetView: 'updates',
-      pctDone: driverOpen === 0 ? 100 : Math.max(15, 100 - Math.round((driverOpen / totalOpenPhases) * 100)),
-    },
-    {
       id: 'os-kbs',
-      number: '04',
+      number: '02',
       label: 'OS KBs',
       detail: osOpen > 0 ? `${osOpen} open` : 'Done',
       count: osOpen,
       tone: osOpen > 0 ? 'accent' : 'emerald',
       targetView: 'updates',
-      pctDone: osOpen === 0 ? 100 : Math.max(15, 100 - Math.round((osOpen / totalOpenPhases) * 100)),
+      pctDone: osOpen === 0 ? 100 : Math.max(15, 100 - Math.round((osOpen / Math.max(1, devices.length + osOpen)) * 100)),
     },
     {
       id: 'verify',
-      number: '05',
+      number: '03',
       label: 'Verify',
-      detail:
-        rebootCount + failedDeployments.length > 0
-          ? `${rebootCount + failedDeployments.length} pending`
-          : 'Clear',
-      count: rebootCount + failedDeployments.length,
-      tone: rebootCount + failedDeployments.length > 0 ? 'amber' : 'emerald',
+      detail: verifyCount > 0 ? `${verifyCount} pending` : 'Clear',
+      count: verifyCount,
+      tone: verifyCount > 0 ? 'amber' : 'emerald',
       targetView: 'deployments',
-      pctDone: rebootCount + failedDeployments.length === 0 ? 100 : 50,
+      pctDone: verifyCount === 0 ? 100 : 50,
     },
   ];
 

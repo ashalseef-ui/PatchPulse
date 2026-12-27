@@ -1,9 +1,9 @@
 import { Shield } from 'lucide-react';
 import { useState } from 'react';
 
-export const BRAND_LOGO_SRC = '/assets/aistudio/SeefPatchPulse_a7b021d1.jpg';
+const BRAND_LOGO_SRC = '/assets/aistudio/SeefPatchPulse_a7b021d1.jpg';
 
-export type BrandLogoSize = 'xs' | 'sm' | 'md' | 'lg';
+type BrandLogoSize = 'xs' | 'sm' | 'md' | 'lg';
 
 const MARK_SIZE_CLASS: Record<BrandLogoSize, string> = {
   xs: 'w-6 h-6',

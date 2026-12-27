@@ -96,16 +96,6 @@ export function evaluateDeploymentReadiness(
         }
       }
     }
-
-    // Check config backup requirement for network & storage firmware
-    if (
-      db.settings.requireBackupBeforeFirmware &&
-      update?.updateType === 'Firmware' &&
-      ['Network Switch', 'Firewall', 'Router', 'Storage Array'].includes(asset.assetType) &&
-      !hasRecentVerifiedBackup(db, asset.id)
-    ) {
-      missingBackupAssets.push({ assetId: asset.id, hostname: asset.hostname });
-    }
   }
 
   const missingStagedRepoArtifact =
@@ -151,12 +141,12 @@ export function determineApprovalRequirement(
     (update?.severity === 'Critical' && update?.knownExploited);
 
   if (
-    (db.settings.requireSecondApproverForProdInfra && hasProdInfra && update?.updateType === 'Firmware') ||
+    (db.settings.requireSecondApproverForProdInfra && hasProdInfra && update?.severity === 'Critical') ||
     (db.settings.requireSecondApproverForCritical && isCriticalProd && update?.severity === 'Critical')
   ) {
     return { riskLevel: 'Critical Production', requiredApprovals: 2 };
   }
-  if (update?.severity === 'Critical' || update?.updateType === 'Firmware') {
+  if (update?.severity === 'Critical') {
     return { riskLevel: 'High-Risk', requiredApprovals: 1 };
   }
   return { riskLevel: 'Standard', requiredApprovals: 1 };

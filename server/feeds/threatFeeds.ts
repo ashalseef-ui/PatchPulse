@@ -35,14 +35,25 @@ const GENERIC_FLEET_VALUES = new Set([
   'unknown', 'unknown os', 'endpoint', 'managed endpoint', 'other', 'n/a', 'none', 'generic', 'linux', 'windows',
 ]);
 
+const OS_PRODUCT_ALLOW_RE = /\b(windows\s*(?:10|11|server|kernel|os|nt|vista|7|8|8\.1)?|ubuntu|debian|red\s*hat|rhel|rocky\s*linux|almalinux|centos|linux\s*kernel|macos|mac\s*os|suse|sles|fedora|oracle\s*linux|amazon\s*linux)\b/i;
+const NON_OS_PRODUCT_BLOCK_RE = /\b(bios|uefi|firmware|driver|router|switch|firewall|forti(?:os|gate)?|pan-os|palo\s*alto|juniper|cisco\s*ios|nx-os|esxi|chrome|edge|firefox|safari|acrobat|reader|office|word|excel|outlook|teams|zoom|7-zip|winrar|vlc|java|python|node\.js|openssl|nginx|apache|curl|wordpress|exchange|sharepoint|sql\s*server|iis|webview)\b/i;
+
+function isOsRelatedKev(k: CisaKevEntry): boolean {
+  const combined = `${k.vendorProject || ''} ${k.product || ''} ${k.vulnerabilityName || ''}`;
+  if (NON_OS_PRODUCT_BLOCK_RE.test(combined)) return false;
+  return OS_PRODUCT_ALLOW_RE.test(`${k.vendorProject || ''} ${k.product || ''}`);
+}
+
 export function selectKevsForImport(
   allKevs: CisaKevEntry[],
   assets: Asset[],
-  installedSoftware: InstalledSoftware[],
+  _installedSoftware: InstalledSoftware[],
   existingExternalIds: Set<string>,
   recentLimit = 60
 ): CisaKevEntry[] {
-  const sorted = allKevs.filter((k) => Boolean(k.cveID)).sort((a, b) => (b.dateAdded || '').localeCompare(a.dateAdded || ''));
+  const sorted = allKevs
+    .filter((k) => Boolean(k.cveID) && isOsRelatedKev(k))
+    .sort((a, b) => (b.dateAdded || '').localeCompare(a.dateAdded || ''));
   const selected: CisaKevEntry[] = [];
   const seen = new Set<string>();
 
@@ -53,28 +64,26 @@ export function selectKevsForImport(
     if (!existingExternalIds.has(id)) selected.push(k);
   }
 
-  const fleetValues: string[] = [];
+  const fleetOsValues: string[] = [];
   for (const a of assets) {
-    for (const raw of [a.manufacturer, a.model, a.osOrFirmwareVersion]) {
-      const norm = (raw || '').trim().toLowerCase();
-      if (norm.length >= 4 && !GENERIC_FLEET_VALUES.has(norm)) fleetValues.push(norm);
-    }
-  }
-  for (const s of installedSoftware) {
-    for (const raw of [s.name, s.vendor]) {
-      const norm = (raw || '').trim().toLowerCase();
-      if (norm.length >= 4 && !GENERIC_FLEET_VALUES.has(norm)) fleetValues.push(norm);
-    }
+    const norm = (a.osOrFirmwareVersion || '').trim().toLowerCase();
+    if (norm.length >= 4 && !GENERIC_FLEET_VALUES.has(norm)) fleetOsValues.push(norm);
   }
 
-  if (fleetValues.length > 0) {
+  if (fleetOsValues.length > 0) {
     for (const k of sorted) {
       const id = k.cveID.trim().toUpperCase();
       if (!id || seen.has(id) || existingExternalIds.has(id)) continue;
       const product = (k.product || '').trim().toLowerCase();
       const vendor = (k.vendorProject || '').trim().toLowerCase();
-      const matchesProduct = product.length >= 4 && !GENERIC_FLEET_VALUES.has(product) && fleetValues.some((fv) => fv.includes(product) || product.includes(fv));
-      const matchesVendor = vendor.length >= 4 && !GENERIC_FLEET_VALUES.has(vendor) && fleetValues.some((fv) => fv.includes(vendor) || vendor === fv);
+      const matchesProduct =
+        product.length >= 4 &&
+        !GENERIC_FLEET_VALUES.has(product) &&
+        fleetOsValues.some((fv) => fv.includes(product) || product.includes(fv));
+      const matchesVendor =
+        vendor.length >= 4 &&
+        !GENERIC_FLEET_VALUES.has(vendor) &&
+        fleetOsValues.some((fv) => fv.includes(vendor) || vendor === fv);
       if (matchesProduct || matchesVendor) {
         seen.add(id);
         selected.push(k);
@@ -163,6 +172,7 @@ export async function enrichUpdatesWithEpss(
 ): Promise<{ enrichedCount: number; error: string | null }> {
   const cveSet = new Set<string>();
   for (const upd of db.updates) {
+    if (upd.updateType !== 'OS Patch') continue;
     for (const cve of [...(upd.cves || []), upd.externalId || '']) {
       const norm = cve.trim().toUpperCase();
       if (/^CVE-\d{4}-\d{4,}$/.test(norm)) cveSet.add(norm);
@@ -198,6 +208,7 @@ export async function enrichUpdatesWithEpss(
   const now = new Date().toISOString();
   let enrichedCount = 0;
   for (const upd of db.updates) {
+    if (upd.updateType !== 'OS Patch') continue;
     let best: { epss: number; percentile: number } | null = null;
     for (const cve of [...(upd.cves || []), upd.externalId || '']) {
       const hit = epssMap.get(cve.trim().toUpperCase());
@@ -248,6 +259,7 @@ export async function enrichUpdatesWithNvdCvss(
   let fixedVersionsResolved = 0;
   const nowIso = new Date().toISOString();
   for (const upd of db.updates) {
+    if (upd.updateType !== 'OS Patch') continue;
     let bestScore: number | null = null;
     let resolvedFixed: string | null = null;
     for (const c of [...(upd.cves || []), upd.externalId || '']) {
@@ -283,10 +295,11 @@ function getAdvisoryCves(upd: Pick<UpdateItem, 'cves' | 'externalId'>): string[]
 }
 
 function isAdvisoryEligibleForFixedResolution(upd: UpdateItem): boolean {
+  if (upd.updateType !== 'OS Patch') return false;
   if (upd.id.startsWith('upd-live-')) return false;
   if (isComparableVersion(upd.targetVersion)) return false;
   if (upd.source === 'CISA KEV Live' || upd.source === 'Microsoft MSRC Live' || upd.knownExploited) return true;
-  return upd.updateType !== 'Application Update' && getAdvisoryCves(upd).length > 0;
+  return getAdvisoryCves(upd).length > 0;
 }
 
 function inferCycleHintFromFleet(upd: UpdateItem, assets: Asset[]): string | null {
@@ -343,7 +356,7 @@ export async function enrichAdvisoriesWithFixedVersions(
     })
   );
 
-  // Phase 2: endoflife.date fallback strictly for OS / Server / Hypervisor / Network Firmware advisories
+  // Phase 2: endoflife.date fallback strictly for OS / Server OS advisories
   const eolCache = new Map<string, EndoflifeCycleEntry[]>();
   for (const upd of prioritized) {
     if (signal?.aborted) break;
@@ -576,7 +589,7 @@ export async function syncThreatIntelFeeds(
           severity: rel.Severity === 'Critical' ? 'Critical' : 'Important',
           cvssScore: rel.Severity === 'Critical' ? 8.8 : 7.5,
           knownExploited: false,
-          affectedProducts: ['Windows Server', 'Windows 10', 'Windows 11', 'Microsoft Edge'],
+          affectedProducts: ['Windows Server', 'Windows 10', 'Windows 11'],
           targetVersion: rel.ID,
           minRequiredVersion: null,
           intermediateReleases: [],
@@ -633,24 +646,19 @@ export async function syncThreatIntelFeeds(
     kevFetched = allKevs.length;
 
     for (const vuln of kevsToImport) {
+      if (!isOsRelatedKev(vuln)) continue;
       const cveKey = vuln.cveID.trim().toUpperCase();
       if (!cveKey || existingExtIds.has(cveKey)) continue;
       existingExtIds.add(cveKey);
       const isRansomware = (vuln.knownRansomwareCampaignUse || '').toLowerCase() === 'known';
       if (isRansomware) ransomwareLinkedCount++;
-      const prodLower = `${vuln.vendorProject} ${vuln.product}`.toLowerCase();
-      const updateType: UpdateItem['updateType'] = prodLower.includes('windows')
-        ? 'OS Patch'
-        : ['cisco', 'fortinet', 'palo alto', 'juniper', 'firmware', 'router', 'switch'].some((k) => prodLower.includes(k))
-          ? 'Firmware'
-          : 'Application Update';
 
       db.updates.unshift({
         id: `upd-${crypto.randomUUID().slice(0, 8)}`,
         externalId: vuln.cveID,
         title: vuln.vulnerabilityName || `${vuln.vendorProject} ${vuln.product}`,
-        updateType,
-        vendor: vuln.vendorProject || 'Vendor Advisory',
+        updateType: 'OS Patch',
+        vendor: vuln.vendorProject || 'OS Vendor Advisory',
         category: 'CISA Known Exploited Vulnerability',
         bulletinId: vuln.cveID,
         cves: [vuln.cveID],
@@ -672,8 +680,8 @@ export async function syncThreatIntelFeeds(
         source: 'CISA KEV Live',
         supersededBy: null,
         prerequisites: [],
-        rebootRequired: updateType !== 'Application Update',
-        serviceDisruption: updateType === 'Firmware',
+        rebootRequired: true,
+        serviceDisruption: false,
         upgradePathNotes: `${vuln.shortDescription} Required action: ${vuln.requiredAction} (Due: ${vuln.dueDate || 'Immediate'}).${isRansomware ? ' Known to be used in ransomware campaigns.' : ''}`,
         supportStatus: 'Supported',
         eolDate: null,

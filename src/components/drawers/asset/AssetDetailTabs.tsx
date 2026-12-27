@@ -4,7 +4,6 @@ import { formatFriendlyError } from '../../../../shared/errorHints.ts';
 import type { Asset, AssetUpdate, InstalledSoftware, SoftwareSourceCategory, UpdateItem } from '../../../../shared/types/index.ts';
 import { getProtectedPackageReason, getUninstallCommandPreview, type UninstallBatchOutcome } from '../../../../shared/uninstall.ts';
 import { downloadCsvRows } from '../../../utils/download.ts';
-import { collectMissingUpdatesForCategory, MissingUpdatesBanner } from '../../dashboard/MissingUpdatesBanner.tsx';
 
 export { AssetDriversTab } from './AssetDriversTab.tsx';
 export { AssetHardwareTab } from './AssetHardwareTab.tsx';
@@ -13,10 +12,7 @@ export { AssetMetadataEditor } from './AssetMetadataEditor.tsx';
 export function AssetSoftwareTab({
   asset,
   software,
-  assetUpdates = [],
-  updates = [],
   canOperate = false,
-  onSelectUpdate,
   onUninstallSoftware,
 }: {
   asset: Asset;
@@ -30,10 +26,6 @@ export function AssetSoftwareTab({
     reason: string
   ) => Promise<UninstallBatchOutcome | void>;
 }) {
-  const missingSoftware = useMemo(
-    () => collectMissingUpdatesForCategory(asset, 'Software', assetUpdates, updates),
-    [asset, assetUpdates, updates]
-  );
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'ALL' | SoftwareSourceCategory>('ALL');
   const [showSourceFilter, setShowSourceFilter] = useState(false);
@@ -142,14 +134,9 @@ export function AssetSoftwareTab({
 
   return (
     <div className="space-y-3 text-xs">
-      <MissingUpdatesBanner
-        title="Missing / Available Software Updates"
-        emptyLabel="software updates"
-        items={missingSoftware}
-        scannedAt={asset.pendingUpdatesScannedAt}
-        note={asset.pendingUpdatesNote}
-        onSelectUpdate={onSelectUpdate}
-      />
+      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+        Read-only software inventory collected from this device. Third-party software update checks are disabled; manual uninstall remains available.
+      </div>
 
       {actionOutcome && (
         <div

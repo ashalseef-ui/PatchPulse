@@ -341,10 +341,9 @@ export function UpdateSourcesTab({
               <span>Central Update Sources &amp; Firewall Allowlist</span>
             </h2>
             <p className="text-xs text-slate-600 max-w-3xl">
-              Single source of truth for every link SeefPatchPulse uses to fetch threat feeds, look up
-              Microsoft Update Catalog packages, and download Windows, Microsoft 365, Edge,
-              Defender, and Store/Intune updates. Share or export this list with your firewall or
-              proxy team.
+              Single source of truth for every link SeefPatchPulse uses to fetch OS threat feeds,
+              look up Microsoft Update Catalog packages, and download Windows OS updates and
+              certificate/trust lists. Share or export this list with your firewall or proxy team.
             </p>
             {lastFeedSyncAt && (
               <div className="text-[11px] text-slate-500">
@@ -458,7 +457,7 @@ export function UpdateSourcesTab({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search domains, URLs, Windows Update, Office, Edge, Defender, CRL…"
+            placeholder="Search domains, URLs, Windows Update, Defender, CRL…"
             className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-md text-slate-900 bg-white focus:outline-none focus:border-blue-600"
           />
         </div>

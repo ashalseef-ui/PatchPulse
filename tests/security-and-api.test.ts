@@ -217,9 +217,15 @@ describe('Security, Auth, Tenant Isolation, and HTTP APIs', () => {
     assert.equal(sharedCfgJson.settings.organizeByUpdateFolders, true);
     assert.equal(sharedCfgJson.settings.sharedPatchFolderPath, '\\\\FILESERVER\\PatchShare');
 
+    const rejectedAppRes = await reqApi('/api/updates/import', {
+      method: 'POST', token: tenantAToken,
+      body: { externalId: 'CVE-2026-APP', title: 'Blocked App Update', updateType: 'Application Update', vendor: 'VendorX', severity: 'Important' },
+    });
+    assert.equal(rejectedAppRes.status, 400);
+
     const impRes = await reqApi('/api/updates/import', {
       method: 'POST', token: tenantAToken,
-      body: { externalId: 'CVE-2026-SHARED', title: 'Shared Folder App Update', updateType: 'Application Update', vendor: 'VendorX', severity: 'Important' },
+      body: { externalId: 'KB5048654', title: 'Shared Folder OS Update', updateType: 'OS Patch', vendor: 'Microsoft', severity: 'Important' },
     });
     assert.equal(impRes.status, 201);
     const impJson = (await impRes.json()) as { update: { id: string } };
@@ -227,14 +233,14 @@ describe('Security, Auth, Tenant Isolation, and HTTP APIs', () => {
     const nestedPayload = Buffer.from('shared-folder-installer-bytes');
     const nestedStageRes = await reqApi('/api/patch-repo/stage-file', {
       method: 'POST', token: tenantAToken,
-      body: { filename: 'vendorx-patch.msi', updateId: impJson.update.id, contentBase64: nestedPayload.toString('base64') },
+      body: { filename: 'windows11-kb5048654.msu', updateId: impJson.update.id, contentBase64: nestedPayload.toString('base64') },
     });
     assert.equal(nestedStageRes.status, 201);
     const nestedStageJson = (await nestedStageRes.json()) as { staged: { relativePath?: string; folderName?: string } };
-    assert.equal(nestedStageJson.staged.folderName, 'Application_Updates/CVE-2026-SHARED');
-    assert.equal(nestedStageJson.staged.relativePath, 'Application_Updates/CVE-2026-SHARED/vendorx-patch.msi');
+    assert.equal(nestedStageJson.staged.folderName, 'OS_Patches/KB5048654');
+    assert.equal(nestedStageJson.staged.relativePath, 'OS_Patches/KB5048654/windows11-kb5048654.msu');
 
-    const nestedDownload = await reqApi('/api/patch-repo/files/Application_Updates/CVE-2026-SHARED/vendorx-patch.msi', { token: tenantAToken });
+    const nestedDownload = await reqApi('/api/patch-repo/files/OS_Patches/KB5048654/windows11-kb5048654.msu', { token: tenantAToken });
     assert.equal(nestedDownload.status, 200);
     assert.deepEqual(Buffer.from(await nestedDownload.arrayBuffer()), nestedPayload);
     assert.equal((await reqApi('/api/patch-repo/files/..%2F..%2Fetc%2Fpasswd', { token: tenantAToken })).status, 400);
@@ -1466,4 +1472,104 @@ describe('Security, Auth, Tenant Isolation, and HTTP APIs', () => {
     }
     assert.equal(blockedAt51, true, 'Per-IP login spray rate limiter must trigger HTTP 429');
   });
+
+  it('persists rate limits and upload concurrency leases across separate Node worker processes via SQLite WAL', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const guards = await import('../server/security/guards.ts');
+    const tsxCli = path.resolve(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
+    const sharedDataDir = process.env.PATCHPILOT_DATA_DIR!;
+
+    const runInWorker = (script: string): unknown => {
+      const stdout = execFileSync(process.execPath, [tsxCli, '-e', script], {
+        cwd: process.cwd(),
+        env: { ...process.env, PATCHPILOT_DATA_DIR: sharedDataDir },
+        encoding: 'utf8',
+      });
+      return JSON.parse(stdout.trim());
+    };
+
+    const rlKey = `cross-proc-rl-${Date.now()}`;
+    const first = guards.checkSharedRateLimit(rlKey, 3, 60_000);
+    const second = guards.checkSharedRateLimit(rlKey, 3, 60_000);
+    assert.equal(first.backend, 'sqlite');
+    assert.equal(first.allowed, true);
+    assert.equal(first.remaining, 2);
+    assert.equal(second.allowed, true);
+    assert.equal(second.remaining, 1);
+
+    // Separate Node process shares the exact same SQLite bucket
+    const workerRl = runInWorker(
+      `import { checkSharedRateLimit } from './server/security/guards.ts';
+       const r3 = checkSharedRateLimit(${JSON.stringify(rlKey)}, 3, 60000);
+       const r4 = checkSharedRateLimit(${JSON.stringify(rlKey)}, 3, 60000);
+       console.log(JSON.stringify({ r3, r4 }));`
+    ) as {
+      r3: { allowed: boolean; remaining: number; backend: string };
+      r4: { allowed: boolean; retryAfterSeconds: number; backend: string };
+    };
+    assert.equal(workerRl.r3.backend, 'sqlite');
+    assert.equal(workerRl.r3.allowed, true);
+    assert.equal(workerRl.r3.remaining, 0);
+    assert.equal(workerRl.r4.allowed, false);
+    assert.ok(workerRl.r4.retryAfterSeconds >= 1);
+
+    guards.clearSharedRateLimit(rlKey);
+    const afterClear = runInWorker(
+      `import { checkSharedRateLimit } from './server/security/guards.ts';
+       console.log(JSON.stringify(checkSharedRateLimit(${JSON.stringify(rlKey)}, 3, 60000)));`
+    ) as { allowed: boolean; remaining: number };
+    assert.equal(afterClear.allowed, true);
+    assert.equal(afterClear.remaining, 2);
+    guards.clearSharedRateLimit(rlKey);
+
+    // Upload concurrency leases are enforced atomically across separate processes
+    const scope = `upload-scope-${Date.now()}`;
+    const leaseA = guards.acquireUploadLease(scope, 2, 60_000);
+    assert.equal(leaseA.acquired, true);
+    assert.equal(leaseA.backend, 'sqlite');
+
+    const workerLease = runInWorker(
+      `import { acquireUploadLease } from './server/security/guards.ts';
+       const l2 = acquireUploadLease(${JSON.stringify(scope)}, 2, 60000);
+       const l3 = acquireUploadLease(${JSON.stringify(scope)}, 2, 60000);
+       const out = { l2Acquired: l2.acquired, l2Active: l2.activeCount, l3Acquired: l3.acquired, l3Retry: l3.acquired ? 0 : l3.retryAfterSeconds };
+       if (l2.acquired) l2.release();
+       console.log(JSON.stringify(out));`
+    ) as { l2Acquired: boolean; l2Active: number; l3Acquired: boolean; l3Retry: number };
+    assert.equal(workerLease.l2Acquired, true);
+    assert.equal(workerLease.l2Active, 2);
+    assert.equal(workerLease.l3Acquired, false);
+    assert.equal(workerLease.l3Retry, 10);
+
+    if (leaseA.acquired) leaseA.release();
+
+    // Expired leases from crashed workers are reclaimed automatically
+    const expiredScope = `expired-scope-${Date.now()}`;
+    const stale = guards.acquireUploadLease(expiredScope, 1, 1_000);
+    assert.equal(stale.acquired, true);
+    // Simulate a crashed process whose TTL already passed by inserting an expired timestamp directly
+    const { getSqliteDatabase } = await import('../server/storage/sqlite/db.ts');
+    const sqliteDb = getSqliteDatabase(sharedDataDir);
+    if (stale.acquired) {
+      sqliteDb
+        .prepare('UPDATE upload_concurrency_leases SET expires_at_ms = ? WHERE lease_id = ?')
+        .run(Date.now() - 5_000, stale.leaseId);
+    }
+    const reclaimed = guards.acquireUploadLease(expiredScope, 1, 60_000);
+    assert.equal(reclaimed.acquired, true, 'Expired lease must be reclaimed automatically');
+    if (reclaimed.acquired) reclaimed.release();
+
+    // Graceful shutdown cleanup helper removes only the specified PID's leases
+    const pidLease = guards.acquireUploadLease(`pid-scope-${Date.now()}`, 2, 60_000);
+    assert.equal(pidLease.acquired, true);
+    const removed = guards.releaseUploadLeasesForPid(process.pid);
+    assert.ok(removed >= 1);
+
+    const diag = guards.getRuntimeGuardDiagnostics();
+    assert.equal(diag.rateLimitBackend, 'sqlite');
+    assert.equal(diag.uploadGuardBackend, 'sqlite');
+    assert.equal(diag.nodeVersion, process.versions.node);
+    assert.equal(diag.sqliteStable, diag.nodeMajor >= 24);
+  });
 });
+

@@ -227,7 +227,7 @@ export async function safeExecFile(
 
 export const PS_INLINE_COMMAND_MAX_CHARS = 12_000;
 
-export interface PreparedPowerShellExecution {
+interface PreparedPowerShellExecution {
   mode: 'command' | 'file';
   args: string[];
   tempFilePath: string | null;

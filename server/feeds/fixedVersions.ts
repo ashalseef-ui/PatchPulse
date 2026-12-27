@@ -2,14 +2,14 @@ import { PATCH_FEED_URLS } from '../../shared/update-sources/index.ts';
 import type { UpdateItem } from '../../shared/types/index.ts';
 import { compareComparableVersions, isComparableVersion } from '../adapters/versions.ts';
 
-export interface NvdCpeMatch {
+interface NvdCpeMatch {
   vulnerable?: boolean;
   criteria?: string;
   versionEndExcluding?: string;
   versionEndIncluding?: string;
 }
 
-export interface NvdConfigNode {
+interface NvdConfigNode {
   operator?: string;
   cpeMatch?: NvdCpeMatch[];
   nodes?: NvdConfigNode[];
@@ -26,7 +26,7 @@ export interface NvdCveNode {
   }>;
 }
 
-export interface OsvVulnDocument {
+interface OsvVulnDocument {
   id?: string;
   affected?: Array<{
     package?: { name?: string; ecosystem?: string };
@@ -79,7 +79,7 @@ interface MsrcBranchNode {
   Items?: MsrcBranchNode[];
 }
 
-export interface ParsedMsrcKbRemediation {
+interface ParsedMsrcKbRemediation {
   kbId: string;
   fixedBuild: string;
   affectedProducts: string[];
@@ -130,11 +130,6 @@ function normalizeProductTokens(affectedProducts?: string[]): string[] {
     const norm = raw.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     if (norm.length < 3) continue;
     tokens.add(norm);
-    if (/\bfortigate\b/.test(norm)) tokens.add('fortios');
-    if (/\bfortios\b/.test(norm)) tokens.add('fortinet fortios');
-    if (/\bios\s*xe\b/.test(norm)) tokens.add('ios xe');
-    if (/\bpan\s*os\b/.test(norm)) tokens.add('pan os');
-    if (/\bnx\s*os\b/.test(norm)) tokens.add('nx os');
   }
   return Array.from(tokens);
 }
@@ -220,7 +215,7 @@ export function extractFixedVersionFromOsvVuln(
   return pickHighestVersion(matchedVersions) ?? pickHighestVersion(allVersions);
 }
 
-// Strictly OS, Server OS, Hypervisor, and Network Firmware slugs — intentionally excludes 3rd-party desktop apps.
+// Strictly OS and Server OS slugs — intentionally excludes BIOS, firmware, hypervisors, and 3rd-party apps.
 const OS_FIRMWARE_EOL_RULES: Array<{ slug: string; pattern: RegExp }> = [
   { slug: 'ubuntu', pattern: /\bubuntu\b/i },
   { slug: 'debian', pattern: /\bdebian\b/i },
@@ -229,10 +224,6 @@ const OS_FIRMWARE_EOL_RULES: Array<{ slug: string; pattern: RegExp }> = [
   { slug: 'almalinux', pattern: /\balmalinux\b/i },
   { slug: 'centos', pattern: /\bcentos\b/i },
   { slug: 'macos', pattern: /\b(?:macos|mac os x|os x)\b/i },
-  { slug: 'fortios', pattern: /\b(?:fortios|fortigate)\b/i },
-  { slug: 'pan-os', pattern: /\b(?:pan-os|panos|palo alto)\b/i },
-  { slug: 'ios-xe', pattern: /\b(?:ios[\s-]xe|cisco ios xe)\b/i },
-  { slug: 'vmware-esxi', pattern: /\b(?:vmware esxi|esxi)\b/i },
   { slug: 'windows-server', pattern: /\bwindows server\b/i },
   { slug: 'windows', pattern: /\bwindows (?:10|11)\b/i },
 ];

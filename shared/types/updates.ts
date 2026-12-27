@@ -365,7 +365,7 @@ export interface ApprovalRequest {
   decisions: ApprovalDecision[];
 }
 
-export type ExclusionStatus = 'Pending Approval' | 'Active' | 'Expired' | 'Rejected';
+type ExclusionStatus = 'Pending Approval' | 'Active' | 'Expired' | 'Rejected';
 
 export interface Exclusion {
   id: string;
@@ -387,7 +387,7 @@ export interface Exclusion {
   expiredAt?: string | null;
 }
 
-export type UninstallStatus =
+type UninstallStatus =
   | 'Pending Approval'
   | 'Queued'
   | 'Running'

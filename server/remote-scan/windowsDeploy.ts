@@ -176,10 +176,10 @@ try{
   }catch{}
   $res=$null
   try{
-    $res=$srch.Search('IsInstalled=0 and IsHidden=0')
+    $res=$srch.Search("IsInstalled=0 and IsHidden=0 and Type='Software'")
   }catch{
     $srch.Online=$false
-    $res=$srch.Search('IsInstalled=0 and IsHidden=0')
+    $res=$srch.Search("IsInstalled=0 and IsHidden=0 and Type='Software'")
   }
   $coll=New-Object -ComObject Microsoft.Update.UpdateColl
   $matchedTitles=@()
@@ -399,28 +399,9 @@ try{
     if($ext -eq '.zip'){
       $zDir=Join-Path $stageDir 'zip'
       Expand-Archive -LiteralPath $targetFile -DestinationPath $zDir -Force
-      $infs=@(Get-ChildItem -LiteralPath $zDir -Filter '*.inf' -Recurse -ErrorAction SilentlyContinue)
-      if($infs.Count -gt 0){
-        $pnpOut=& pnputil.exe /add-driver (Join-Path $zDir '*.inf') /subdirs /install 2>&1
-        $pc=$LASTEXITCODE
-        if($pc -eq 0 -or $pc -eq 3010 -or $pc -eq 259){
-          return [PSCustomObject]@{ok=$true;rebootRequired=($pc -eq 3010);alreadyInstalled=$false;commandExecuted="pnputil.exe /add-driver *.inf /subdirs /install";details="Installed $($infs.Count) driver INF package(s) from $displayName.";error=$null}
-        }
-        $legacyRb=$false;$legacyOk=$false
-        foreach($inf in $infs){
-          $lo=& pnputil.exe -i -a $inf.FullName 2>&1
-          $lc=$LASTEXITCODE
-          if($lc -eq 0 -or $lc -eq 259){$legacyOk=$true}
-          elseif($lc -eq 3010){$legacyOk=$true;$legacyRb=$true}
-        }
-        if($legacyOk){
-          return [PSCustomObject]@{ok=$true;rebootRequired=$legacyRb;alreadyInstalled=$false;commandExecuted="pnputil.exe -i -a *.inf";details="Installed driver INF package(s) from $displayName via legacy pnputil.";error=$null}
-        }
-        return [PSCustomObject]@{ok=$false;rebootRequired=$false;alreadyInstalled=$false;commandExecuted='pnputil.exe /add-driver';error="pnputil exited with code $($pc): $($pnpOut -join ' ')"}
-      }
       $nested=Get-ChildItem -LiteralPath $zDir -File -Recurse -ErrorAction SilentlyContinue|Where-Object{$_.Extension -match '^\.(msu|cab|msi|exe)$'}|Select-Object -First 1
       if($nested){return (Install-StagedArchiveOrBinary $nested.FullName $nested.Name $stageDir)}
-      return [PSCustomObject]@{ok=$false;rebootRequired=$false;alreadyInstalled=$false;commandExecuted='Expand-Archive';error="Archive $displayName contains no supported .inf, .msu, .cab, .msi, or .exe installer."}
+      return [PSCustomObject]@{ok=$false;rebootRequired=$false;alreadyInstalled=$false;commandExecuted='Expand-Archive';error="Archive $displayName contains no supported .msu, .cab, .msi, or .exe installer."}
     }
     return [PSCustomObject]@{ok=$false;rebootRequired=$false;alreadyInstalled=$false;commandExecuted="Inspect $displayName";error="Unsupported installer extension '$ext' for automated Windows deployment."}
   }
@@ -443,26 +424,7 @@ try{
           return [PSCustomObject]@{ok=$false;rebootRequired=$false;alreadyInstalled=$false;commandExecuted='SHA-256 verification';details=$null;error="Staged installer SHA-256 mismatch on $env:COMPUTERNAME (expected $($expectedSha.Substring(0,12))..., got $($liveSha.Substring(0,12))...)."}
         }
       }
-      $blSuspended=$false
-      try{
-        if($updateType -eq 'Firmware' -and (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue)){
-          $blVol=Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction SilentlyContinue
-          if($blVol -and [string]$blVol.ProtectionStatus -eq 'On'){
-            Suspend-BitLocker -MountPoint $env:SystemDrive -RebootCount 1 -ErrorAction Stop | Out-Null
-            $blSuspended=$true
-          }
-        }
-        $instOut=(Install-StagedArchiveOrBinary $filePath $fileName $workDir)
-        if($blSuspended -and -not $instOut.rebootRequired){
-          try{Resume-BitLocker -MountPoint $env:SystemDrive -ErrorAction SilentlyContinue | Out-Null}catch{}
-          $blSuspended=$false
-        }
-        return $instOut
-      }finally{
-        if($blSuspended){
-          try{Resume-BitLocker -MountPoint $env:SystemDrive -ErrorAction SilentlyContinue | Out-Null}catch{}
-        }
-      }
+      return (Install-StagedArchiveOrBinary $filePath $fileName $workDir)
     }
 
     if($kbId -match '^KB\d{4,8}$'){
@@ -473,100 +435,6 @@ try{
 
     $wuaOut=Invoke-WuaViaSystemTask $kbId $sourceUpdateId $updateTitle $externalId $workDir $runningLocally
     if($wuaOut.ok){return $wuaOut}
-
-    if($updateType -eq 'Application Update'){
-      $wgCands=@();$apxDenied=$false
-      $wgCmd=Get-Command 'winget.exe' -ErrorAction SilentlyContinue
-      if($wgCmd -and $wgCmd.Source){$wgCands+=[string]$wgCmd.Source}
-      try{
-        foreach($ax in (@(Get-AppxPackage -Name 'Microsoft.DesktopAppInstaller' -AllUsers -ErrorAction Stop)+@(Get-AppxPackage -Name 'Microsoft.DesktopAppInstaller' -ErrorAction SilentlyContinue))){
-          if($ax -and $ax.InstallLocation){
-            $ep=Join-Path $ax.InstallLocation 'winget.exe'
-            if(($wgCands -notcontains $ep) -and (Test-Path -LiteralPath $ep -ErrorAction SilentlyContinue)){$wgCands+=$ep}
-          }
-        }
-      }catch{if(([string]$_.Exception.Message) -match 'access is denied|unauthorized'){$apxDenied=$true}}
-      foreach($c in @(Get-ChildItem 'C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*__8wekyb3d8bbwe\winget.exe' -ErrorAction SilentlyContinue|Sort-Object LastWriteTime -Descending)){
-        if($wgCands -notcontains $c.FullName){$wgCands+=$c.FullName}
-      }
-      $sawWgDenied=$false
-      foreach($hint in (Get-ProductMatches $hintsJoined)){
-        $wArgs=@('upgrade','--name',$hint,'--exact','--silent','--accept-package-agreements','--accept-source-agreements','--disable-interactivity')
-        foreach($cand in $wgCands){
-          try{
-            $wc=Invoke-ProcBounded $cand $wArgs 240000
-            if($wc -eq 0 -or $wc -eq -1978335189){
-              return [PSCustomObject]@{ok=$true;rebootRequired=$false;alreadyInstalled=($wc -eq -1978335189);commandExecuted="winget.exe upgrade --name '$hint' --exact --silent";details="Upgraded $hint via winget on $env:COMPUTERNAME.";error=$null}
-            }
-          }catch{
-            if(([string]$_.Exception.Message) -match 'access is denied|unauthorized|cannot be accessed'){$sawWgDenied=$true}
-          }
-        }
-      }
-      $wid=[Security.Principal.WindowsIdentity]::GetCurrent()
-      $isAdm=([Security.Principal.WindowsPrincipal]$wid).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-      $isSys=($wid.User.Value -eq 'S-1-5-18')
-      if(($sawWgDenied -or $apxDenied) -and -not $isSys -and $isAdm){
-        $wgDir=Join-Path (Join-Path $env:SystemRoot 'Temp') ('pp-wgd-'+[guid]::NewGuid().ToString('N').Substring(0,8))
-        New-Item -ItemType Directory -Path $wgDir -Force|Out-Null
-        $outJ=Join-Path $wgDir 'out.json';$psF=Join-Path $wgDir 'run.ps1';$tn='PPWGD_'+[guid]::NewGuid().ToString('N').Substring(0,10)
-        $hintsEsc=($hintsJoined -replace "'","''")
-        $outEsc=($outJ -replace "'","''")
-        $sysScript=@(
-          '$ErrorActionPreference=''Stop''',
-          ('$out='''+$outEsc+''''),
-          ('$hj='''+$hintsEsc+''''),
-          'try{',
-          '  $b=$null;$ax=@(Get-AppxPackage -Name ''Microsoft.DesktopAppInstaller'' -AllUsers -ErrorAction SilentlyContinue|Select-Object -First 1)',
-          '  if($ax.Count -gt 0 -and $ax[0].InstallLocation){$p=Join-Path $ax[0].InstallLocation ''winget.exe'';if(Test-Path -LiteralPath $p){$b=$p}}',
-          '  if(-not $b){$c=@(Get-ChildItem ''C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*__8wekyb3d8bbwe\winget.exe'' -ErrorAction SilentlyContinue|Sort-Object LastWriteTime -Descending|Select-Object -First 1);if($c.Count -gt 0){$b=$c[0].FullName}}',
-          '  if(-not $b){[PSCustomObject]@{ok=$false}|ConvertTo-Json -Compress|Set-Content -LiteralPath $out -Encoding UTF8;exit 0}',
-          '  foreach($h in ($hj -split ''\|'')){',
-          '    $t=$h.Trim();if($t.Length -lt 2){continue}',
-          '    $esc=($t -replace ''(\\*)"'',''$1$1\"'') -replace ''(\\+)$'',''$1$1''',
-          '    $q=if($t -match ''[\s"]''){''"''+$esc+''"''}else{$t}',
-          '    $psi=New-Object System.Diagnostics.ProcessStartInfo;$psi.FileName=$b;$psi.WorkingDirectory=(Split-Path -Parent $b)',
-          '    $psi.Arguments=("upgrade --name $q --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity")',
-          '    $psi.UseShellExecute=$false;$psi.CreateNoWindow=$true',
-          '    $pr=[System.Diagnostics.Process]::Start($psi);$null=$pr.WaitForExit(210000)',
-          '    $ec=if(-not $pr.HasExited){try{$pr.Kill()}catch{};1460}else{[int]$pr.ExitCode}',
-          '    if($ec -eq 0 -or $ec -eq -1978335189){[PSCustomObject]@{ok=$true;code=$ec;hint=$t}|ConvertTo-Json -Compress|Set-Content -LiteralPath $out -Encoding UTF8;exit 0}',
-          '  }',
-          '  [PSCustomObject]@{ok=$false}|ConvertTo-Json -Compress|Set-Content -LiteralPath $out -Encoding UTF8',
-          '}catch{[PSCustomObject]@{ok=$false;err=$_.Exception.Message}|ConvertTo-Json -Compress|Set-Content -LiteralPath $out -Encoding UTF8}'
-        )
-        try{
-          Set-Content -LiteralPath $psF -Value ($sysScript -join [Environment]::NewLine) -Encoding UTF8
-          $qPs=if($psF -match '\s'){'"'+$psF+'"'}else{$psF}
-          $null=& schtasks.exe /Create /TN $tn /TR ('powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '+$qPs) /SC ONCE /ST 00:00 /RU SYSTEM /F 2>&1
-          if($LASTEXITCODE -eq 0){
-            $null=& schtasks.exe /Run /TN $tn 2>&1
-            if($LASTEXITCODE -eq 0){
-              for($i=0;$i -lt 150;$i++){
-                if(Test-Path -LiteralPath $outJ){
-                  Start-Sleep -Milliseconds 300
-                  $raw=Get-Content -LiteralPath $outJ -Raw -ErrorAction SilentlyContinue
-                  if($raw){
-                    try{
-                      $jr=$raw|ConvertFrom-Json
-                      if($jr.ok){
-                        $alr=([int]$jr.code -eq -1978335189)
-                        return [PSCustomObject]@{ok=$true;rebootRequired=$false;alreadyInstalled=$alr;commandExecuted="winget.exe upgrade --name '$($jr.hint)' --exact --silent";details="Upgraded $($jr.hint) via winget on $env:COMPUTERNAME.";error=$null}
-                      }
-                      break
-                    }catch{}
-                  }
-                }
-                Start-Sleep -Milliseconds 1500
-              }
-            }
-          }
-        }finally{
-          try{& schtasks.exe /End /TN $tn 2>$null|Out-Null;& schtasks.exe /Delete /TN $tn /F 2>$null|Out-Null}catch{}
-          if(Test-Path -LiteralPath $wgDir){try{Remove-Item -LiteralPath $wgDir -Recurse -Force -ErrorAction SilentlyContinue}catch{}}
-        }
-      }
-    }
 
     $errTxt=if($wuaOut.error){[string]$wuaOut.error}else{"$externalId could not be installed on $env:COMPUTERNAME."}
     if($wuaOut.notFound){
@@ -740,30 +608,11 @@ $verifyBlock={
     return [PSCustomObject]@{ok=$true;verified=$false;method='HotFix / DISM / WUA';detectedVersion=$osVer;rebootPending=$rb;installPending=$false;evidence="$kbId was not detected in Win32_QuickFixEngineering, DISM, or Windows Update history on $env:COMPUTERNAME.";error="$kbId not confirmed installed on $env:COMPUTERNAME"}
   }
 
-  $hintArr=@()
-  if($hintsJoined){foreach($h in ($hintsJoined -split '\|')){$t=$h.Trim();if($t.Length -ge 2){$hintArr+=$t.ToLowerInvariant()}}}
-  if($updateType -eq 'Application Update' -and $hintArr.Count -gt 0){
-    $roots=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
-    foreach($r in $roots){
-      foreach($it in (Get-ItemProperty -Path $r -ErrorAction SilentlyContinue)){
-        $dn=([string]$it.DisplayName).Trim()
-        if(-not $dn){continue}
-        $dl=$dn.ToLowerInvariant()
-        foreach($h in $hintArr){
-          if($dl -eq $h -or $dl.Contains($h) -or $h.Contains($dl)){
-            $dv=([string]$it.DisplayVersion).Trim()
-            return [PSCustomObject]@{ok=$true;verified=$true;method='Registry DisplayVersion';detectedVersion=$(if($dv){$dv}else{'Installed'});rebootPending=$rb;installPending=$false;evidence="Registry confirmed $dn ($dv) installed on $env:COMPUTERNAME.";error=$null}
-          }
-        }
-      }
-    }
-  }
-
   try{
     $ses=New-Object -ComObject Microsoft.Update.Session
     $srch=$ses.CreateUpdateSearcher()
     $srch.Online=$false
-    $pending=$srch.Search('IsInstalled=0 and IsHidden=0')
+    $pending=$srch.Search("IsInstalled=0 and IsHidden=0 and Type='Software'")
     $stillPending=$false
     foreach($u in $pending.Updates){
       $uUid='';try{$uUid=([string]$u.Identity.UpdateID).Trim().ToLowerInvariant()}catch{}

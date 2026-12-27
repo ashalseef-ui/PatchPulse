@@ -295,7 +295,7 @@ export function SplitInspectorLayout({
                             {o.update.externalId}
                           </span>
                           <span className="text-[11px] text-[var(--pp-text-muted)]">
-                            · {o.phase} · {o.update.severity}
+                            · OS Patch · {o.update.severity}
                           </span>
                         </div>
                         <div className="text-xs text-[var(--pp-text-secondary)] truncate mt-0.5">
@@ -307,8 +307,11 @@ export function SplitInspectorLayout({
                       </span>
                     </button>
                   ))
-                ) : active.asset.pendingUpdates && active.asset.pendingUpdates.length > 0 ? (
-                  active.asset.pendingUpdates.slice(0, 8).map((p) => (
+                ) : (active.asset.pendingUpdates ?? []).some((p) => p.category === 'OS Patch') ? (
+                  (active.asset.pendingUpdates ?? [])
+                    .filter((p) => p.category === 'OS Patch')
+                    .slice(0, 8)
+                    .map((p) => (
                     <div
                       key={p.id}
                       className="rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface-muted)] px-4 py-3 flex items-center justify-between gap-3"

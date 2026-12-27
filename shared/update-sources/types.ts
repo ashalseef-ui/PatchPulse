@@ -110,35 +110,18 @@ export const UPDATE_SOURCE_CATEGORIES: UpdateSourceCategoryMeta[] = [
       'Domains that handle update scans, metadata syncs, Delivery Optimization peer discovery, legacy compatibility, and OS binary downloads.',
   },
   {
-    id: 'm365-office',
-    title: 'Microsoft 365 & Office Apps',
-    shortTitle: 'M365 & Office',
-    summary:
-      'Click-to-Run Office update CDNs, modern Teams MSIX packages, and redirect/activation endpoints.',
-    referenceNote:
-      'Matches Microsoft 365 URLs guidance and Delivery Optimization endpoint categories.',
-  },
-  {
-    id: 'edge-webview2',
-    title: 'Microsoft Edge & WebView2',
-    shortTitle: 'Edge & WebView2',
-    summary:
-      'Endpoints for Microsoft Edge browser and WebView2 runtime version checks, configuration, and binary/extension delivery.',
-    referenceNote: 'Matches Microsoft Edge endpoints allowlist documentation.',
-  },
-  {
     id: 'defender-edr',
     title: 'Microsoft Defender Antivirus & EDR',
     shortTitle: 'Defender & EDR',
     summary:
-      'Security intelligence signatures, engine updates, cloud protection, SmartScreen checks, and Linux/macOS Defender repositories.',
+      'Built-in OS security intelligence signatures, engine updates, cloud protection, and SmartScreen checks.',
     referenceNote: 'Matches Microsoft Defender connectivity guide endpoints.',
   },
   {
     id: 'store-intune-crl',
-    title: 'Microsoft Store, Intune & Certificate Validation',
-    shortTitle: 'Store, Intune & CRL',
+    title: 'Certificate Validation (CRL)',
+    shortTitle: 'Trust & CRL',
     summary:
-      'Store app updates, push notifications, Intune Win32 app delivery, and certificate revocation lists required to trust signed updates.',
+      'Code-signing trust and certificate revocation lists required to verify signed Windows OS updates.',
   },
 ];

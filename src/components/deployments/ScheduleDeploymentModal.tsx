@@ -12,10 +12,8 @@ export function ScheduleDeploymentModal({
   busy,
   schedUpdateId,
   selectedAssetIds,
-  rollbackPlan,
   onUpdateChange,
   onSelectedAssetIdsChange,
-  onRollbackPlanChange,
   onDownloadUpdate,
   onClose,
   onSubmit,
@@ -24,16 +22,12 @@ export function ScheduleDeploymentModal({
   busy: boolean;
   schedUpdateId: string;
   selectedAssetIds: string[];
-  rollbackPlan: string;
   onUpdateChange: (id: string) => void;
   onSelectedAssetIdsChange: (ids: string[]) => void;
-  onRollbackPlanChange: (value: string) => void;
   onDownloadUpdate?: (updateId: string) => Promise<void>;
   onClose: () => void;
   onSubmit: () => Promise<void>;
 }) {
-  void rollbackPlan;
-  void onRollbackPlanChange;
   const [downloading, setDownloading] = useState(false);
   const [prechecking, setPrechecking] = useState(false);
   const [targetMode, setTargetMode] = useState<'all' | 'selected'>(

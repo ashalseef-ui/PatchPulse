@@ -30,7 +30,6 @@ import { deleteQuarantinedPatchFile, quarantinePatchFile } from '../server/patch
 import { walkRepoFiles } from '../server/patch-repo/paths.ts';
 import {
   extractKbNumber,
-  getDriverCatalogQueries,
   isAllowedMicrosoftDownloadHost,
   isLinuxOnlyUpdate,
   parseCatalogDownloadUrls,
@@ -115,14 +114,16 @@ describe('Patch Repository, Windows Downloads & Install Sequence', () => {
       const winAsset = makeAsset({ id: 'a-rev-1', hostname: 'WS-REV-01', connectorId: 'conn-hq', lastCheckInAt: nowIso, lastScanAt: nowIso });
       const rev1 = makeUpdate({ id: 'u-kb-r1', externalId: 'KB5049999', bulletinId: 'KB5049999', sourceUpdateId: 'aaaa1111-bbbb-2222-cccc-333333333333', revisionNumber: 201, downloadSizeMb: 700, releaseDate: nowIso });
       const rev2 = makeUpdate({ ...rev1, id: 'u-kb-r2', revisionNumber: 202, downloadSizeMb: 710 });
+      const osUpd2 = makeUpdate({ id: 'u-kb-folder', externalId: 'KB5049100', bulletinId: 'KB5049100', updateType: 'OS Patch', affectedProducts: ['Windows 11'], targetVersion: '10.0.22631.4602', releaseDate: nowIso });
       const appUpd = makeUpdate({ id: 'u-7zip', externalId: 'CVE-2026-7ZIP', updateType: 'Application Update', affectedProducts: ['7-Zip'], targetVersion: '24.09', releaseDate: nowIso });
 
       db.assets = [winAsset];
       db.connectors = [makeConnector({ id: 'conn-hq', status: 'Online', lastHeartbeatAt: nowIso, tokenExpiresAt: new Date(Date.now() + 3600_000).toISOString() })];
-      db.updates = [rev1, rev2, appUpd];
+      db.updates = [rev1, rev2, osUpd2, appUpd];
       db.assetUpdates = [
         makeAssetUpdate({ id: 'au-r1', assetId: winAsset.id, updateId: rev1.id, status: 'Pending', assessedAt: nowIso, updatedAt: nowIso }),
         makeAssetUpdate({ id: 'au-r2', assetId: winAsset.id, updateId: rev2.id, assessedAt: nowIso, updatedAt: nowIso }),
+        makeAssetUpdate({ id: 'au-os2', assetId: winAsset.id, updateId: osUpd2.id, assessedAt: nowIso, updatedAt: nowIso }),
         makeAssetUpdate({ id: 'au-app', assetId: winAsset.id, updateId: appUpd.id, assessedAt: nowIso, updatedAt: nowIso }),
       ];
 
@@ -139,19 +140,20 @@ describe('Patch Repository, Windows Downloads & Install Sequence', () => {
       const manifest = getRequiredPatchManifest(db);
       assert.ok(manifest.find((m) => m.updateId === rev1.id)?.stagedFile);
       assert.equal(manifest.find((m) => m.updateId === rev2.id)?.stagedFile, null);
+      assert.equal(manifest.some((m) => m.updateId === appUpd.id), false);
 
-      const collectRes = await collectRequiredPatchesToRepo(db, [rev1.id, appUpd.id], undefined, { skipNetworkLookups: true });
+      const collectRes = await collectRequiredPatchesToRepo(db, [rev1.id, osUpd2.id, appUpd.id], undefined, { skipNetworkLookups: true });
       assert.equal(collectRes.alreadyStagedCount, 1);
       assert.equal(collectRes.createdFoldersCount, 1);
-      const appFolder = path.join(tmpBase, 'Application_Updates', 'CVE-2026-7ZIP');
-      assert.equal(fs.existsSync(path.join(appFolder, 'README_PATCH_INFO.txt')), true);
-      fs.writeFileSync(path.join(appFolder, 'installer-x64.msi'), Buffer.from('7zip-msi'));
+      const osFolder = path.join(tmpBase, 'OS_Patches', 'KB5049100');
+      assert.equal(fs.existsSync(path.join(osFolder, 'README_PATCH_INFO.txt')), true);
+      fs.writeFileSync(path.join(osFolder, 'windows11-kb5049100-x64.msu'), Buffer.from('os-msu'));
       const scanRes = scanLocalPatchRepository(db);
       assert.equal(scanRes.scannedCount, 2);
-      assert.equal(findVerifiedStagedPatchForUpdate(db, appUpd.id)?.record.relativePath, 'Application_Updates/CVE-2026-7ZIP/installer-x64.msi');
+      assert.equal(findVerifiedStagedPatchForUpdate(db, osUpd2.id)?.record.relativePath, 'OS_Patches/KB5049100/windows11-kb5049100-x64.msu');
 
       // Traversal confinement on relative path resolution
-      assert.equal(resolveSafeRepoRelativeFile(tmpBase, 'Application_Updates/CVE-2026-7ZIP/installer-x64.msi'), path.join(appFolder, 'installer-x64.msi'));
+      assert.equal(resolveSafeRepoRelativeFile(tmpBase, 'OS_Patches/KB5049100/windows11-kb5049100-x64.msu'), path.join(osFolder, 'windows11-kb5049100-x64.msu'));
       for (const badRel of ['../outside.exe', '/etc/passwd', 'OS_Patches/../../secret']) {
         assert.throws(() => resolveSafeRepoRelativeFile(tmpBase, badRel));
       }
@@ -267,7 +269,6 @@ describe('Patch Repository, Windows Downloads & Install Sequence', () => {
       <tr id="22222222-2222-2222-2222-222222222222_R1"><td></td><td>2026-10 Cumulative Update for Windows 11 Version 24H2 for x64-based Systems (KB5044284)</td><td>Windows 11</td><td>Security Updates</td><td>10/8/2026</td><td>450 MB</td></tr>
     </table>`;
     assert.equal(parseCatalogSearchResults(searchHtml, 'KB5044284', [winAsset])[0]?.uid, '22222222-2222-2222-2222-222222222222');
-    assert.deepEqual(getDriverCatalogQueries(drv, [winAsset]), ['PCI\\VEN_8086&DEV_0D4E', 'Intel(R) Ethernet Connection I219-LM']);
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-win-collect-'));
     const directDlDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-win-direct-'));
@@ -301,18 +302,18 @@ describe('Patch Repository, Windows Downloads & Install Sequence', () => {
       };
       const collected = await collectRequiredPatchesToRepo(db, undefined, undefined, {
         msCatalogDownloader: async (q, dir) => {
-          const fn = q.startsWith('KB') ? 'kb5044284.msu' : 'i219.cab';
+          const fn = q.startsWith('KB') ? 'kb5044284.msu' : 'other.cab';
           return { ok: true, query: q, matchedTitle: q, downloaded: { ...writeFake(dir, fn, q), finalUrl: `https://download.windowsupdate.com/${fn}` } };
         },
-        urlDownloader: async (u, dir) => ({ ...writeFake(dir, 'Latitude5440_1.20.exe', u), finalUrl: u }),
-        wingetDownloader: async (_u, dir) => ({ ok: true, ...writeFake(dir, '7z2409-x64.msi', 'winget') }),
+        urlDownloader: async (u, dir) => ({ ...writeFake(dir, 'os-patch.exe', u), finalUrl: u }),
       });
-      assert.equal(collected.downloadedCount, 4);
+      assert.equal(collected.downloadedCount, 1);
       assert.deepEqual(collected.skippedLinuxIds, ['USN-7001-1']);
       const stagedMap = new Map((db.stagedPatches ?? []).map((s) => [s.externalId, s]));
       assert.equal(stagedMap.get('KB5044284')?.sourceType, 'MS Update Catalog');
-      assert.equal(stagedMap.get('DELL-BIOS-1.20')?.sourceType, 'HTTPS Fetch');
-      assert.equal(stagedMap.get('7ZIP-24.09')?.sourceType, 'Winget Collect');
+      assert.equal(stagedMap.has('DELL-BIOS-1.20'), false);
+      assert.equal(stagedMap.has('7ZIP-24.09'), false);
+      assert.equal(stagedMap.has('DRV-I219'), false);
       assert.equal(stagedMap.has('USN-7001-1'), false);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -362,8 +363,8 @@ describe('Patch Repository, Windows Downloads & Install Sequence', () => {
 
     const fullPlan = buildInstallSequencePlan({ assets: [winClient, winServer], updates: allUpdates, assetUpdates: pairs, stagedPatches: [], mode: 'all', hideSuperseded: true, includePrerequisites: true });
     assert.equal(fullPlan.summary.supersededHiddenCount, 1);
-    assert.deepEqual(fullPlan.steps.map((s) => s.update.externalId), ['KB5040001-SSU', 'DELL-BIOS-1.20', 'INTEL-NIC-12.20', 'KB5044284', 'CHROME-131']);
-    assert.equal(fullPlan.summary.rebootCheckpoints >= 2, true);
+    assert.deepEqual(fullPlan.steps.map((s) => s.update.externalId), ['KB5040001-SSU', 'KB5044284']);
+    assert.equal(fullPlan.summary.rebootCheckpoints >= 1, true);
     assert.equal(fullPlan.steps[0].prerequisiteFor.includes('KB5044284'), true);
 
     const urgentPlan = buildInstallSequencePlan({ assets: [winClient, winServer], updates: allUpdates, assetUpdates: pairs, stagedPatches: [], mode: 'urgent', includePrerequisites: true });
@@ -371,8 +372,9 @@ describe('Patch Repository, Windows Downloads & Install Sequence', () => {
     assert.equal(urgentPlan.steps[0].includedAsPrerequisite, true);
 
     const riskyIds = buildInstallSequencePlan({ assets: [winClient, winServer], updates: allUpdates, assetUpdates: pairs, stagedPatches: [], mode: 'risky', includePrerequisites: false, hideSuperseded: true }).steps.map((s) => s.update.externalId);
-    assert.equal(riskyIds.includes('DELL-BIOS-1.20'), true);
+    assert.equal(riskyIds.includes('DELL-BIOS-1.20'), false);
     assert.equal(riskyIds.includes('CHROME-131'), false);
+    assert.equal(riskyIds.includes('KB5044284'), true);
 
     const srvPlan = buildInstallSequencePlan({ assets: [winClient, winServer], updates: allUpdates, assetUpdates: pairs, stagedPatches: [], scope: 'windows_servers', mode: 'all' });
     assert.deepEqual(srvPlan.steps.map((s) => s.update.externalId), ['KB5044284']);
@@ -472,10 +474,10 @@ describe('Patch Repository, Windows Downloads & Install Sequence', () => {
       const bigVendor = makeUpdate({
         id: 'u-big-fw',
         externalId: 'FW-BIG-1.5GB',
-        title: 'Large Vendor Firmware Bundle',
-        updateType: 'Firmware',
+        title: 'Large Windows OS Rollup Bundle',
+        updateType: 'OS Patch',
         downloadSizeMb: 1536, // 1.5 GB
-        downloadUrl: 'https://downloads.dell.com/fw/big.exe',
+        downloadUrl: 'https://downloads.microsoft.com/os/big.msu',
       });
       const stagedKb = makeUpdate({
         id: 'u-staged',

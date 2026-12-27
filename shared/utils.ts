@@ -3,7 +3,7 @@
  * Keeps validation, CSV escaping, and error extraction single-sourced.
  */
 
-export type Ipv4Octets = [number, number, number, number];
+type Ipv4Octets = [number, number, number, number];
 
 export function parseIpv4Octets(raw: string): Ipv4Octets | null {
   const parts = raw.trim().split('.');

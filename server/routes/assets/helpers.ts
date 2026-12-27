@@ -126,7 +126,7 @@ export function describeDomainScanCommand(reqPayload: DomainScanRequest): string
   return `AD LDAP + subnet sweep -> ${reqPayload.domain || 'auto domain'} / ${reqPayload.cidr || 'local subnet'}`;
 }
 
-/** Collects live missing Windows Updates & WinGet upgrades onto an asset and optionally logs an activity step. */
+/** Collects live missing Windows OS updates onto an asset and optionally logs an activity step. */
 export async function scanLivePendingUpdatesForAsset(
   asset: Asset,
   ctx: VaultedCredentialContext | null,
@@ -146,7 +146,7 @@ export async function scanLivePendingUpdatesForAsset(
         command: activity.command,
       })
     : null;
-  const unit = activity?.pluralUnit ?? 'update(s)/upgrade(s)';
+  const unit = activity?.pluralUnit ?? 'OS update(s)';
   try {
     const livePending = await runWindowsPendingUpdatesScan(asset, ctx, useLocalFallback, signal);
     asset.pendingUpdatesWuaOk = livePending.wuaSucceeded;
@@ -154,9 +154,10 @@ export async function scanLivePendingUpdatesForAsset(
     if (livePending.wuaSucceeded) {
       asset.pendingUpdates = livePending.items;
     } else {
-      const preservedWua = (asset.pendingUpdates ?? []).filter((p) => p.source === 'Windows Update');
-      const freshNonWua = livePending.items.filter((p) => p.source !== 'Windows Update');
-      asset.pendingUpdates = [...preservedWua, ...freshNonWua];
+      const preservedWua = (asset.pendingUpdates ?? []).filter(
+        (p) => p.source === 'Windows Update' && p.category === 'OS Patch'
+      );
+      asset.pendingUpdates = preservedWua;
     }
     asset.pendingUpdatesScannedAt = livePending.scannedAt;
     asset.pendingUpdatesNote = livePending.note;
