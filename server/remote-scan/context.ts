@@ -427,7 +427,7 @@ export function formatFriendlyWindowsScanError(
             : 'scan';
 
   if (
-    /^(Login credentials are (required|missing)|Access was denied on|Access was denied while checking|Could not connect to (remote management|WinRM HTTPS)|Windows rejected direct IP|TLS certificate validation failed|Timed out waiting|Unable to (scan|check live updates on|deploy updates to|verify updates on|uninstall patches on))/i.test(
+    /^(Login credentials are (required|missing)|Access was denied on|Access was denied while checking|Could not connect to (remote management|WinRM HTTPS)|Could not resolve hostname|Windows rejected direct IP|TLS certificate validation failed|Timed out waiting|Unable to (scan|check live updates on|deploy updates to|verify updates on|uninstall patches on))/i.test(
       raw
     )
   ) {
@@ -448,7 +448,15 @@ export function formatFriendlyWindowsScanError(
     /trustedhosts|kerberos authentication cannot be used|default authentication may be used with an ip|allow implicit credentials/i.test(
       raw
     );
+  const isDnsError =
+    /enotfound|eai_again|getaddrinfo|no such host is known|could not resolve|name not resolved|unknown host|name resolution|host not found|cannot resolve/i.test(
+      raw
+    );
   const isTimeout = /timed out|timeout/i.test(raw);
+
+  if (isDnsError) {
+    return `Could not resolve hostname "${host}" in DNS (ENOTFOUND). Check DNS records, add the device's IP address, or confirm this server uses the domain DNS server.`;
+  }
 
   if (isDomainAuthUnavailable) {
     if (!hasCredentials) {

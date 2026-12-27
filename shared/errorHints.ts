@@ -21,7 +21,7 @@ export function translateErrorMessage(raw: string | null | undefined): FriendlyE
 
   // Preserve structured server-formatted friendly errors (e.g. from formatFriendlyWindowsScanError) verbatim
   if (
-    /^(Login credentials are (required|missing)|Access was denied\b|Could not connect to (remote management|WinRM HTTPS)|Windows rejected direct IP|TLS certificate validation failed|Timed out waiting|Unable to (scan|check live updates on|deploy updates to|verify updates on|uninstall patches on))/i.test(
+    /^(Login credentials are (required|missing)|Access was denied\b|Could not connect to (remote management|WinRM HTTPS)|Could not resolve hostname|Windows rejected direct IP|TLS certificate validation failed|Timed out waiting|Unable to (scan|check live updates on|deploy updates to|verify updates on|uninstall patches on))/i.test(
       text
     )
   ) {
@@ -62,8 +62,10 @@ export function translateErrorMessage(raw: string | null | undefined): FriendlyE
   // DNS / unknown host
   if (
     lower.includes('enotfound') ||
+    lower.includes('eai_again') ||
     lower.includes('getaddrinfo') ||
     lower.includes('name not resolved') ||
+    lower.includes('could not resolve') ||
     lower.includes('unknown host') ||
     lower.includes('no such host')
   ) {
@@ -136,9 +138,9 @@ export function translateErrorMessage(raw: string | null | undefined): FriendlyE
     lower.includes('err_connection')
   ) {
     return {
-      summary: 'Lost connection to the SeefPatchPulse server before the response arrived.',
+      summary: 'Lost connection to the PatchPulse server before the response arrived.',
       suggestion:
-        'Check Recent Processes or the device Software/Patches list to see if the uninstall is still running or completed, verify the SeefPatchPulse server is running, and retry if needed.',
+        'Check Recent Processes or the device Software/Patches list to see if the uninstall is still running or completed, verify the PatchPulse server is running, and retry if needed.',
       matched: true,
     };
   }
@@ -164,13 +166,14 @@ export function translateErrorMessage(raw: string | null | undefined): FriendlyE
   if (
     lower.includes('online on-premises connector') ||
     lower.includes('requires an active on-premises connector') ||
+    lower.includes('requires running patchpulse on a') ||
     lower.includes('requires running seefpatchpulse on a') ||
     lower.includes('requires running patchpilot on a')
   ) {
     return {
       summary: 'No Windows host connection or online connector was available to push this change.',
       suggestion:
-        'Run SeefPatchPulse on a domain-joined Windows PC with WinRM enabled, or pair an Online On-Premises Connector inside the target network.',
+        'Run PatchPulse on a domain-joined Windows PC with WinRM enabled, or pair an Online On-Premises Connector inside the target network.',
       matched: true,
     };
   }
@@ -246,7 +249,7 @@ export function translateErrorMessage(raw: string | null | undefined): FriendlyE
   if (/\b0x8024402f\b|\b0x8024401c\b|\b0x8024402c\b/i.test(text)) {
     return {
       summary: 'The device could not reach Windows Update or its WSUS server.',
-      suggestion: 'Stage the .msu/.cab package locally in SeefPatchPulse so devices install without needing direct Microsoft Update access.',
+      suggestion: 'Stage the .msu/.cab package locally in PatchPulse so devices install without needing direct Microsoft Update access.',
       matched: true,
     };
   }
@@ -276,7 +279,7 @@ export function translateErrorMessage(raw: string | null | undefined): FriendlyE
   if (lower.includes('enametoolong') || lower.includes('command line is too long') || lower.includes('argument list too long')) {
     return {
       summary: 'The command passed to the operating system exceeded the system length limit.',
-      suggestion: 'Update or restart the SeefPatchPulse server/connector so large scripts run from a temporary script file instead of inline command arguments.',
+      suggestion: 'Update or restart the PatchPulse server/connector so large scripts run from a temporary script file instead of inline command arguments.',
       matched: true,
     };
   }

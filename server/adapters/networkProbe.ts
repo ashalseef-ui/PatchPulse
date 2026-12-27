@@ -1,3 +1,4 @@
+import dns from 'node:dns/promises';
 import net from 'node:net';
 import os from 'node:os';
 import type { Asset, ConnectionMethod, UpdateItem } from '../../shared/types/index.ts';
@@ -73,6 +74,16 @@ export class NetworkProbeAdapter implements DeviceAdapter {
 
     for (const rawTarget of candidates) {
       const parsed = stripOptionalPort(rawTarget);
+      const cleanHost = parsed.host.startsWith('[') && parsed.host.endsWith(']') ? parsed.host.slice(1, -1) : parsed.host;
+      if (net.isIP(cleanHost) === 0) {
+        try {
+          await dns.lookup(cleanHost);
+        } catch (dnsErr) {
+          const code = (dnsErr as NodeJS.ErrnoException)?.code || 'ENOTFOUND';
+          errors.push(`Could not resolve hostname "${cleanHost}" in DNS (${code}). Check DNS records, add the device's IP address, or confirm this server uses the domain DNS server.`);
+          continue;
+        }
+      }
       const ports = parsed.explicitPort ? [parsed.explicitPort] : defaultPorts;
       const results = await Promise.all(
         ports.map(async (port) => {

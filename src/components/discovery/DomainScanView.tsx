@@ -37,6 +37,7 @@ export function DomainScanView({
     onImported,
     onRefreshWorkspace,
     onNotify,
+    onOpenAssets,
     onPromptAddCredentials,
   });
 

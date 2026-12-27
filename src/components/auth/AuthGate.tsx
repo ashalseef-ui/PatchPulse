@@ -79,7 +79,7 @@ export function AuthGate({
           <div className="max-w-[410px] w-full mx-auto">
             <BrandFullLockup />
           </div>
-          <h1 className="sr-only">SeefPatchPulse</h1>
+          <h1 className="sr-only">PatchPulse</h1>
           <p className="text-xs font-medium text-slate-600 text-center">
             {mode === 'bootstrap'
               ? 'First-Run Workspace & Admin Setup'

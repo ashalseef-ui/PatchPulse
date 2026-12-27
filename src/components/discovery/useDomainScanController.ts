@@ -21,6 +21,7 @@ export function useDomainScanController(params: {
   onImported: () => Promise<void>;
   onRefreshWorkspace?: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
+  onOpenAssets?: () => void;
   onPromptAddCredentials?: (actionTitle?: string, targetLabel?: string) => Promise<boolean>;
 }) {
   const {
@@ -31,6 +32,7 @@ export function useDomainScanController(params: {
     onImported,
     onRefreshWorkspace,
     onNotify,
+    onOpenAssets,
     onPromptAddCredentials,
   } = params;
   const isDomain = kind === 'ad';
@@ -64,6 +66,7 @@ export function useDomainScanController(params: {
   const [elapsedSec, setElapsedSec] = useState(0);
   const pollTimerRef = useRef<number | null>(null);
   const tickTimerRef = useRef<number | null>(null);
+  const startingRef = useRef(false);
   const hasManuallyChosenAdCred = useRef(false);
 
   const [profiles, setProfiles] = useState<DiscoveryProfile[]>(initialProfiles);
@@ -108,7 +111,15 @@ export function useDomainScanController(params: {
     if (preferred) setAdCredentialRefId(preferred.id);
   }, [adCredentials, adCredentialRefId]);
 
-  const scopedHistory = useMemo(() => scanHistory.filter((job) => job.request.mode === kind || job.request.mode === 'both'), [scanHistory, kind]);
+  const scopedHistory = useMemo(
+    () =>
+      scanHistory.filter(
+        (job) =>
+          (job.request.mode === kind || job.request.mode === 'both') &&
+          job.status !== 'Running'
+      ),
+    [scanHistory, kind]
+  );
 
   const detectContext = async (notifyOnSuccess = false) => {
     setLoadingContext(true);
@@ -346,6 +357,7 @@ export function useDomainScanController(params: {
   };
 
   const handleRunScan = async () => {
+    if (scanning || startingRef.current) return;
     if (!isDomain && !cidrInput.trim()) {
       const msg = 'Enter an IPv4 CIDR, IP range, or host IP (e.g. 192.168.1.0/24 or 10.0.0.1-50) before running a CIDR scan.';
       setScanError(msg);
@@ -361,6 +373,7 @@ export function useDomainScanController(params: {
       );
       if (!ready) return;
     }
+    startingRef.current = true;
     clearTimers();
     setScanning(true);
     setScanError(null);
@@ -383,6 +396,8 @@ export function useDomainScanController(params: {
       setScanError(message);
       setScanning(false);
       onNotify(message, true);
+    } finally {
+      startingRef.current = false;
     }
   };
 
@@ -447,6 +462,9 @@ export function useDomainScanController(params: {
       onNotify(
         `Imported ${res.createdCount} new asset(s) and updated ${res.updatedCount} existing asset(s).`
       );
+      if (isDomain) {
+        onOpenAssets?.();
+      }
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed to import discovered hosts', true);
     } finally {

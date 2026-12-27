@@ -548,7 +548,7 @@ export function DomainScanConfigPanel(p: DomainScanConfigPanelProps) {
                 ? `${activeScan.title} is already running. Stop it first or wait for it to finish.`
                 : p.adScanBlocked
                   ? p.isNonWindows
-                    ? 'Active Directory scanning requires running SeefPatchPulse on a domain-joined Windows host or selecting a vaulted AD credential'
+                    ? 'Active Directory scanning requires running PatchPulse on a domain-joined Windows host or selecting a vaulted AD credential'
                     : 'Join this host to AD or enter a custom domain name'
                   : undefined
             }
@@ -569,7 +569,7 @@ export function DomainScanConfigPanel(p: DomainScanConfigPanelProps) {
         </div>
       </div>
 
-      {p.scanning && (() => {
+      {p.scanning && !activeScan && (() => {
         const prog = p.activeJobMeta?.progress;
         const pct = prog && prog.total > 0 ? Math.min(100, Math.round((prog.checked / prog.total) * 100)) : null;
         return (

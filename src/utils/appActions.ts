@@ -307,7 +307,7 @@ export function buildAppHandlers(ctx: {
       summaryLines: isRollback
         ? isRecordOnly
           ? [
-              `Records rollback across ${depAssetIds.length} device${depAssetIds.length === 1 ? '' : 's'} in SeefPatchPulse only`,
+              `Records rollback across ${depAssetIds.length} device${depAssetIds.length === 1 ? '' : 's'} in PatchPulse only`,
               'Does not run uninstall commands on target devices',
               'Clears verified compliance status and writes audit log',
             ]

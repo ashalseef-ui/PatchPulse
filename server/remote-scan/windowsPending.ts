@@ -192,7 +192,7 @@ $r=$null
 try{$r=Invoke-Command @ia}catch{$sm0=Short-Err $_.Exception.Message;if($ssl -and ($sm0 -match $winrmCertErrRx)){$ia['SessionOption']=$winrmSessOptTlsFallback;$r=Invoke-Command @ia}else{throw}}
 if($r){$winrmRes=$r;if(-not $r.wuaError -or ($r.wua -and @($r.wua).Count -gt 0)){Emit-Res 'WinRM' $r.wua $r.wuaError $r.wuaCached $r.rebootPending;exit 0};break}
 $errs+="WinRM/$am($t): empty result"
-}catch{$sm=Short-Err $_.Exception.Message;$errs+="WinRM/$am($t): $sm";if($sm -match 'cannot connect to the destination|WinRM service|connection.*refused|timed out'){break}}
+}catch{$sm=Short-Err $_.Exception.Message;$errs+="WinRM/$am($t): $sm";if($sm -match 'cannot connect to the destination|WinRM service|connection.*refused|timed out|no such host is known|could not resolve|name resolution|host not found|cannot resolve'){break}}
 }
 try{
 $typ=[type]::GetTypeFromProgID('Microsoft.Update.Session',$t)

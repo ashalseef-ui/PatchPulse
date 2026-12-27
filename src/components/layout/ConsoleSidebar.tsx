@@ -148,7 +148,7 @@ export function ConsoleSidebar({
           <button
             type="button"
             onClick={() => onNavigate('dashboard')}
-            aria-label="SeefPatchPulse home"
+            aria-label="PatchPulse home"
             className="flex items-center text-left whitespace-nowrap shrink-0"
           >
             <BrandLogo size="sm" />
@@ -222,7 +222,7 @@ export function ConsoleSidebar({
         >
           <div className="font-medium text-[var(--pp-text)] truncate">{tenantName}</div>
           <div className="font-mono text-[10px] text-[var(--pp-text-muted)] mt-0.5">
-            SeefPatchPulse {APP_VERSION}
+            PatchPulse {APP_VERSION}
           </div>
         </div>
       </aside>

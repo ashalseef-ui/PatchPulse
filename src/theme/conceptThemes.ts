@@ -9,7 +9,7 @@ type ConceptThemePreset = Omit<ThemePreset, 'id'> & {
 };
 
 /**
- * Curated SeefPatchPulse visual design themes combining distinct surface materials,
+ * Curated PatchPulse visual design themes combining distinct surface materials,
  * borders, tab treatments, shadows, and typography with tailored palettes.
  */
 export const CONCEPT_THEME_PRESETS: ConceptThemePreset[] = [

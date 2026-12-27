@@ -265,6 +265,12 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
 
       const multiIpAsset = makeAsset({ id: 'multi-ip', hostname: 'MULTI-IP-HOST', ipAddresses: ['127.0.0.1:1', `127.0.0.1:${tcpPort}`], connectionMethod: 'SSH', connectorId: 'direct-probe' });
       assert.equal((await adapter.discover(multiIpAsset)).reachable, true);
+
+      const badDnsAsset = makeAsset({ id: 'bad-dns', hostname: 'nonexistent-host.invalid', ipAddresses: [], connectionMethod: 'WMI / CIM', connectorId: 'direct-probe' });
+      const badDnsRes = await adapter.discover(badDnsAsset);
+      assert.equal(badDnsRes.reachable, false);
+      assert.match(badDnsRes.error || '', /^Could not resolve hostname "nonexistent-host\.invalid" in DNS/i);
+      assert.ok(!(badDnsRes.error || '').includes(';'), 'Should report DNS failure once rather than repeating per port');
     } finally {
       await Promise.all([
         new Promise<void>((resolve) => udpServer.close(() => resolve())),

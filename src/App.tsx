@@ -318,7 +318,7 @@ export default function App() {
           setActiveView('dashboard');
         }
       } catch (err) {
-        if (mounted) setError(err instanceof Error ? err.message : 'Failed to initialize SeefPatchPulse');
+        if (mounted) setError(err instanceof Error ? err.message : 'Failed to initialize PatchPulse');
       } finally {
         if (mounted) setLoading(false);
       }
@@ -382,7 +382,7 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4" data-theme-scope>
         <div className="rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface)] p-4 sm:p-5 w-full max-w-md space-y-2.5">
-          <div className="text-sm font-semibold text-[var(--pp-text)]">Loading SeefPatchPulse Console</div>
+          <div className="text-sm font-semibold text-[var(--pp-text)]">Loading PatchPulse Console</div>
           <div className="h-2.5 bg-[var(--pp-surface-subtle)] rounded w-3/4" />
           <div className="h-2.5 bg-[var(--pp-surface-subtle)] rounded w-1/2" />
         </div>
@@ -394,7 +394,7 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4" data-theme-scope>
         <div className="rounded-lg border border-red-300 bg-[var(--pp-surface)] p-4 sm:p-5 max-w-md space-y-2 text-sm">
-          <div className="font-semibold text-red-500">Unable to load SeefPatchPulse</div>
+          <div className="font-semibold text-red-500">Unable to load PatchPulse</div>
           <p className="text-[var(--pp-text-muted)]">{error}</p>
         </div>
       </div>

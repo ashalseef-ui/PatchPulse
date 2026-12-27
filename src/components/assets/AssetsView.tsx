@@ -133,7 +133,7 @@ export function AssetsView({
   const [groupBy, setGroupBy] = useState<AssetGroupByField>('none');
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
-  const pageSize = 25;
+  const [pageSize, setPageSize] = useState<number | 'all'>(50);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -242,9 +242,15 @@ export function AssetsView({
   );
 
   const sorted = useMemo(() => sortAssets(filtered, sortBy, sortDir, softwareCountMap), [filtered, sortBy, sortDir, softwareCountMap]);
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const effectivePageSize = pageSize === 'all' ? Math.max(1, sorted.length) : pageSize;
+  const totalPages = pageSize === 'all' ? 1 : Math.max(1, Math.ceil(sorted.length / effectivePageSize));
   const currentPage = Math.min(page, totalPages);
-  const visibleAssets = groupBy === 'none' ? sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize) : sorted;
+  const visibleAssets =
+    groupBy === 'none'
+      ? pageSize === 'all'
+        ? sorted
+        : sorted.slice((currentPage - 1) * effectivePageSize, currentPage * effectivePageSize)
+      : sorted;
   const groupedBuckets = useMemo(() => groupAssets(visibleAssets, groupBy), [visibleAssets, groupBy]);
 
   const toggleSort = (col: AssetSortField) => {
@@ -777,6 +783,10 @@ export function AssetsView({
         onSelectAsset={onSelectAsset}
         onResetFilters={resetAllFilters}
         onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPageSize(next);
+          setPage(1);
+        }}
         canOperate={canOperate}
         onScanLocalHost={() => void runBusy(onDiscoverLocal)}
         onAddAsset={() => setShowAddModal(true)}

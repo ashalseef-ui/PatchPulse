@@ -8,7 +8,7 @@ import './index.css';
 initThemeBeforeRender();
 
 createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary scope="SeefPatchPulse Console">
+  <ErrorBoundary scope="PatchPulse Console">
     <ThemeProvider>
       <App />
     </ThemeProvider>

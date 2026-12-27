@@ -337,7 +337,7 @@ foreach($t in $targets){
     }catch{
       $sm=Short-Err $_.Exception.Message
       $errs+="WinRM/$am($t): $sm"
-      if($sm -match 'cannot connect to the destination|WinRM service|connection.*refused|timed out'){
+      if($sm -match 'cannot connect to the destination|WinRM service|connection.*refused|timed out|no such host is known|could not resolve|name resolution|host not found|cannot resolve'){
         $wsManDown=$true
         break
       }

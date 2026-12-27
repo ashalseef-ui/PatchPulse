@@ -341,7 +341,7 @@ export function UpdateSourcesTab({
               <span>Central Update Sources &amp; Firewall Allowlist</span>
             </h2>
             <p className="text-xs text-slate-600 max-w-3xl">
-              Single source of truth for every link SeefPatchPulse uses to fetch OS threat feeds,
+              Single source of truth for every link PatchPulse uses to fetch OS threat feeds,
               look up Microsoft Update Catalog packages, and download Windows OS updates and
               certificate/trust lists. Share or export this list with your firewall or proxy team.
             </p>
@@ -725,7 +725,7 @@ export function UpdateSourcesTab({
 
       {/* Privacy Notice */}
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] text-slate-600">
-        All built-in SeefPatchPulse feed checks and downloads are strictly pull-only HTTPS requests.
+        All built-in PatchPulse feed checks and downloads are strictly pull-only HTTPS requests.
         No telemetry, usage metrics, or device inventory data is sent to any external endpoint.
       </div>
 

@@ -1,8 +1,3 @@
-import { Shield } from 'lucide-react';
-import { useState } from 'react';
-
-const BRAND_LOGO_SRC = '/assets/aistudio/SeefPatchPulse_a7b021d1.jpg';
-
 type BrandLogoSize = 'xs' | 'sm' | 'md' | 'lg';
 
 const MARK_SIZE_CLASS: Record<BrandLogoSize, string> = {
@@ -27,8 +22,8 @@ const SUBTITLE_SIZE_CLASS: Record<BrandLogoSize, string> = {
 };
 
 /**
- * Clipped square shield-pulse emblem extracted directly from the official
- * SeefPatchPulse raster asset so it renders sharply on both light and dark surfaces.
+ * Clean vector shield-pulse emblem for PatchPulse that renders sharply on both
+ * light and dark surfaces without any organization-specific branding.
  */
 export function BrandMark({
   size = 'md',
@@ -37,38 +32,24 @@ export function BrandMark({
   size?: BrandLogoSize;
   className?: string;
 }) {
-  const [imgError, setImgError] = useState(false);
-
   return (
     <span
-      className={`relative inline-flex items-center justify-center overflow-hidden rounded-[22%] bg-[#0a2342] ring-1 ring-black/10 dark:ring-white/15 shrink-0 select-none ${MARK_SIZE_CLASS[size]} ${className}`}
+      className={`relative inline-flex items-center justify-center overflow-hidden rounded-[22%] bg-[#07182c] ring-1 ring-black/10 dark:ring-white/15 shrink-0 select-none ${MARK_SIZE_CLASS[size]} ${className}`}
     >
-      {imgError ? (
-        <Shield className="w-3/5 h-3/5 text-sky-400" aria-hidden="true" />
-      ) : (
-        <img
-          src={BRAND_LOGO_SRC}
-          alt=""
-          aria-hidden="true"
-          referrerPolicy="no-referrer"
-          draggable={false}
-          onError={() => setImgError(true)}
-          className="absolute max-w-none max-h-none pointer-events-none select-none"
-          style={{
-            width: '478.5%',
-            height: '478.5%',
-            left: '-48.83%',
-            top: '-189.02%',
-          }}
-        />
-      )}
+      <img
+        src="/patchpulse-icon.svg"
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="w-full h-full pointer-events-none select-none"
+      />
     </span>
   );
 }
 
 /**
- * Horizontal SeefPatchPulse brand lockup for light hero cards such as the AuthGate header,
- * pairing the official clipped shield badge with crisp wordmark & subtitle typography.
+ * Horizontal PatchPulse brand lockup for light hero cards such as the AuthGate header,
+ * pairing the shield badge with crisp wordmark & subtitle typography.
  */
 export function BrandFullLockup({ className = '' }: { className?: string }) {
   return (
@@ -76,12 +57,11 @@ export function BrandFullLockup({ className = '' }: { className?: string }) {
       <BrandMark size="lg" />
       <div className="min-w-0 text-left">
         <div className="font-display text-2xl tracking-tight text-slate-900 leading-none">
-          <span className="font-bold">Seef</span>
-          <span className="font-medium">Patch</span>
+          <span className="font-bold">Patch</span>
           <span className="font-bold text-sky-500">Pulse</span>
         </div>
         <div className="text-[10.5px] tracking-[0.07em] uppercase text-slate-500 font-semibold mt-1.5">
-          Al Seef • Internal Patch Management
+          Internal Patch Management
         </div>
       </div>
     </div>
@@ -89,7 +69,7 @@ export function BrandFullLockup({ className = '' }: { className?: string }) {
 }
 
 /**
- * Main SeefPatchPulse navigation & header brand lockup with optional subtitle.
+ * Main PatchPulse navigation & header brand lockup with optional subtitle.
  */
 export function BrandLogo({
   size = 'md',
@@ -112,15 +92,14 @@ export function BrandLogo({
           <span
             className={`font-display tracking-tight text-[var(--pp-text)] ${TEXT_SIZE_CLASS[size]}`}
           >
-            <span className="font-bold">Seef</span>
-            <span className="font-medium">Patch</span>
+            <span className="font-bold">Patch</span>
             <span className="font-bold text-sky-500">Pulse</span>
           </span>
           {showSubtitle && (
             <span
               className={`hidden sm:block font-sans font-semibold tracking-[0.06em] uppercase text-[var(--pp-text-muted)] mt-0.5 leading-tight ${SUBTITLE_SIZE_CLASS[size]}`}
             >
-              Al Seef • Internal Patch Management
+              Internal Patch Management
             </span>
           )}
         </span>

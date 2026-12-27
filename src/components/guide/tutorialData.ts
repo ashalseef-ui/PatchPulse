@@ -58,7 +58,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     term: 'On-Premises Connector',
     category: 'Inventory & Discovery',
     summary: 'An outbound-only worker running inside private or segmented LANs.',
-    details: 'Polls SeefPatchPulse over HTTPS using short-lived bearer tokens and HMAC-signed results so private endpoints that cannot be reached directly from the control plane can still be inventoried and patched.',
+    details: 'Polls PatchPulse over HTTPS using short-lived bearer tokens and HMAC-signed results so private endpoints that cannot be reached directly from the control plane can still be inventoried and patched.',
   },
   {
     term: 'CISA KEV, MSRC, NVD CVSS & FIRST EPSS',
@@ -76,7 +76,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     term: 'Asset-Update Assessment',
     category: 'Updates & Threat Intel',
     summary: 'Automatic matching between an asset’s collected OS/software and known update advisories.',
-    details: 'Whenever you scan devices or sync feeds, SeefPatchPulse compares each asset’s installed software and OS version against the Advisory Catalog to compute whether an update is Pending, Compliant, or Not applicable.',
+    details: 'Whenever you scan devices or sync feeds, PatchPulse compares each asset’s installed software and OS version against the Advisory Catalog to compute whether an update is Pending, Compliant, or Not applicable.',
   },
   {
     term: 'Assessment Statuses (Pending, Compliant, Reboot required, Excluded)',
@@ -100,13 +100,13 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     term: 'On-Demand Credentials (Changes Only)',
     category: 'Deployment & Governance',
     summary: 'Browsing, Threat Check, scanning, and discovery run directly — credentials are requested only when making device changes.',
-    details: 'SeefPatchPulse v1.0.0 removes global Read-Only Mode locks. Threat Check syncs vulnerability feeds with no login required and keeps the last good copy with a stale warning if feeds are down. Admin credentials are prompted only when executing software installs, uninstalls, patch deployments, or rollbacks, and cancelled prompts keep selections intact and are audited.',
+    details: 'PatchPulse v1.0.0 removes global Read-Only Mode locks. Threat Check syncs vulnerability feeds with no login required and keeps the last good copy with a stale warning if feeds are down. Admin credentials are prompted only when executing software installs, uninstalls, patch deployments, or rollbacks, and cancelled prompts keep selections intact and are audited.',
   },
   {
     term: 'Direct Deployments, Failure Types & Readiness Checks',
     category: 'Deployment & Governance',
     summary: 'Pre-flight reachability, Wake-on-LAN, separated failure reasons, and explicit Unverified / Not executed outcomes.',
-    details: 'Before execution, SeefPatchPulse checks transport support (unsupported targets record Not executed, never Compliant), offers Wake-on-LAN with a 3-minute wait (marking timeouts as Failed: Wake timeout), and re-checks approved unexpired exclusions. Failures are separated into Auth Failed (2-attempt login cap), Safety Failed (pre-check retry limit or disk blocker), Exec Failed (install, rollback, or verification error), and Failed: Wake timeout. SeefPatchPulse never auto-retries after Auth Failed or Safety Failed, and offers Retry / Rollback only for Exec Failed outcomes. If saving a finished result fails, it is held as Unsaved for a save-only retry that never re-runs device changes.',
+    details: 'Before execution, PatchPulse checks transport support (unsupported targets record Not executed, never Compliant), offers Wake-on-LAN with a 3-minute wait (marking timeouts as Failed: Wake timeout), and re-checks approved unexpired exclusions. Failures are separated into Auth Failed (2-attempt login cap), Safety Failed (pre-check retry limit or disk blocker), Exec Failed (install, rollback, or verification error), and Failed: Wake timeout. PatchPulse never auto-retries after Auth Failed or Safety Failed, and offers Retry / Rollback only for Exec Failed outcomes. If saving a finished result fails, it is held as Unsaved for a save-only retry that never re-runs device changes.',
   },
   {
     term: 'Appearance, Themes & Layout Shells',
@@ -130,7 +130,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     term: 'Pre-Patch Restore Point Safeguard',
     category: 'Deployment & Governance',
     summary: 'Creates a Windows System Restore checkpoint before deploying OS patches to Windows endpoints.',
-    details: 'Configured under Settings → Policy & Safety (or triggered manually on a Windows endpoint under Hardware & Drivers). Before installing OS updates, SeefPatchPulse reuses a recent checkpoint or creates a local restore point (Checkpoint-Computer).',
+    details: 'Configured under Settings → Policy & Safety (or triggered manually on a Windows endpoint under Hardware & Drivers). Before installing OS updates, PatchPulse reuses a recent checkpoint or creates a local restore point (Checkpoint-Computer).',
   },
   {
     term: 'Post-Patch Reboot Orchestration',
@@ -158,8 +158,8 @@ export function buildTutorialSteps(
       title: 'Create & Bind Credentials',
       shortTitle: 'Credentials',
       Icon: KeyRound,
-      definition: 'A Credential Profile stores encrypted Domain User / Password access details inside SeefPatchPulse’s central SQLite database using AES-256-GCM encryption (with master encryption keys stored separately) so scans can query Windows devices securely.',
-      whyItMatters: 'Without a credential bound to an asset or AD scan, SeefPatchPulse can only check basic TCP port reachability. Credentials let it authenticate to read OS build numbers, installed applications, and patch history.',
+      definition: 'A Credential Profile stores encrypted Domain User / Password access details inside PatchPulse’s central SQLite database using AES-256-GCM encryption (with master encryption keys stored separately) so scans can query Windows devices securely.',
+      whyItMatters: 'Without a credential bound to an asset or AD scan, PatchPulse can only check basic TCP port reachability. Credentials let it authenticate to read OS build numbers, installed applications, and patch history.',
       steps: [
         { action: 'Open Settings → Credentials → New Credential', detail: 'New profiles use "Domain User / Password" for Windows PCs, servers, and Active Directory scans. Until a credential is saved, scans stay blocked (CREDENTIALS_REQUIRED) with a compact "Creds pending" link tucked in the sidebar/header that returns you to your scan view once saved.' },
         { action: 'Enter identity details & secret', detail: 'Provide Username, Domain / Realm (if applicable), and Password, then click "Save Credential".' },
@@ -201,7 +201,7 @@ export function buildTutorialSteps(
       shortTitle: 'Scan Inventory',
       Icon: HardDrive,
       definition: 'An Inventory Scan connects to each registered asset without modifying it to collect its exact OS/firmware version, hardware specs, and full list of installed software, packages, and hotfixes.',
-      whyItMatters: 'Adding a device via CIDR/AD only gives its name and IP. SeefPatchPulse collects real installed packages, drivers, KBs, and OS build details—showing honest status and fix steps if WinRM/CIM/connector access is unavailable.',
+      whyItMatters: 'Adding a device via CIDR/AD only gives its name and IP. PatchPulse collects real installed packages, drivers, KBs, and OS build details—showing honest status and fix steps if WinRM/CIM/connector access is unavailable.',
       steps: [
         { action: 'Verify credentials or connector assignment', detail: 'Remote Windows devices automatically use WinRM (5985/5986) or CIM/DCOM even when a Domain User / Password profile uses port 445. On Linux servers, pair a Windows On-Premises Connector for full Windows inventory.' },
         { action: 'Select devices & run a Targeted or Full Scan', detail: 'In Endpoints, check one or more devices and click "Scan" (or open its dropdown) to pick Full Deep Scan, Quick Reachability, Hardware & Drivers, Installed Software & KBs, Pending Windows Updates, or Compliance Only — or scan from inside a single device drawer. Clicking Scan with no devices selected prompts you to select devices first.' },
@@ -274,7 +274,7 @@ export function buildTutorialSteps(
       whyItMatters: 'You can prepare downloads and inspect devices freely, while every install, uninstall, deployment, or rollback prompts for credentials and records a complete audit trail.',
       steps: [
         { action: 'Review policy safeguards & impact estimates before scheduling', detail: 'Under Settings → Policy & Safety, enable Windows System Restore checkpoints and default Post-Patch Reboot policy. When opening an update or scheduling a deployment, review the Patch Impact & Reboot Estimate (transfer size, duration, reboot waves, and safety warnings) first.' },
-        { action: 'Stage OS patches locally (with existing-file pre-check)', detail: 'In a device’s Updates tab or under Patches, missing OS patches show item sizes plus total size on top and download with an inline progress bar. Before downloading, SeefPatchPulse checks local storage for existing files and disables the download button once everything is stored.' },
+        { action: 'Stage OS patches locally (with existing-file pre-check)', detail: 'In a device’s Updates tab or under Patches, missing OS patches show item sizes plus total size on top and download with an inline progress bar. Before downloading, PatchPulse checks local storage for existing files and disables the download button once everything is stored.' },
         { action: 'Deploy from local storage & orchestrate post-patch reboots', detail: 'The Patch button only activates after an OS patch’s verified file is stored locally (never online). Click Deploy Update, confirm credentials in the popup so endpoints install from local storage and record restore-point safeguards, and when endpoints report Reboot required, launch Staggered, Immediate, or Verify-Only reboot orchestration directly from Deployment Details.' },
       ],
       keyOutputs: [

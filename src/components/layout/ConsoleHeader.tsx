@@ -70,7 +70,7 @@ export function ConsoleHeader({
         <button
           type="button"
           onClick={() => onNavigate('dashboard')}
-          aria-label="SeefPatchPulse home"
+          aria-label="PatchPulse home"
           className="inline-flex items-center whitespace-nowrap shrink-0 pr-3 sm:border-r sm:border-[var(--pp-border)]"
         >
           <BrandLogo size="md" showSubtitle />

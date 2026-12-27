@@ -26,6 +26,7 @@ export function AssetsTable({
   onSelectAsset,
   onResetFilters,
   onPageChange,
+  onPageSizeChange,
   canOperate = false,
   onScanLocalHost,
   onAddAsset,
@@ -42,7 +43,7 @@ export function AssetsTable({
   hasActiveFilters: boolean;
   currentPage: number;
   totalPages: number;
-  pageSize: number;
+  pageSize: number | 'all';
   onToggleSort: (col: AssetSortField) => void;
   onToggleSelect: (id: string) => void;
   onToggleSelectMany: (ids: string[]) => void;
@@ -50,6 +51,7 @@ export function AssetsTable({
   onSelectAsset: (asset: Asset) => void;
   onResetFilters: () => void;
   onPageChange: (nextPage: number) => void;
+  onPageSizeChange?: (nextPageSize: number | 'all') => void;
   canOperate?: boolean;
   onScanLocalHost?: () => void;
   onAddAsset?: () => void;
@@ -313,22 +315,49 @@ export function AssetsTable({
       </div>
 
       {/* Pagination */}
-      {groupBy === 'none' && (
-        <div className="flex items-center justify-between text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-4 py-2.5">
-          <span className="tabular-nums">
-            Showing {(currentPage - 1) * pageSize + (visibleAssets.length ? 1 : 0)}–{(currentPage - 1) * pageSize + visibleAssets.length} of {sortedCount} assets
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button disabled={currentPage <= 1} onClick={() => onPageChange(Math.max(1, currentPage - 1))} className="p-1.5 rounded border border-slate-200 disabled:opacity-40 hover:bg-slate-50">
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="px-2 font-mono tabular-nums">{currentPage} / {totalPages}</span>
-            <button disabled={currentPage >= totalPages} onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))} className="p-1.5 rounded border border-slate-200 disabled:opacity-40 hover:bg-slate-50">
-              <ChevronRight className="w-4 h-4" />
-            </button>
+      {groupBy === 'none' && (() => {
+        const start = pageSize === 'all' ? (visibleAssets.length ? 1 : 0) : (currentPage - 1) * pageSize + (visibleAssets.length ? 1 : 0);
+        const end = pageSize === 'all' ? visibleAssets.length : (currentPage - 1) * pageSize + visibleAssets.length;
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-4 py-2.5">
+            <div className="flex items-center gap-3">
+              <span className="tabular-nums">
+                Showing {start}–{end} of {sortedCount} assets
+              </span>
+              {onPageSizeChange && (
+                <label className="inline-flex items-center gap-1.5 text-slate-500">
+                  <span>Show</span>
+                  <select
+                    aria-label="Assets per page"
+                    value={String(pageSize)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      onPageSizeChange(val === 'all' ? 'all' : Number(val));
+                    }}
+                    className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:outline-none focus:border-blue-600"
+                  >
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                    <option value="250">250</option>
+                    <option value="all">All</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            {pageSize !== 'all' && (
+              <div className="flex items-center gap-1.5">
+                <button disabled={currentPage <= 1} onClick={() => onPageChange(Math.max(1, currentPage - 1))} className="p-1.5 rounded border border-slate-200 disabled:opacity-40 hover:bg-slate-50">
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="px-2 font-mono tabular-nums">{currentPage} / {totalPages}</span>
+                <button disabled={currentPage >= totalPages} onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))} className="p-1.5 rounded border border-slate-200 disabled:opacity-40 hover:bg-slate-50">
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
     </>
   );
 }
