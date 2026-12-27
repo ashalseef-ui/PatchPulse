@@ -12,8 +12,10 @@ function formatBytes(bytes: number): string {
 }
 
 export function RemotePcLogsTab({
+  refreshKey = 0,
   onNotify,
 }: {
+  refreshKey?: number;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
   const [folders, setFolders] = useState<RemotePcLogFolderInfo[]>([]);
@@ -57,7 +59,7 @@ export function RemotePcLogsTab({
 
   useEffect(() => {
     void loadFolders();
-  }, [loadFolders]);
+  }, [loadFolders, refreshKey]);
 
   useEffect(() => {
     if (!selectedFolder || !selectedFile) {

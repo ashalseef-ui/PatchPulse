@@ -370,7 +370,7 @@ export function AssignAssetsModal({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto divide-y divide-slate-200">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-200">
         {workspace.assets
           .filter((a) => {
             const q = search.trim().toLowerCase();

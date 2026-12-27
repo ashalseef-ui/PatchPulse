@@ -74,7 +74,7 @@ export function createAdminRouter(): Router {
         alertId,
         'Unacknowledged',
         'Acknowledged',
-        'Operational alert acknowledged in SeefPatchPulse console'
+        'Operational alert acknowledged in PatchPulse console'
       );
       persistDatabase();
       res.json({ ok: true, alerts: computeAlerts(db) });

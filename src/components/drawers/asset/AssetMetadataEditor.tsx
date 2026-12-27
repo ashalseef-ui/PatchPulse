@@ -42,13 +42,63 @@ export function AssetMetadataEditor({
   const [warrantyEndDate, setWarrantyEndDate] = useState(asset.warrantyEndDate || '');
   const [eolDate, setEolDate] = useState(asset.eolDate || '');
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  const assetTagsKey = (asset.tags || []).join(', ');
+  useEffect(() => {
+    setDirty(false);
+    setGroupTag(asset.groupTag || '');
+    setSubGroupTag(asset.subGroupTag || '');
+    setSite(asset.site);
+    setDepartment(asset.department);
+    setOwner(asset.owner);
+    setEnvironment(asset.environment);
+    setCriticality(asset.criticality);
+    setTagsText(assetTagsKey);
+    setInternetFacing(Boolean(asset.internetFacing));
+    setCredentialRefId(asset.credentialRefId || '');
+    setPurchaseDate(asset.purchaseDate || '');
+    setWarrantyEndDate(asset.warrantyEndDate || '');
+    setEolDate(asset.eolDate || '');
+  }, [asset.id]);
 
   useEffect(() => {
+    if (dirty) return;
+    setGroupTag(asset.groupTag || '');
+    setSubGroupTag(asset.subGroupTag || '');
+    setSite(asset.site);
+    setDepartment(asset.department);
+    setOwner(asset.owner);
+    setEnvironment(asset.environment);
+    setCriticality(asset.criticality);
+    setTagsText(assetTagsKey);
+    setInternetFacing(Boolean(asset.internetFacing));
     setCredentialRefId(asset.credentialRefId || '');
-  }, [asset.credentialRefId]);
+    setPurchaseDate(asset.purchaseDate || '');
+    setWarrantyEndDate(asset.warrantyEndDate || '');
+    setEolDate(asset.eolDate || '');
+  }, [
+    dirty,
+    asset.groupTag,
+    asset.subGroupTag,
+    asset.site,
+    asset.department,
+    asset.owner,
+    asset.environment,
+    asset.criticality,
+    assetTagsKey,
+    asset.internetFacing,
+    asset.credentialRefId,
+    asset.purchaseDate,
+    asset.warrantyEndDate,
+    asset.eolDate,
+  ]);
 
   return (
-    <section className="rounded-lg border border-slate-200 p-4 space-y-3 text-xs bg-white">
+    <section
+      onChangeCapture={() => setDirty(true)}
+      className="rounded-lg border border-slate-200 p-4 space-y-3 text-xs bg-white"
+    >
       <div className="font-semibold text-slate-900">Asset Grouping &amp; Classification (Inventory Only)</div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
@@ -162,6 +212,7 @@ export function AssetMetadataEditor({
                 eolDate: eolDate || null,
                 tags: tagsText.split(',').map((t) => t.trim()).filter(Boolean),
               });
+              setDirty(false);
             } finally {
               setSaving(false);
             }

@@ -65,6 +65,7 @@ export function AssetDetailDrawer({
   onCollectRequiredPatches,
   onScheduleDeployment,
   onRunRestorePoint,
+  onRefreshWorkspace,
   onNotify,
 }: {
   asset: Asset | null;
@@ -133,6 +134,7 @@ export function AssetDetailDrawer({
     assetId: string,
     suspendBitlocker?: boolean
   ) => Promise<PreInstallSafetyCheck | undefined>;
+  onRefreshWorkspace?: () => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -315,7 +317,7 @@ export function AssetDetailDrawer({
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3">
           {asset.discoveryError && (() => {
             const isLoginPrompt = /login credentials are (required|missing)/i.test(
               asset.discoveryError
@@ -553,6 +555,7 @@ export function AssetDetailDrawer({
                 workspace={workspace}
                 onDiscoverOne={onDiscoverOne}
                 onInstallMsi={onInstallMsi}
+                onRefreshWorkspace={onRefreshWorkspace}
                 onNotify={onNotify}
               />
             ) : (

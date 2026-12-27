@@ -116,7 +116,7 @@ export function ScanOptionsModal({
         </div>
 
         {/* Scan Options List */}
-        <div className="p-6 overflow-y-auto space-y-3 flex-1">
+        <div className="p-6 min-h-0 overflow-y-auto overscroll-contain space-y-3 flex-1">
           {targetCount === 0 && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 font-medium">
               No devices selected to scan. Select one or more endpoints first before starting a scan.

@@ -208,6 +208,7 @@ export function DeploymentsView({
                 }
               : undefined
           }
+          onRefresh={onRefresh}
           onClose={() => setShowSchedule(false)}
           onSubmit={async () => {
             setBusy(true);

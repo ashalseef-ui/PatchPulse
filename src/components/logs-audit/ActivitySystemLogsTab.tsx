@@ -44,8 +44,10 @@ function outcomeStyle(outcome: SystemActivityLogEntry['outcome']): string {
 }
 
 export function ActivitySystemLogsTab({
+  refreshKey = 0,
   onNotify,
 }: {
+  refreshKey?: number;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
   const [search, setSearch] = useState('');
@@ -92,7 +94,7 @@ export function ActivitySystemLogsTab({
 
   useEffect(() => {
     void fetchLogs();
-  }, [fetchLogs]);
+  }, [fetchLogs, refreshKey]);
 
   const hasActiveFilters =
     Boolean(search.trim()) ||

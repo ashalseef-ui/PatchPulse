@@ -332,7 +332,7 @@ export function GlobalSearchModal({
 
         <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-[var(--pp-border)] overflow-hidden">
           {/* Left Command List */}
-          <div className="md:col-span-7 overflow-y-auto p-2 space-y-2">
+          <div className="md:col-span-7 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-2">
             {results.length === 0 ? (
               <div className="py-12 text-center text-xs text-[var(--pp-text-muted)]">
                 No matching devices, fixes, apps, or commands for &ldquo;{query}&rdquo;.

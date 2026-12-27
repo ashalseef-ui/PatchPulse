@@ -18,6 +18,7 @@ export function useDomainScanController(params: {
   initialProfiles: DiscoveryProfile[];
   credentialRefs: CredentialRef[];
   defaultAutoEnrollNewHosts?: boolean;
+  refreshKey?: number;
   onImported: () => Promise<void>;
   onRefreshWorkspace?: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -29,6 +30,7 @@ export function useDomainScanController(params: {
     initialProfiles,
     credentialRefs,
     defaultAutoEnrollNewHosts = false,
+    refreshKey = 0,
     onImported,
     onRefreshWorkspace,
     onNotify,
@@ -236,6 +238,7 @@ export function useDomainScanController(params: {
               `${label} complete (${job.result.totalFound} found), but auto-add failed: ${err instanceof Error ? err.message : 'unknown error'}`,
               true
             );
+            await onRefreshWorkspace?.();
           }
         } else {
           setSelectedIds(new Set(newHosts.map((h) => h.id)));
@@ -244,16 +247,28 @@ export function useDomainScanController(params: {
               ? ` · skipped ${job.result.skippedNonWindowsCount} printer/non-Windows`
               : '';
           onNotify(`${label} complete in ${(job.result.durationMs / 1000).toFixed(1)}s: ${job.result.totalFound} host(s) found (${job.result.newCount} new, ${job.result.reachableCount} reachable${skippedSuffix}).`);
+          await onRefreshWorkspace?.();
         }
       } else if (job.status === 'Cancelled') {
         onNotify(`${label} cancelled.`);
+        await onRefreshWorkspace?.();
       } else if (job.status === 'Failed') {
         const msg = job.error || `${label} failed.`;
         setScanError(msg);
         onNotify(msg, true);
+        await onRefreshWorkspace?.();
       }
     }, 800);
   };
+
+  const didMountRefreshRef = useRef(false);
+  useEffect(() => {
+    if (!didMountRefreshRef.current) {
+      didMountRefreshRef.current = true;
+      return;
+    }
+    void refreshJobHistory();
+  }, [refreshKey]);
 
   useEffect(() => {
     detectContext(false);
@@ -348,8 +363,11 @@ export function useDomainScanController(params: {
     try {
       if (activeJobId) {
         await api.cancelDomainScanJob(activeJobId);
+        await refreshActivitySnapshot();
+        await refreshJobHistory();
+      } else {
+        await stopActiveScanGlobal();
       }
-      await stopActiveScanGlobal();
       onNotify('Cancellation requested for active scan job.');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Unable to stop scan', true);

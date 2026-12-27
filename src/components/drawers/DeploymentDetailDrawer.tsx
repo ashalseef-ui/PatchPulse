@@ -160,7 +160,7 @@ export function DeploymentDetailDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 space-y-3">
           {deployment.status === 'Unsaved' && (
             <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3.5 text-xs text-red-950 flex flex-wrap items-center justify-between gap-2.5">
               <div className="space-y-0.5 min-w-0">

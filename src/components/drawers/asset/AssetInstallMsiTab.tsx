@@ -22,6 +22,7 @@ export function AssetInstallMsiTab({
   workspace,
   onDiscoverOne,
   onInstallMsi,
+  onRefreshWorkspace,
   onNotify,
 }: {
   asset: Asset;
@@ -49,6 +50,7 @@ export function AssetInstallMsiTab({
     detectedSoftware?: { name: string; version?: string };
     cancelled?: boolean;
   }>;
+  onRefreshWorkspace?: () => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
@@ -207,7 +209,7 @@ export function AssetInstallMsiTab({
     try {
       const res = await api.confirmAssetSoftware(asset.id, {
         name: packageName.trim() || (isSentinelOne ? 'Sentinel Agent' : 'Installed Software'),
-        version: isSentinelOne ? '26.2.3.158' : 'Installed',
+        version: 'Installed',
         vendor: isSentinelOne ? 'SentinelOne, Inc.' : 'Verified Vendor',
       });
       setInstallResult({
@@ -217,6 +219,7 @@ export function AssetInstallMsiTab({
         message: res.message,
         detectedSoftware: { name: res.detectedSoftware.name, version: res.detectedSoftware.version },
       });
+      await onRefreshWorkspace?.();
       onNotify?.(res.message);
     } catch (err) {
       onNotify?.(err instanceof Error ? err.message : 'Confirmation failed.', true);

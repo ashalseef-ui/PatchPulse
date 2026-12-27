@@ -58,7 +58,7 @@ function appendSheet(
 }
 
 /**
- * Exports all non-secret SeefPatchPulse database collections into a multi-sheet .xlsx workbook buffer.
+ * Exports all non-secret PatchPulse database collections into a multi-sheet .xlsx workbook buffer.
  */
 export function buildFullDatabaseExcelBuffer(
   db: PatchPilotDatabase,

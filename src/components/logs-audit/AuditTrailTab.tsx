@@ -74,11 +74,13 @@ function severityTone(severity?: LogSeverity): string {
 export function AuditTrailTab({
   workspace,
   isAdmin = false,
+  refreshKey = 0,
   onRefreshWorkspace,
   onNotify,
 }: {
   workspace: WorkspacePayload;
   isAdmin?: boolean;
+  refreshKey?: number;
   onRefreshWorkspace?: () => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
@@ -136,8 +138,12 @@ export function AuditTrailTab({
   }, [page, pageSize, search, actionFilter, categoryFilter, severityFilter, dateFrom, dateTo, onNotify]);
 
   useEffect(() => {
+    setRetentionDays(workspace.settings.auditRetentionDays || 365);
+  }, [workspace.settings.auditRetentionDays]);
+
+  useEffect(() => {
     void fetchAuditPage();
-  }, [fetchAuditPage, workspace.totalAuditCount]);
+  }, [fetchAuditPage, workspace.totalAuditCount, refreshKey]);
 
   const hasActiveFilters =
     Boolean(search.trim()) ||

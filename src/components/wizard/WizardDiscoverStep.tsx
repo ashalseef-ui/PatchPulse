@@ -19,6 +19,7 @@ import {
 import {
   SCAN_ACTIVITY_KINDS,
   publishActivitySnapshot,
+  stopActiveScanGlobal,
 } from '../../utils/activityStore.ts';
 import type { NavView } from '../../types/nav.ts';
 import {
@@ -153,7 +154,11 @@ export function WizardDiscoverStep({
   const handleStopScan = async () => {
     setStoppingScan(true);
     try {
-      await api.stopAllActivities();
+      if (activeTask) {
+        await api.stopActivity(activeTask.id);
+      } else {
+        await stopActiveScanGlobal();
+      }
       const data = await api.getActivity();
       if (mountedRef.current) setActivitySnapshot(data);
       publishActivitySnapshot(data);

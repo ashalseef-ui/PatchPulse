@@ -15,6 +15,7 @@ export function ScheduleDeploymentModal({
   onUpdateChange,
   onSelectedAssetIdsChange,
   onDownloadUpdate,
+  onRefresh,
   onClose,
   onSubmit,
 }: {
@@ -25,6 +26,7 @@ export function ScheduleDeploymentModal({
   onUpdateChange: (id: string) => void;
   onSelectedAssetIdsChange: (ids: string[]) => void;
   onDownloadUpdate?: (updateId: string) => Promise<void>;
+  onRefresh?: () => Promise<void>;
   onClose: () => void;
   onSubmit: () => Promise<void>;
 }) {
@@ -162,6 +164,7 @@ export function ScheduleDeploymentModal({
                           setPrechecking(true);
                           try {
                             await api.scanPatchRepo();
+                            await onRefresh?.();
                             setPrechecking(false);
                             await onDownloadUpdate(schedUpdateId);
                           } finally {

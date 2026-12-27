@@ -39,12 +39,14 @@ function formatReasonLabel(reason: BackupArchiveSummary['reason']): string {
 
 export function BackupRestoreTab({
   isAdmin,
+  refreshKey = 0,
   onNotify,
   onRefreshWorkspace,
   onGoToPatchStorage,
   onCreateSqliteBackup,
 }: {
   isAdmin: boolean;
+  refreshKey?: number;
   onNotify: (msg: string, isError?: boolean) => void;
   onRefreshWorkspace?: () => Promise<void>;
   onGoToPatchStorage?: () => void;
@@ -91,7 +93,7 @@ export function BackupRestoreTab({
 
   useEffect(() => {
     void loadBackups();
-  }, [loadBackups]);
+  }, [loadBackups, refreshKey]);
 
   if (!isAdmin) {
     return (
@@ -115,6 +117,7 @@ export function BackupRestoreTab({
       setNewPassphrase('');
       onNotify('Backup retention & encryption settings saved.');
       await loadBackups();
+      await onRefreshWorkspace?.();
     } catch (err) {
       onNotify(formatFriendlyError(getErrorMessage(err), 'Could not save backup settings.'), true);
     } finally {
@@ -137,6 +140,7 @@ export function BackupRestoreTab({
       } else {
         onNotify(`Encrypted backup created (${formatByteSize(res.archive.sizeBytes)}).`);
       }
+      await onRefreshWorkspace?.();
     } catch (err) {
       onNotify(formatFriendlyError(getErrorMessage(err), 'Could not create backup.'), true);
     } finally {
@@ -159,6 +163,7 @@ export function BackupRestoreTab({
         onNotify(`Downloaded encrypted backup ${res.filename}.`);
       }
       await loadBackups();
+      await onRefreshWorkspace?.();
     } catch (err) {
       onNotify(formatFriendlyError(getErrorMessage(err), 'Could not download backup.'), true);
     } finally {
@@ -181,6 +186,7 @@ export function BackupRestoreTab({
       const res = await api.deleteBackup(id);
       setArchives(res.archives);
       onNotify(`Removed local backup ${res.filename}.`);
+      await onRefreshWorkspace?.();
     } catch (err) {
       onNotify(formatFriendlyError(getErrorMessage(err), 'Could not delete local backup.'), true);
     }

@@ -5,7 +5,7 @@
  */
 export function buildStandaloneAgentScript(): string {
   return `#!/usr/bin/env node
-// SeefPatchPulse Standalone Inventory Scanner & Agent (v1.0.0)
+// PatchPulse Standalone Inventory Scanner & Agent (v1.0.0)
 // Runs a SINGLE manual hardware + software (registry & on-device) scan and exits (or polls with --watch).
 import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';

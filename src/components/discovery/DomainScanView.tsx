@@ -10,6 +10,7 @@ export function DomainScanView({
   initialProfiles = [],
   credentialRefs = [],
   settings,
+  refreshKey = 0,
   onImported,
   onRefreshWorkspace,
   onNotify,
@@ -22,6 +23,7 @@ export function DomainScanView({
   initialProfiles?: DiscoveryProfile[];
   credentialRefs?: CredentialRef[];
   settings?: GovernanceSettings;
+  refreshKey?: number;
   onImported: () => Promise<void>;
   onRefreshWorkspace?: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -34,6 +36,7 @@ export function DomainScanView({
     initialProfiles,
     credentialRefs,
     defaultAutoEnrollNewHosts: Boolean(settings?.autoImportDiscoveredHosts),
+    refreshKey,
     onImported,
     onRefreshWorkspace,
     onNotify,

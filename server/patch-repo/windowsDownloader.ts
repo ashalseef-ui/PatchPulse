@@ -244,7 +244,7 @@ export async function probeRemotePackageSize(
             port: parsedUrl.port ? Number(parsedUrl.port) : 443,
             path: `${parsedUrl.pathname}${parsedUrl.search}`,
             method: 'HEAD',
-            headers: { 'User-Agent': 'SeefPatchPulse-Windows-RepoCollector/1.0', Accept: '*/*' },
+            headers: { 'User-Agent': 'PatchPulse-Windows-RepoCollector/1.0', Accept: '*/*' },
             servername: net.isIP(hostname) ? undefined : hostname,
             lookup: (_host, lOpts, cb) => {
               if (typeof lOpts === 'object' && lOpts !== null && lOpts.all) {
@@ -328,7 +328,7 @@ export async function probeMsCatalogPackageSize(
       PATCH_FEED_URLS.msCatalogSearchUrl(trimmedQuery),
       {
         method: 'GET',
-        headers: { 'User-Agent': 'SeefPatchPulse-Windows-RepoCollector/1.0', Accept: 'text/html' },
+        headers: { 'User-Agent': 'PatchPulse-Windows-RepoCollector/1.0', Accept: 'text/html' },
         timeoutMs: options?.timeoutMs ?? 6000,
         maxBytes: 2 * 1024 * 1024,
       },
@@ -358,6 +358,7 @@ export async function resolveAndDownloadFromMsCatalog(
   options?: {
     requireKbMatch?: boolean;
     timeoutMs?: number;
+    signal?: AbortSignal;
     fetchFn?: typeof pinnedHttpsFetch;
     streamDownloadFn?: typeof streamHttpsDownloadToDisk;
   }
@@ -374,7 +375,7 @@ export async function resolveAndDownloadFromMsCatalog(
   try {
     const searchRes = await fetchImpl(
       PATCH_FEED_URLS.msCatalogSearchUrl(trimmedQuery),
-      { method: 'GET', headers: { 'User-Agent': 'SeefPatchPulse-Windows-RepoCollector/1.0', Accept: 'text/html' }, timeoutMs: options?.timeoutMs ?? 10000, maxBytes: 2 * 1024 * 1024 },
+      { method: 'GET', headers: { 'User-Agent': 'PatchPulse-Windows-RepoCollector/1.0', Accept: 'text/html' }, timeoutMs: options?.timeoutMs ?? 10000, maxBytes: 2 * 1024 * 1024 },
       'Microsoft Update Catalog'
     );
     if (searchRes.status < 200 || searchRes.status >= 300) {
@@ -394,6 +395,9 @@ export async function resolveAndDownloadFromMsCatalog(
   let lastReason = `Failed to download "${candidates[0]?.title}" from Microsoft Update Catalog.`;
 
   for (const candidate of candidates.slice(0, 3)) {
+    if (options?.signal?.aborted) {
+      return { ok: false, query: trimmedQuery, matchedTitle: lastMatchedTitle, reason: 'Download stopped by user.' };
+    }
     lastMatchedTitle = candidate.title;
     const formBody = `updateIDs=${encodeURIComponent(JSON.stringify([{ size: 0, languages: '', uidInfo: candidate.uid, updateID: candidate.uid }]))}`;
 
@@ -406,7 +410,7 @@ export async function resolveAndDownloadFromMsCatalog(
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
             'Content-Length': String(Buffer.byteLength(formBody, 'utf8')),
-            'User-Agent': 'SeefPatchPulse-Windows-RepoCollector/1.0',
+            'User-Agent': 'PatchPulse-Windows-RepoCollector/1.0',
           },
           body: formBody,
           timeoutMs: options?.timeoutMs ?? 10000,
@@ -431,6 +435,9 @@ export async function resolveAndDownloadFromMsCatalog(
     }
 
     for (const candidateUrl of downloadUrls.slice(0, 2)) {
+      if (options?.signal?.aborted) {
+        return { ok: false, query: trimmedQuery, matchedTitle: lastMatchedTitle, reason: 'Download stopped by user.' };
+      }
       try {
         const downloaded = await streamDownloadImpl(candidateUrl, destDir, {
           allowedHostCheck: isAllowedMicrosoftDownloadHost,
@@ -438,9 +445,13 @@ export async function resolveAndDownloadFromMsCatalog(
           maxBytes: MAX_AUTO_DOWNLOAD_BYTES,
           timeoutMs: 120000,
           label: 'Microsoft Update Catalog CDN',
+          signal: options?.signal,
         });
         return { ok: true, query: trimmedQuery, matchedTitle: candidate.title, downloaded };
       } catch (err) {
+        if (options?.signal?.aborted) {
+          return { ok: false, query: trimmedQuery, matchedTitle: lastMatchedTitle, reason: 'Download stopped by user.' };
+        }
         lastReason = err instanceof Error ? err.message : 'Download from Microsoft CDN failed.';
       }
     }

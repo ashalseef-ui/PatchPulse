@@ -582,13 +582,15 @@ export function createPatchRepoRouter(): Router {
       status: 'running',
     });
     try {
+      const signal = getActivityAbortSignal(tenantId, actId) ?? undefined;
       const staged = await downloadPatchFromVerifiedUrl(
         db,
         url,
         updateId || null,
         filename,
         expectedSha256,
-        tenantId
+        tenantId,
+        { signal }
       );
       if (staged.updateId) {
         const linked = db.updates.find((u) => u.id === staged.updateId);
@@ -617,9 +619,10 @@ export function createPatchRepoRouter(): Router {
       res.status(201).json({ staged });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to download remote patch artifact.';
-      updateActivityStep(tenantId, actId, stepId, { status: 'failed', detail: msg });
-      finishActivity(tenantId, actId, 'failed', msg);
-      res.status(400).json({ error: msg });
+      const aborted = Boolean(getActivityAbortSignal(tenantId, actId)?.aborted || /stopped by user/i.test(msg));
+      updateActivityStep(tenantId, actId, stepId, { status: aborted ? 'warning' : 'failed', detail: msg });
+      finishActivity(tenantId, actId, aborted ? 'warning' : 'failed', aborted ? 'Download stopped by operator.' : msg);
+      res.status(aborted ? 499 : 400).json({ error: msg, stopped: aborted });
     }
   }));
 

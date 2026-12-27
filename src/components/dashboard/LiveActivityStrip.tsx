@@ -86,10 +86,12 @@ export function LiveActivityStrip({
   enabled = true,
   onOpenLogs,
   onNavigate,
+  onActivityFinished,
 }: {
   enabled?: boolean;
   onOpenLogs?: () => void;
   onNavigate?: (view: NavView, opts?: { tab?: string }) => void;
+  onActivityFinished?: (tasks: ActivityTask[]) => void;
 }) {
   const [snapshot, setSnapshot] = useState<ActivitySnapshot | null>(null);
   const [userExpandedIds, setUserExpandedIds] = useState<Set<string>>(() => new Set());
@@ -104,6 +106,10 @@ export function LiveActivityStrip({
   const mountedRef = useRef(true);
   const seenActiveIdsRef = useRef<Set<string>>(new Set());
   const holdTimersRef = useRef<Map<string, number>>(new Map());
+  const onActivityFinishedRef = useRef(onActivityFinished);
+  useEffect(() => {
+    onActivityFinishedRef.current = onActivityFinished;
+  }, [onActivityFinished]);
 
   const hasActive = (snapshot?.active?.length ?? 0) > 0;
 
@@ -192,8 +198,11 @@ export function LiveActivityStrip({
         publishActivitySnapshot(data);
 
         // Keep newly finished tasks briefly expanded so final status/results are unmistakable
-        for (const fin of newlyFinished) {
-          scheduleFinishHold(fin.id);
+        if (newlyFinished.length > 0) {
+          for (const fin of newlyFinished) {
+            scheduleFinishHold(fin.id);
+          }
+          onActivityFinishedRef.current?.(newlyFinished);
         }
 
         // Immediately surface newly started tasks (even if an older completed bar was dismissed)

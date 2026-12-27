@@ -68,7 +68,7 @@ export function UpdateDetailDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 space-y-3">
           {canOperate && (
             <button
               type="button"

@@ -468,9 +468,7 @@ html[data-radius="soft"] {
   overscroll-behavior: contain;
 }
 
-[role="dialog"] div,
-.fixed [role="dialog"],
-.overflow-y-auto {
+.overscroll-contain {
   overscroll-behavior: contain;
 }
 

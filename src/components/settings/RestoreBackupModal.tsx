@@ -161,7 +161,7 @@ export function RestoreBackupModal({
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-4 text-xs">
+        <div className="flex-1 min-h-0 p-5 overflow-y-auto overscroll-contain space-y-4 text-xs">
           {error && (
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-red-900 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />

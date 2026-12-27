@@ -248,6 +248,12 @@ export function buildAppHandlers(ctx: {
       }
       return { completedCount, runningCount, pendingApprovalCount, failedCount, firstError, failedPackageNames };
     } catch (err) {
+      void import('./activityStore.ts').then((m) => m.refreshActivitySnapshot());
+      try {
+        await refreshWorkspace();
+      } catch {
+        // Preserve original error message if refresh also fails
+      }
       const rawMsg = err instanceof Error ? err.message : opts.kind === 'patch' ? 'Patch uninstall failed' : 'Uninstall failed';
       notify(formatFriendlyError(rawMsg, opts.kind === 'patch' ? 'Patch uninstall failed' : 'Uninstall failed'), true);
       throw err;
@@ -525,6 +531,11 @@ export function buildAppHandlers(ctx: {
       return !res.stopped;
     } catch (err) {
       void import('./activityStore.ts').then((m) => m.refreshActivitySnapshot());
+      try {
+        await refreshWorkspace();
+      } catch {
+        // Preserve original error message if refresh also fails
+      }
       notify(err instanceof Error ? err.message : 'Scan failed', true);
       return false;
     }

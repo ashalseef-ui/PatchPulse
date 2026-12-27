@@ -28,7 +28,7 @@ export function PatchDownloadProgressBar({
           <span className="font-mono font-semibold text-blue-900 tabular-nums">
             {precheckingExisting ? 'Pre-check…' : `${progress?.progressPct ?? 0}%${countText}`}
           </span>
-          {!precheckingExisting && progress?.task?.status === 'running' && (
+          {!precheckingExisting && progress && (!progress.task || progress.task.status === 'running') && (
             <button
               type="button"
               disabled={progress.stopping}

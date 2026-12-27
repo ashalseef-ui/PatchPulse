@@ -87,6 +87,8 @@ export function UpdatesView({
   onDeleteStagedPatch,
   onUninstallPatches,
   onRollbackDeployment,
+  refreshKey = 0,
+  onRefreshWorkspace,
   onNotify,
 }: {
   workspace: WorkspacePayload;
@@ -134,6 +136,8 @@ export function UpdatesView({
     reason: string
   ) => Promise<UninstallBatchOutcome | void>;
   onRollbackDeployment?: (deploymentId: string) => Promise<void>;
+  refreshKey?: number;
+  onRefreshWorkspace?: () => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
   const [activeSubView, setActiveSubView] = useState<UpdatesSubView>(initialTab || 'risk');
@@ -376,6 +380,8 @@ export function UpdatesView({
                 canOperate={canOperate}
                 isAdmin={isAdmin}
                 lastFeedSyncAt={workspace.settings.lastFeedSyncAt}
+                refreshKey={refreshKey}
+                onRefreshWorkspace={onRefreshWorkspace}
                 onNotify={onNotify}
               />
             ) : (
@@ -395,6 +401,8 @@ export function UpdatesView({
                 onDeleteStagedPatch={onDeleteStagedPatch}
                 onScheduleDeployment={onScheduleDeployment}
                 onOpenUpdateSources={() => setActiveSubView('sources')}
+                onRefreshWorkspace={onRefreshWorkspace}
+                onNotify={onNotify}
               />
             )}
           </Suspense>

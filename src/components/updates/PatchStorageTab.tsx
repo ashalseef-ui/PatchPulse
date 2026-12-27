@@ -29,6 +29,8 @@ export function PatchStorageTab({
   onDeleteStagedPatch,
   onScheduleDeployment,
   onOpenUpdateSources,
+  onRefreshWorkspace,
+  onNotify,
 }: {
   workspace: WorkspacePayload;
   canOperate: boolean;
@@ -51,6 +53,8 @@ export function PatchStorageTab({
   onDeleteStagedPatch: (id: string) => Promise<void>;
   onScheduleDeployment?: (updateId: string) => void;
   onOpenUpdateSources?: () => void;
+  onRefreshWorkspace?: () => Promise<void>;
+  onNotify?: (msg: string, isError?: boolean) => void;
 }) {
   const [repoModeDraft, setRepoModeDraft] = useState<'local' | 'shared'>(
     workspace.settings.patchRepoMode === 'shared' ? 'shared' : 'local'
@@ -80,6 +84,32 @@ export function PatchStorageTab({
   );
   const [showAdvancedOptions, setShowAdvancedOptions] = useState(false);
   const [prechecking, setPrechecking] = useState(false);
+
+  useEffect(() => {
+    if (showStorageSettings) return;
+    setRepoModeDraft(workspace.settings.patchRepoMode === 'shared' ? 'shared' : 'local');
+    setRepoPathDraft(workspace.settings.localPatchRepoPath);
+    setSharedUncDraft(workspace.settings.sharedPatchFolderPath || '');
+    setOrganizeFoldersDraft(
+      Boolean(
+        workspace.settings.organizeByUpdateFolders || workspace.settings.patchRepoMode === 'shared'
+      )
+    );
+    setPreferRepoDraft(workspace.settings.preferLocalPatchRepo);
+    setRequireRepoOnlyDraft(Boolean(workspace.settings.requireCentralRepoOnly));
+    setRequireShaDraft(workspace.settings.requireStagedPackageChecksum);
+    setRequireAuthenticodeDraft(Boolean(workspace.settings.requireAuthenticodeSignature));
+  }, [
+    showStorageSettings,
+    workspace.settings.patchRepoMode,
+    workspace.settings.localPatchRepoPath,
+    workspace.settings.sharedPatchFolderPath,
+    workspace.settings.organizeByUpdateFolders,
+    workspace.settings.preferLocalPatchRepo,
+    workspace.settings.requireCentralRepoOnly,
+    workspace.settings.requireStagedPackageChecksum,
+    workspace.settings.requireAuthenticodeSignature,
+  ]);
 
   const downloadProgress = usePatchDownloadProgress(repoBusy === 'collect' && !prechecking);
 
@@ -547,8 +577,16 @@ export function PatchStorageTab({
                   <button
                     type="button"
                     onClick={async () => {
-                      await api.deleteQuarantinedPatch(q.id);
-                      await onScanPatchRepo();
+                      try {
+                        await api.deleteQuarantinedPatch(q.id);
+                        await onRefreshWorkspace?.();
+                        onNotify?.(`Removed quarantined patch "${q.filename}".`);
+                      } catch (err) {
+                        onNotify?.(
+                          err instanceof Error ? err.message : 'Could not remove quarantined patch.',
+                          true
+                        );
+                      }
                     }}
                     className="px-2.5 py-1 rounded border border-red-200 bg-red-50 text-red-700 text-[11px] font-medium hover:bg-red-100 whitespace-nowrap"
                   >

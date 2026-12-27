@@ -113,7 +113,7 @@ export async function downloadPatchFromVerifiedUrl(
   customFilename?: string,
   expectedSha256?: string,
   tenantId?: string,
-  opts?: { getFreeBytes?: (dir: string) => number | null }
+  opts?: { getFreeBytes?: (dir: string) => number | null; signal?: AbortSignal }
 ): Promise<StagedPatchFile> {
   const repoDir = ensurePatchRepoDir(db.settings.localPatchRepoPath, tenantId);
   const useFolders = isUpdateFolderOrganizationEnabled(db);
@@ -128,6 +128,7 @@ export async function downloadPatchFromVerifiedUrl(
     estimatedBytes,
     label: 'Patch Vendor URL',
     getFreeBytes: opts?.getFreeBytes,
+    signal: opts?.signal,
   });
   const safeName = sanitizePatchFilename(dl.filename);
   if (!linkedUpdate && useFolders) linkedUpdate = matchUpdateForFilename(safeName, db.updates, new Map());
@@ -163,7 +164,7 @@ function writeUpdateFolderManifest(
 ): void {
   const kb = extractKbNumber(upd);
   const lines = [
-    'SeefPatchPulse Offline Shared Folder Entry (Windows Focus)',
+    'PatchPulse Offline Shared Folder Entry (Windows Focus)',
     '======================================================',
     `Update ID:      ${upd.externalId}`,
     `Title:          ${upd.title}`,
@@ -181,7 +182,7 @@ function writeUpdateFolderManifest(
     '',
     'Instructions:',
     'Place the official Windows OS update package (.msu, .cab, .msi, .exe, .zip) inside',
-    'this folder and click "Scan Local Folder" in SeefPatchPulse -> Patches -> Storage & Sources.',
+    'this folder and click "Scan Local Folder" in PatchPulse -> Patches -> Storage & Sources.',
   ].filter((l) => l !== '');
   fs.writeFileSync(path.join(targetDir, 'README_PATCH_INFO.txt'), `${lines.join('\n')}\n`, 'utf8');
 }
@@ -265,7 +266,7 @@ export interface CollectRequiredPatchesOptions {
     query: string,
     destDir: string,
     affectedAssets: Asset[],
-    options?: { requireKbMatch?: boolean }
+    options?: { requireKbMatch?: boolean; signal?: AbortSignal }
   ) => Promise<CatalogDownloadOutcome>;
   urlDownloader?: (
     rawUrl: string,
@@ -276,6 +277,7 @@ export interface CollectRequiredPatchesOptions {
       requireAllowedExtension?: boolean;
       label?: string;
       getFreeBytes?: (dir: string) => number | null;
+      signal?: AbortSignal;
     }
   ) => Promise<StreamedDownloadResult>;
 }
@@ -961,6 +963,7 @@ export async function collectRequiredPatchesToRepo(
             requireAllowedExtension: true,
             label: `${upd.externalId} vendor URL (attempt ${attempt}/${WORKFLOW_LIMITS.MAX_DOWNLOAD_RETRIES})`,
             getFreeBytes: options?.getFreeBytes,
+            signal: options?.signal,
           });
           if (expectedSha && dl.sha256.toLowerCase() !== expectedSha) {
             quarantinePatchFile(db, repoDir, dl.filePath, {
@@ -1000,6 +1003,11 @@ export async function collectRequiredPatchesToRepo(
           });
           break;
         } catch (err) {
+          if (options?.signal?.aborted) {
+            stopped = true;
+            notes.push('Patch collection stopped by operator.');
+            break;
+          }
           lastErr = err instanceof Error ? err.message : 'failed';
           if (attempt >= WORKFLOW_LIMITS.MAX_DOWNLOAD_RETRIES) {
             quarantinePatchFile(db, repoDir, null, {
@@ -1035,7 +1043,15 @@ export async function collectRequiredPatchesToRepo(
 
     const kbCode = extractKbNumber(upd);
     if (kbCode && !options?.skipNetworkLookups) {
-      const catRes = await catalogFn(kbCode, targetDir, affectedAssets, { requireKbMatch: true });
+      const catRes = await catalogFn(kbCode, targetDir, affectedAssets, {
+        requireKbMatch: true,
+        signal: options?.signal,
+      });
+      if (options?.signal?.aborted) {
+        stopped = true;
+        notes.push('Patch collection stopped by operator.');
+        break;
+      }
       if (catRes.ok && catRes.downloaded) {
         recordStagedArtifact(db, upd, folderRel, {
           filename: sanitizePatchFilename(catRes.downloaded.filename),

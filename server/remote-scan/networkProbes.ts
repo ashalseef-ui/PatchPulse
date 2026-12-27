@@ -425,7 +425,7 @@ export async function runHttpApiOrBmcScan(
 
   const headers: Record<string, string> = {
     Accept: 'application/json',
-    'User-Agent': 'SeefPatchPulse-Discovery/1.0',
+    'User-Agent': 'PatchPulse-Discovery/1.0',
   };
   const token = secrets.apiToken || secrets.rawSecret || '';
   if (cred.username?.toLowerCase().includes('x-api-key')) {

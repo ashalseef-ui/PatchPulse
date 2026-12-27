@@ -197,15 +197,75 @@ export default function App() {
     setTimeout(() => setToast((prev) => (prev?.message === message ? null : prev)), 5000);
   }, []);
 
-  const refreshWorkspace = useCallback(async () => {
-    setWorkspace(await api.getWorkspace());
+  const refreshSeqRef = useRef(0);
+  const lastRefreshAtRef = useRef(0);
+  const isMountedRef = useRef(true);
+  const [workspaceVersion, setWorkspaceVersion] = useState(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
   }, []);
+
+  const refreshWorkspace = useCallback(async () => {
+    const seq = ++refreshSeqRef.current;
+    const next = await api.getWorkspace();
+    if (!isMountedRef.current || seq !== refreshSeqRef.current) return;
+    lastRefreshAtRef.current = Date.now();
+    setWorkspace(next);
+    setWorkspaceVersion((v) => v + 1);
+  }, []);
+
+  const hasWorkspace = Boolean(workspace);
+  const refreshWorkspaceIfStale = useCallback(
+    async (minIntervalMs = 1500) => {
+      if (!hasWorkspace) return;
+      if (Date.now() - lastRefreshAtRef.current < minIntervalMs) return;
+      try {
+        await refreshWorkspace();
+      } catch {
+        // Silent background refresh — keep current data visible if transient error occurs
+      }
+    },
+    [hasWorkspace, refreshWorkspace]
+  );
+
+  useEffect(() => {
+    if (!hasWorkspace) return;
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshWorkspaceIfStale(1500);
+      }
+    };
+    const handleFocus = () => {
+      void refreshWorkspaceIfStale(1500);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [hasWorkspace, refreshWorkspaceIfStale]);
+
+  const didMountNavRef = useRef(false);
+  useEffect(() => {
+    if (!hasWorkspace) return;
+    if (!didMountNavRef.current) {
+      didMountNavRef.current = true;
+      return;
+    }
+    void refreshWorkspaceIfStale(800);
+  }, [hasWorkspace, activeView, assetsTab, updatesInitialTab, logsAuditTab, settingsTab, refreshWorkspaceIfStale]);
 
   const SESSION_DRAFT_KEY = 'patchpilot_session_draft';
 
   const handleSignOut = useCallback(async () => {
     try { await api.logout(); } catch { /* clear local session regardless */ }
     try { sessionStorage.removeItem(SESSION_DRAFT_KEY); } catch { /* ignore */ }
+    refreshSeqRef.current++;
     setMemorySessionToken(null);
     setWorkspace(null);
     setSetupWizardOpen(false);
@@ -250,7 +310,9 @@ export default function App() {
       setError(null);
       try {
         const ws = await api.getWorkspace();
+        lastRefreshAtRef.current = Date.now();
         setWorkspace(ws);
+        setWorkspaceVersion((v) => v + 1);
         let restored = false;
         try {
           const raw = sessionStorage.getItem(SESSION_DRAFT_KEY);
@@ -526,11 +588,14 @@ export default function App() {
     window.setTimeout(() => {
       void import('./utils/activityStore.ts').then((m) => m.refreshActivitySnapshot());
     }, 120);
-    const res = await api.collectPatchFromUrl(payload);
-    void import('./utils/activityStore.ts').then((m) => m.refreshActivitySnapshot());
-    await refreshWorkspace();
-    notify(`Downloaded & verified ${res.staged.filename} (SHA-256 ${res.staged.sha256.slice(0, 12)}…).`);
-    return true;
+    try {
+      const res = await api.collectPatchFromUrl(payload);
+      notify(`Downloaded & verified ${res.staged.filename} (SHA-256 ${res.staged.sha256.slice(0, 12)}…).`);
+      return true;
+    } finally {
+      void import('./utils/activityStore.ts').then((m) => m.refreshActivitySnapshot());
+      await refreshWorkspace();
+    }
   };
 
   const activeNavTitle = PRIMARY_NAV.find((n) => n.id === activeView)?.label || 'Overview';
@@ -604,6 +669,7 @@ export default function App() {
             enabled={Boolean(workspace)}
             onOpenLogs={() => navigateTo('logs-audit', { tab: 'activity' })}
             onNavigate={navigateTo}
+            onActivityFinished={() => void refreshWorkspace()}
           />
 
         {toast && (
@@ -716,6 +782,7 @@ export default function App() {
                       initialProfiles={workspace.discoveryProfiles || []}
                       credentialRefs={workspace.credentialRefs || []}
                       settings={workspace.settings}
+                      refreshKey={workspaceVersion}
                       onImported={refreshWorkspace}
                       onRefreshWorkspace={refreshWorkspace}
                       onNotify={notify}
@@ -767,6 +834,8 @@ export default function App() {
                   onDeleteStagedPatch={(id) => h.runAndRefresh(async () => { await api.deleteStagedPatch(id); return { msg: 'Removed staged patch file from local repository.' }; }, 'Delete failed')}
                   onUninstallPatches={(patches, reason) => h.handleUninstallPatches(patches, reason)}
                   onRollbackDeployment={(id) => h.handleRollbackDeployment(id)}
+                  refreshKey={workspaceVersion}
+                  onRefreshWorkspace={refreshWorkspace}
                   onNotify={notify}
                 />
               )}
@@ -798,6 +867,7 @@ export default function App() {
                   workspace={workspace}
                   isAdmin={isAdmin}
                   initialTab={logsAuditTab}
+                  refreshKey={workspaceVersion}
                   onRefreshWorkspace={refreshWorkspace}
                   onNotify={notify}
                   onExportCsv={(reportType, filters) =>
@@ -816,6 +886,7 @@ export default function App() {
                   isAdmin={isAdmin}
                   canOperate={canOperate}
                   initialTab={settingsTab}
+                  refreshKey={workspaceVersion}
                   onNotify={notify}
                   onRefreshWorkspace={refreshWorkspace}
                   onGoToPatchStorage={() => setActiveView('updates')}
@@ -890,8 +961,11 @@ export default function App() {
               });
               if (!choice) return { ok: false, verified: false, status: 'failed' as const, message: '', commandExecuted: '', logs: [], cancelled: true };
               const credsPayload = await h.resolveActionCredPayload(choice, [assetId]);
-              return api.installAssetMsi(assetId, { ...payload, ...credsPayload });
+              const res = await api.installAssetMsi(assetId, { ...payload, ...credsPayload });
+              await refreshWorkspace();
+              return res;
             }}
+            onRefreshWorkspace={refreshWorkspace}
             onNotify={(msg, err) => notify(msg, err)}
           />
         </Suspense>
@@ -958,7 +1032,7 @@ export default function App() {
       {tutorialModalOpen && (
         <div role="dialog" aria-modal="true" aria-label="Patch Management Workflow Guide" onClick={(e) => { if (e.target === e.currentTarget) setTutorialModalOpen(false); }} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-2 sm:p-4">
           <div className="w-full max-w-5xl max-h-[95vh] max-h-[95dvh] sm:max-h-[90dvh] bg-white rounded-lg sm:rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-            <div className="overflow-y-auto flex-1 p-3 sm:p-4">
+            <div className="min-h-0 overflow-y-auto overscroll-contain flex-1 p-3 sm:p-4">
               <Suspense fallback={<ViewLoadingFallback />}>
                 <TutorialView workspace={workspace} onNavigate={(v, hint) => { setTutorialModalOpen(false); navigateTo(v, hint); }} onClose={() => setTutorialModalOpen(false)} />
               </Suspense>

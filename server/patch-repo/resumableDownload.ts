@@ -52,6 +52,7 @@ export interface StreamHttpsDownloadOptions {
   label?: string;
   getFreeBytes?: (dir: string) => number | null;
   httpsRequestFn?: typeof https.request;
+  signal?: AbortSignal;
 }
 
 interface DownloadPartMetadata {
@@ -255,8 +256,14 @@ export async function streamHttpsDownloadResumable(
   let freshRetriesUsed = 0;
 
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
+    if (opts.signal?.aborted) {
+      throw new Error('Download stopped by user.');
+    }
     const { url: parsedUrl, address: pinnedAddress, family: pinnedFamily } =
       await validateAndResolveSafeHttpsUrl(currentUrl, label);
+    if (opts.signal?.aborted) {
+      throw new Error('Download stopped by user.');
+    }
     if (opts.allowedHostCheck && !opts.allowedHostCheck(parsedUrl.hostname)) {
       throw new Error(`${label} host (${parsedUrl.hostname}) is not in the allowed vendor domains.`);
     }
@@ -269,7 +276,7 @@ export async function streamHttpsDownloadResumable(
       : readResumablePartState(resolvedDestDir, address, opts.expectedSha256);
 
     const requestHeaders: Record<string, string> = {
-      'User-Agent': 'SeefPatchPulse-Windows-RepoCollector/1.0',
+      'User-Agent': 'PatchPulse-Windows-RepoCollector/1.0',
       Accept: '*/*',
     };
     if (existingState && existingState.partSize > 0 && existingState.partSize < maxBytes) {
@@ -283,12 +290,20 @@ export async function streamHttpsDownloadResumable(
     const hopOutcome = await new Promise<HopOutcome>((resolve, reject) => {
       let settled = false;
       let writeStream: fs.WriteStream | null = null;
-      let activeRes: (NodeJS.ReadableStream & { unpipe?: (dest?: NodeJS.WritableStream) => unknown }) | null = null;
+      let activeRes: (NodeJS.ReadableStream & { unpipe?: (dest?: NodeJS.WritableStream) => unknown; destroy?: () => unknown }) | null = null;
+      let activeReq: ReturnType<typeof requestImpl> | null = null;
       let keepPartialOnTransientFailure = Boolean(existingState);
+
+      const cleanupAbort = () => {
+        if (opts.signal) {
+          opts.signal.removeEventListener('abort', onAbort);
+        }
+      };
 
       const fail = (err: Error, preservePart = false) => {
         if (settled) return;
         settled = true;
+        cleanupAbort();
         const ws = writeStream;
         writeStream = null;
         if (preservePart && ws && !ws.destroyed && !ws.closed) {
@@ -334,6 +349,28 @@ export async function streamHttpsDownloadResumable(
         reject(err);
       };
 
+      const onAbort = () => {
+        try {
+          activeReq?.destroy();
+        } catch {
+          /* ignore */
+        }
+        try {
+          activeRes?.destroy?.();
+        } catch {
+          /* ignore */
+        }
+        fail(new Error('Download stopped by user.'), false);
+      };
+
+      if (opts.signal) {
+        if (opts.signal.aborted) {
+          reject(new Error('Download stopped by user.'));
+          return;
+        }
+        opts.signal.addEventListener('abort', onAbort, { once: true });
+      }
+
       const req = requestImpl(
         {
           protocol: 'https:',
@@ -362,6 +399,7 @@ export async function streamHttpsDownloadResumable(
               const nextUrl = new URL(loc, address).toString();
               if (!settled) {
                 settled = true;
+                cleanupAbort();
                 resolve({ kind: 'redirect', redirectUrl: nextUrl });
               }
             } catch {
@@ -378,6 +416,7 @@ export async function streamHttpsDownloadResumable(
             }
             if (!settled) {
               settled = true;
+              cleanupAbort();
               resolve({ kind: 'retryFresh' });
             }
             return;
@@ -410,6 +449,7 @@ export async function streamHttpsDownloadResumable(
             }
             if (!settled) {
               settled = true;
+              cleanupAbort();
               resolve({ kind: 'retryFresh' });
             }
             return;
@@ -509,6 +549,9 @@ export async function streamHttpsDownloadResumable(
           res.pipe(writeStream);
           writeStream.on('finish', () => {
             if (settled) return;
+            if (opts.signal?.aborted) {
+              return fail(new Error('Download stopped by user.'), false);
+            }
             const totalSizeBytes = resumedBytes + streamedBytes;
             if (totalSizeBytes === 0) {
               return fail(new Error(`${label} returned an empty file (0 bytes).`), false);
@@ -519,6 +562,9 @@ export async function streamHttpsDownloadResumable(
             computeFileSha256Async(partPath)
               .then((sha256) => {
                 if (settled) return;
+                if (opts.signal?.aborted) {
+                  return fail(new Error('Download stopped by user.'), false);
+                }
                 if (opts.expectedSha256?.trim()) {
                   const expected = opts.expectedSha256.trim().toLowerCase();
                   if (sha256 !== expected) {
@@ -538,6 +584,7 @@ export async function streamHttpsDownloadResumable(
                   return fail(err instanceof Error ? err : new Error(String(err)), false);
                 }
                 settled = true;
+                cleanupAbort();
                 resolve({
                   kind: 'done',
                   result: {
@@ -556,6 +603,7 @@ export async function streamHttpsDownloadResumable(
         }
       );
 
+      activeReq = req;
       req.setTimeout(timeoutMs, () => {
         req.destroy();
         fail(new Error(`${label} download timed out.`), keepPartialOnTransientFailure);

@@ -15,6 +15,7 @@ export function SettingsView({
   isAdmin,
   canOperate = false,
   initialTab = 'general',
+  refreshKey = 0,
   onNotify,
   onUpdateSettings,
   onClearAll,
@@ -25,6 +26,7 @@ export function SettingsView({
   isAdmin: boolean;
   canOperate?: boolean;
   initialTab?: SettingsTab;
+  refreshKey?: number;
   onNotify: (msg: string, isError?: boolean) => void;
   onUpdateSettings: (patch: Partial<GovernanceSettings>) => Promise<void>;
   onClearAll: () => Promise<void>;
@@ -62,12 +64,14 @@ export function SettingsView({
       {activeTab === 'backups' && (
         <BackupRestoreTab
           isAdmin={isAdmin}
+          refreshKey={refreshKey}
           onNotify={onNotify}
           onRefreshWorkspace={onRefreshWorkspace}
           onGoToPatchStorage={onGoToPatchStorage}
           onCreateSqliteBackup={async () => {
             try {
               const res = await api.createSqliteBackup();
+              await onRefreshWorkspace?.();
               onNotify(`Created WAL-safe SQLite snapshot: ${res.backup.filename} (${Math.max(1, Math.round(res.backup.sizeBytes / 1024))} KB).`);
             } catch (err) {
               onNotify(err instanceof Error ? err.message : 'SQLite backup failed.', true);

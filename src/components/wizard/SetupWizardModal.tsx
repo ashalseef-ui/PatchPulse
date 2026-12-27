@@ -150,7 +150,10 @@ export function SetupWizardModal({
 
   const handleFinishSetup = () => {
     if (navLocked) return;
-    void persistProgress('discover', skippedStepIds, new Date().toISOString());
+    void (async () => {
+      await persistProgress('discover', skippedStepIds, new Date().toISOString());
+      await onRefreshWorkspace();
+    })();
     onFinish();
   };
 

@@ -12,6 +12,7 @@ export function LogsAuditView({
   workspace,
   isAdmin,
   initialTab = 'audit',
+  refreshKey = 0,
   onRefreshWorkspace,
   onNotify,
   onExportCsv,
@@ -19,6 +20,7 @@ export function LogsAuditView({
   workspace: WorkspacePayload;
   isAdmin: boolean;
   initialTab?: LogsAuditTab;
+  refreshKey?: number;
   onRefreshWorkspace?: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
   onExportCsv: (reportType: string, filters: Record<string, string>) => Promise<void>;
@@ -47,14 +49,19 @@ export function LogsAuditView({
         <AuditTrailTab
           workspace={workspace}
           isAdmin={isAdmin}
+          refreshKey={refreshKey}
           onRefreshWorkspace={onRefreshWorkspace}
           onNotify={onNotify}
         />
       )}
 
-      {activeTab === 'activity' && <ActivitySystemLogsTab onNotify={onNotify} />}
+      {activeTab === 'activity' && (
+        <ActivitySystemLogsTab refreshKey={refreshKey} onNotify={onNotify} />
+      )}
 
-      {activeTab === 'remote-pc' && <RemotePcLogsTab onNotify={onNotify} />}
+      {activeTab === 'remote-pc' && (
+        <RemotePcLogsTab refreshKey={refreshKey} onNotify={onNotify} />
+      )}
 
       {activeTab === 'reports' && (
         <ReportsView workspace={workspace} onExportCsv={onExportCsv} />

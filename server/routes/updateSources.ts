@@ -41,7 +41,7 @@ async function probeHttpsReachability(
           path: `${url.pathname}${url.search}`,
           method,
           headers: {
-            'User-Agent': 'SeefPatchPulse-UpdateSourceCheck/1.0',
+            'User-Agent': 'PatchPulse-UpdateSourceCheck/1.0',
             ...(method === 'GET' ? { Range: 'bytes=0-0' } : {}),
           },
           servername: net.isIP(hostname) ? undefined : hostname,

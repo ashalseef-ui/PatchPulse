@@ -69,11 +69,15 @@ export function UpdateSourcesTab({
   canOperate,
   isAdmin,
   lastFeedSyncAt,
+  refreshKey = 0,
+  onRefreshWorkspace,
   onNotify,
 }: {
   canOperate: boolean;
   isAdmin: boolean;
   lastFeedSyncAt?: string | null;
+  refreshKey?: number;
+  onRefreshWorkspace?: () => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
   const [customSources, setCustomSources] = useState<CustomUpdateSource[]>([]);
@@ -114,7 +118,7 @@ export function UpdateSourcesTab({
 
   useEffect(() => {
     void loadSources();
-  }, [loadSources]);
+  }, [loadSources, refreshKey]);
 
   const allRows = useMemo<DisplayRow[]>(() => {
     const builtIn: DisplayRow[] = UPDATE_SOURCE_ENTRIES.map((e) => ({
@@ -300,6 +304,7 @@ export function UpdateSourcesTab({
         onNotify?.(`Added custom source "${created.label}".`);
       }
       setModalOpen(false);
+      await onRefreshWorkspace?.();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to save custom update source.');
     } finally {
@@ -312,6 +317,7 @@ export function UpdateSourcesTab({
       const updated = await api.updateCustomUpdateSource(src.id, { enabled: !src.enabled });
       setCustomSources((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
       onNotify?.(`${updated.label} ${updated.enabled ? 'enabled' : 'disabled'}.`);
+      await onRefreshWorkspace?.();
     } catch (err) {
       onNotify?.(err instanceof Error ? err.message : 'Failed to update source.', true);
     }
@@ -323,6 +329,7 @@ export function UpdateSourcesTab({
       await api.deleteCustomUpdateSource(src.id);
       setCustomSources((prev) => prev.filter((c) => c.id !== src.id));
       onNotify?.(`Removed custom source "${src.label}".`);
+      await onRefreshWorkspace?.();
     } catch (err) {
       onNotify?.(err instanceof Error ? err.message : 'Failed to delete source.', true);
     } finally {

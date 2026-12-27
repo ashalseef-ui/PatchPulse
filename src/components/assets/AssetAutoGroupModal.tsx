@@ -193,7 +193,7 @@ export function AssetAutoGroupModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 space-y-3">
           {/* Scope & Strategy */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
