@@ -17,7 +17,6 @@ import {
   type AuthedRequest,
   asyncHandler,
   requireRole,
-  triggerAlertWebhookAsync,
 } from '../../security/middleware.ts';
 import { parseOptionalTargetAssetIds, resolveActionCredentials } from '../actionHelpers.ts';
 
@@ -133,19 +132,6 @@ export function registerDeploymentActionRoutes(router: Router): void {
         targetAssetIds: validatedTargetAssetIds,
         enforceTransportSupport: true,
       });
-      if (
-        result.deployment.status === 'Failed' ||
-        result.deployment.status === 'Paused' ||
-        result.deployment.status === 'Partially Completed' ||
-        result.deployment.status === 'Unsaved'
-      ) {
-        triggerAlertWebhookAsync(
-          req.tenantId!,
-          `Deployment ${result.deployment.status}: ${result.deployment.name}`,
-          'Deployment',
-          actor
-        );
-      }
       res.json({
         ...result,
         executionSummary: result.deployment.executionSummary ?? null,
@@ -344,17 +330,6 @@ export function registerDeploymentActionRoutes(router: Router): void {
         overrideCredentialRefId: overrideCredId,
         ephemeralDomainCtx,
       });
-      if (
-        result.failedCount > 0 ||
-        result.rollbackSummary.overallStatus === 'Partially Completed'
-      ) {
-        triggerAlertWebhookAsync(
-          req.tenantId!,
-          `Rollback ${result.rollbackSummary.overallStatus}: ${result.deployment.name}`,
-          'Deployment',
-          actor
-        );
-      }
       res.json(result);
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Rollback failed' });

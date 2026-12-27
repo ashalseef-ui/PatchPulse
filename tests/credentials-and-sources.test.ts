@@ -10,10 +10,7 @@ import {
   isSafeRemoteUsername,
   parseSnmpV2cSysDescrResponse,
 } from '../server/remote-scan/index.ts';
-import { diffGovernanceSettings } from '../server/routes/admin/settingsHelpers.ts';
-import { validateAndResolveSafeHttpsUrl, validateSafeHttpsUrl } from '../server/security/sso.ts';
-import { redactWebhookUrl } from '../server/services/alerts.ts';
-import { createLiveDatabase } from '../server/storage/seed.ts';
+import { validateAndResolveSafeHttpsUrl, validateSafeHttpsUrl } from '../server/security/safeHttps.ts';
 import {
   CREDENTIAL_PROTOCOL_CATALOG,
   buildVaultedSecretPayload,
@@ -93,14 +90,14 @@ describe('Credentials Vault, Remote Safety & Update Sources', () => {
     assert.equal(doesAssetMatchCredential(makeAsset({ id: 'win-prod', hostname: 'DC-01', assetType: 'Windows Server', connectionMethod: 'AD / WinRM', site: 'DC-East', environment: 'Production' }), sshCred), false);
   });
 
-  it('validates safe hosts/usernames, LDIF account flags, SNMPv2c sysDescr (>160 chars), SSRF protections, and webhook redaction', async () => {
+  it('validates safe hosts/usernames, LDIF account flags, SNMPv2c sysDescr (>160 chars), and SSRF protections', async () => {
     assert.equal(isSafeRemoteHost('10.0.10.25'), true);
     assert.equal(isSafeRemoteHost('srv-app-01.corp.local'), true);
     for (const unsafeHost of ['169.254.169.254', 'metadata.google.internal', '-oProxyCommand=id', 'host;rm -rf /']) {
       assert.equal(isSafeRemoteHost(unsafeHost), false);
     }
 
-    assert.equal(isSafeRemoteUsername('patchpilot', false), true);
+    assert.equal(isSafeRemoteUsername('patchpulse', false), true);
     assert.equal(isSafeRemoteUsername('-oBatchMode=no', false), false);
     assert.equal(isSafeRemoteUsername('CORP\\svc-winrm', false), false);
     assert.equal(isSafeRemoteUsername('CORP\\gmsa-patch$', true), true);
@@ -132,14 +129,8 @@ describe('Credentials Vault, Remote Safety & Update Sources', () => {
       await assert.rejects(validateSafeHttpsUrl(badOidc, 'OIDC Issuer URL'));
     }
     for (const badSsrUrl of ['https://[ff02::1]/webhook', 'https://[fe80::1%25eth0]/webhook']) {
-      await assert.rejects(() => validateAndResolveSafeHttpsUrl(badSsrUrl, 'Webhook URL'));
+      await assert.rejects(() => validateAndResolveSafeHttpsUrl(badSsrUrl, 'Remote URL'));
     }
-
-    assert.equal(redactWebhookUrl('https://hooks.slack.com/services/T000/B000/SECRET_TOKEN?token=abc'), 'https://hooks.slack.com/•••');
-    const baseSettings = createLiveDatabase().settings;
-    const diff = diffGovernanceSettings(baseSettings, { ...baseSettings, alertWebhookUrl: 'https://hooks.example.com/webhooks/SECRET_BEARER_PATH' });
-    assert.equal(diff.newSummary.includes('SECRET_BEARER_PATH'), false);
-    assert.match(diff.newSummary, /https:\/\/hooks\.example\.com\/•••/);
   });
 
   it('classifies auth vs transient errors and translates Windows WinRM/CIM/fetch failures to plain language', () => {

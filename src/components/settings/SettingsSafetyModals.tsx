@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useDialogA11y } from '../../hooks/useDialogA11y.ts';
 
@@ -29,17 +29,14 @@ export function ClearAllDatabaseModal({
         className="w-full max-w-md rounded-lg bg-white border border-slate-200 p-4 space-y-3 shadow-xl text-xs"
       >
         <h3 id="clear-all-modal-title" className="text-base font-semibold text-slate-900">
-          Export Excel &amp; Clear All
+          Clear Database
         </h3>
         <p className="text-slate-600 leading-relaxed">
-          This will automatically download a full Excel backup (
-          <span className="font-mono">.xlsx</span>) of all assets, hardware specs, software
-          versions, updates, settings, and audit logs first. Only after the Excel export completes
-          will the database be cleared.
+          An encrypted safety backup snapshot will be created automatically before clearing all
+          assets, hardware specs, software inventory, updates, settings, and audit logs.
         </p>
         <p className="text-[11px] text-slate-500">
-          Vaulted secret values are never included in exports (metadata only). If the Excel export
-          fails, no data will be deleted.
+          This action removes local staged patch files from disk as well.
         </p>
         <div>
           <label htmlFor="clear-all-confirm-input" className="block font-medium text-slate-700 mb-1">
@@ -83,7 +80,7 @@ export function ClearAllDatabaseModal({
                 setError(
                   err instanceof Error
                     ? err.message
-                    : 'Export or reset failed. Database was not cleared.'
+                    : 'Reset failed. Database was not cleared.'
                 );
               } finally {
                 setBusy(false);
@@ -91,8 +88,8 @@ export function ClearAllDatabaseModal({
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 font-medium rounded-lg bg-red-700 text-white hover:bg-red-800 disabled:opacity-45"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>{busy ? 'Exporting & Clearing...' : 'Export Excel & Clear All'}</span>
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>{busy ? 'Clearing...' : 'Clear Database'}</span>
           </button>
         </div>
       </div>

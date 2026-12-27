@@ -21,8 +21,6 @@ import { diffGovernanceSettings } from './admin/settingsHelpers.ts';
 import {
   type AuthedRequest,
   asyncHandler,
-  authenticateConsoleToken,
-  isAuthBypassed,
   requireAuth,
   requireRole,
 } from '../security/middleware.ts';
@@ -59,7 +57,6 @@ export function createPatchRepoRouter(): Router {
   // Dual-auth download endpoint (accepts active On-Premises Connector OR active console session)
   router.get('/files/*', (req: Request, res: Response) => {
     const connToken = req.headers['x-connector-token'];
-    const authHeader = req.headers.authorization;
     let resolvedTenantId: string | null = null;
 
     if (typeof connToken === 'string' && connToken.trim()) {
@@ -69,24 +66,20 @@ export function createPatchRepoRouter(): Router {
         verifyConnectorRegistration(claims.connectorId, claims.tenantId, claims.tokenVersion)
       ) {
         const tenant = getTenantById(claims.tenantId);
-        if (tenant && tenant.subscriptionStatus !== 'Suspended') {
+        if (tenant) {
           resolvedTenantId = claims.tenantId;
         }
       }
-    } else if (authHeader && authHeader.startsWith('Bearer ')) {
-      const auth = authenticateConsoleToken(authHeader.slice(7).trim());
-      if (auth.ok) {
-        resolvedTenantId = auth.tenantId;
-      } else {
-        res.status(auth.status).json({ error: auth.error });
+      if (!resolvedTenantId) {
+        res.status(401).json({ error: 'Connector token invalid or expired.' });
         return;
       }
-    } else if (isAuthBypassed()) {
+    } else {
       resolvedTenantId = getPlatformState().tenants[0]?.id || null;
     }
 
     if (!resolvedTenantId) {
-      res.status(401).json({ error: 'Authentication required to fetch staged patch artifact.' });
+      res.status(500).json({ error: 'Default workspace not initialized.' });
       return;
     }
 

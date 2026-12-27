@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type {
   Deployment,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   RollbackSummary,
   RollbackTargetResult,
   UserAccount,
@@ -27,7 +27,7 @@ import {
  * is intentionally bypassed, e.g., `recordOnly: true` or test-mode wave fallback).
  */
 export function rollbackDeployment(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   deploymentId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
   reason?: string,

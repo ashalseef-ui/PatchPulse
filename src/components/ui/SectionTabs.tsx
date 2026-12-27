@@ -44,7 +44,7 @@ export function SectionTabs<T extends string>({
                 className={`pp-tab-count ml-1.5 font-mono text-[11px] tabular-nums ${
                   isActive ? 'font-semibold' : 'text-[var(--pp-text-subtle)]'
                 }`}
-                style={isActive ? { color: 'var(--nw-accent-text)' } : undefined}
+                style={isActive ? { color: 'var(--pp-accent-text)' } : undefined}
               >
                 {tab.count}
               </span>
@@ -53,7 +53,7 @@ export function SectionTabs<T extends string>({
               <span
                 aria-hidden="true"
                 className="pp-tab-indicator absolute inset-x-0 -bottom-px h-0.5 rounded-full"
-                style={{ backgroundColor: 'var(--nw-accent)' }}
+                style={{ backgroundColor: 'var(--pp-accent)' }}
               />
             )}
           </button>

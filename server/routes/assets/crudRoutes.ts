@@ -6,7 +6,6 @@ import { appendAudit, getDatabase, persistDatabase } from '../../engine/context.
 import { resolveWindowsDeployCredentialContext } from '../../engine/deploymentHelpers.ts';
 import { createPrePatchRestorePoint } from '../../engine/preInstallChecks.ts';
 import { assessAllAssetsAgainstUpdates } from '../../feeds/index.ts';
-import { applySavedAutoGroupRules } from '../../domain-scan/groupRules.ts';
 import {
   addActivityStep,
   finishActivity,
@@ -198,7 +197,6 @@ export function registerAssetCrudRoutes(router: Router): void {
     };
 
     db.assets.unshift(newAsset);
-    applySavedAutoGroupRules(db.autoGroupRules ?? [], [newAsset], true);
     assessAllAssetsAgainstUpdates(db);
 
     appendAudit(
@@ -322,7 +320,6 @@ export function registerAssetCrudRoutes(router: Router): void {
           eolDate: null,
           credentialRefId: null,
         };
-        applySavedAutoGroupRules(db.autoGroupRules ?? [], [asset], true);
         db.assets.unshift(asset);
         imported.push(asset);
       }
@@ -457,172 +454,6 @@ export function registerAssetCrudRoutes(router: Router): void {
     persistDatabase();
     res.json({ asset });
   });
-
-  router.post(
-    '/assets/bulk-update',
-    requireRole(['Administrator', 'Operator']),
-    (req: AuthedRequest, res) => {
-      const db = getDatabase();
-      const actor = req.user!;
-      const {
-        assetIds,
-        groupTag,
-        subGroupTag,
-        site,
-        department,
-        environment,
-        criticality,
-        addTag,
-        credentialRefId,
-      } = (req.body || {}) as {
-        assetIds?: string[];
-        groupTag?: string;
-        subGroupTag?: string;
-        site?: string;
-        department?: string;
-        environment?: Asset['environment'];
-        criticality?: Asset['criticality'];
-        addTag?: string;
-        credentialRefId?: string | null;
-      };
-      if (!Array.isArray(assetIds) || assetIds.length === 0) {
-        res.status(400).json({ error: 'Select at least one asset to update.' });
-        return;
-      }
-      if (environment !== undefined && !VALID_ENVIRONMENTS.includes(environment)) {
-        res.status(400).json({ error: 'Invalid environment value.' });
-        return;
-      }
-      if (criticality !== undefined && !VALID_CRITICALITIES.includes(criticality)) {
-        res.status(400).json({ error: 'Invalid criticality value.' });
-        return;
-      }
-      if (
-        credentialRefId !== undefined &&
-        credentialRefId !== null &&
-        credentialRefId !== '' &&
-        !db.credentialRefs.some((c) => c.id === credentialRefId)
-      ) {
-        res.status(400).json({ error: 'Invalid credentialRefId.' });
-        return;
-      }
-
-      let updatedCount = 0;
-      const missingAssetIds: string[] = [];
-      const seenIds = new Set<string>();
-      const cleanTag = typeof addTag === 'string' ? addTag.trim() : '';
-      const byId = new Map(db.assets.map((a) => [a.id, a]));
-      for (const rawId of assetIds) {
-        const id = typeof rawId === 'string' ? rawId.trim() : '';
-        if (!id || seenIds.has(id)) continue;
-        seenIds.add(id);
-        const asset = byId.get(id);
-        if (!asset) {
-          missingAssetIds.push(id);
-          continue;
-        }
-        if (typeof groupTag === 'string') {
-          asset.groupTag = groupTag.trim() || undefined;
-        }
-        if (typeof subGroupTag === 'string') {
-          asset.subGroupTag = subGroupTag.trim() || undefined;
-        }
-        if (typeof site === 'string' && site.trim()) asset.site = site.trim();
-        if (typeof department === 'string' && department.trim()) asset.department = department.trim();
-        if (environment) asset.environment = environment;
-        if (criticality) asset.criticality = criticality;
-        if (credentialRefId !== undefined) {
-          asset.credentialRefId = credentialRefId ? credentialRefId : null;
-        }
-        if (cleanTag) {
-          asset.tags = Array.from(new Set([...(asset.tags || []), cleanTag])).slice(0, 20);
-        }
-        updatedCount++;
-      }
-
-      if (updatedCount === 0 && missingAssetIds.length > 0) {
-        res.status(400).json({
-          error: 'No matching assets found to update.',
-          updatedCount: 0,
-          skippedCount: missingAssetIds.length,
-          missingAssetIds: missingAssetIds.slice(0, 25),
-        });
-        return;
-      }
-
-      appendAudit(
-        db,
-        actor,
-        'ASSET_BULK_UPDATED',
-        'AssetBatch',
-        'bulk-update',
-        `${updatedCount} asset(s)`,
-        'Prior metadata',
-        `group=${groupTag ?? '-'}, site=${site ?? '-'}, dept=${department ?? '-'}, tag=${cleanTag || '-'}${missingAssetIds.length > 0 ? `, skipped=${missingAssetIds.length}` : ''}`,
-        'Bulk asset grouping and metadata organization'
-      );
-      persistDatabase();
-      res.json({
-        updatedCount,
-        skippedCount: missingAssetIds.length,
-        missingAssetIds: missingAssetIds.slice(0, 25),
-      });
-    }
-  );
-
-  router.post(
-    '/assets/bulk-delete',
-    requireRole(['Administrator', 'Operator']),
-    (req: AuthedRequest, res) => {
-      const db = getDatabase();
-      const actor = req.user!;
-      const { assetIds } = (req.body || {}) as { assetIds?: string[] };
-      if (!Array.isArray(assetIds) || assetIds.length === 0) {
-        res.status(400).json({ error: 'Select at least one asset to remove.' });
-        return;
-      }
-      const existingIds = new Set(db.assets.map((a) => a.id));
-      const idSet = new Set<string>();
-      const missingAssetIds: string[] = [];
-      for (const rawId of assetIds) {
-        const id = typeof rawId === 'string' ? rawId.trim() : '';
-        if (!id) continue;
-        if (!existingIds.has(id)) {
-          missingAssetIds.push(id);
-          continue;
-        }
-        idSet.add(id);
-      }
-      const before = db.assets.length;
-      db.assets = db.assets.filter((a) => !idSet.has(a.id));
-      const deletedCount = before - db.assets.length;
-      db.installedSoftware = db.installedSoftware.filter((s) => !idSet.has(s.assetId));
-      db.assetUpdates = db.assetUpdates.filter((au) => !idSet.has(au.assetId));
-      for (const exc of db.exclusions) {
-        if (exc.active && idSet.has(exc.assetId)) {
-          exc.active = false;
-        }
-      }
-
-      appendAudit(
-        db,
-        actor,
-        'ASSET_BULK_REMOVED',
-        'AssetBatch',
-        'bulk-delete',
-        `${deletedCount} asset(s)`,
-        `${before} total assets`,
-        `${db.assets.length} total assets${missingAssetIds.length > 0 ? ` (${missingAssetIds.length} missing ID skipped)` : ''}`,
-        'Removed selected assets from inventory catalog'
-      );
-      persistDatabase();
-      res.json({
-        deletedCount,
-        skippedCount: missingAssetIds.length,
-        missingAssetIds: missingAssetIds.slice(0, 25),
-      });
-    }
-  );
 
   router.post(
     '/assets/wake-on-lan',

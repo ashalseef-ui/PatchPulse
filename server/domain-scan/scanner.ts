@@ -79,7 +79,7 @@ async function probeSecondaryAppliancePorts(
 ): Promise<number[]> {
   const candidates = SECONDARY_APPLIANCE_PORTS.filter((p) => !alreadyOpen.includes(p));
   if (candidates.length === 0 || signal?.aborted) return [];
-  const checkTimeout = Math.max(150, Math.min(timeoutMs, 350));
+  const checkTimeout = Math.max(120, Math.min(timeoutMs, 200));
   const results = await Promise.all(
     candidates.map((port) => probeTcpPort(host, port, checkTimeout, signal))
   );
@@ -164,22 +164,36 @@ async function runWithConcurrency<T, R>(
   return results;
 }
 
-async function resolveIpv4Safe(hostname: string): Promise<string | null> {
-  try {
-    const res = await dns.lookup(hostname, { family: 4 });
-    return res.address || null;
-  } catch {
-    return null;
-  }
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      }
+    );
+  });
 }
 
-async function reverseDnsSafe(ip: string): Promise<string | null> {
-  try {
-    const names = await dns.reverse(ip);
-    return names[0] || null;
-  } catch {
-    return null;
-  }
+async function resolveIpv4Safe(hostname: string, timeoutMs = 600): Promise<string | null> {
+  return withTimeout(
+    dns.lookup(hostname, { family: 4 }).then((res) => res.address || null),
+    timeoutMs,
+    null
+  );
+}
+
+async function reverseDnsSafe(ip: string, timeoutMs = 450): Promise<string | null> {
+  return withTimeout(
+    dns.reverse(ip).then((names) => names[0] || null),
+    timeoutMs,
+    null
+  );
 }
 
 export interface AssetLookupIndex {
@@ -307,12 +321,10 @@ export async function scanDomainAndNetwork(
   const portProbeMode: 'parallel' | 'sequential' =
     request.portProbeMode === 'sequential' || request.portProbeMode === 'parallel'
       ? request.portProbeMode
-      : mode === 'ad'
-        ? 'sequential'
-        : 'parallel';
-  const defaultTimeout = mode === 'ad' ? 800 : 300;
-  const defaultConcurrency = mode === 'ad' ? 8 : 32;
-  const defaultDelay = mode === 'ad' ? 25 : 0;
+      : 'parallel';
+  const defaultTimeout = mode === 'ad' ? 500 : 250;
+  const defaultConcurrency = mode === 'ad' ? 24 : 64;
+  const defaultDelay = 0;
   const timeoutMs = Math.max(100, Math.min(Number(request.timeoutMs) || defaultTimeout, 10_000));
   const concurrency = Math.max(1, Math.min(Number(request.concurrency) || defaultConcurrency, 64));
   const delayMs =
@@ -468,7 +480,13 @@ export async function scanDomainAndNetwork(
           const openPorts = await probeHostPorts(ip, ports, timeoutMs, signal, portProbeMode);
           if (openPorts.length === 0) return;
 
-          const rdns = await reverseDnsSafe(ip);
+          // Run reverse DNS and WinRM banner verification concurrently so slow PTR DNS never stalls live hits.
+          const [rdns, winRmVerified] = await Promise.all([
+            reverseDnsSafe(ip),
+            openPorts.includes(5985)
+              ? probeWinRmBanner(ip, 5985, Math.min(timeoutMs, 350), signal)
+              : Promise.resolve(false),
+          ]);
           const matchingAdEntries = findMatchingAdEntries(adEntriesByIp, adEntriesByName, ip, rdns);
           if (matchingAdEntries.length > 0) {
             for (const existingEntry of matchingAdEntries) {
@@ -487,11 +505,7 @@ export async function scanDomainAndNetwork(
           const displayHost = rdns || ip;
           const existing = findExistingAssetIndexed(assetIndex, displayHost, rdns, ip);
 
-          // Real protocol verification: check WinRM banner on 5985 and probe printer/camera/VoIP
-          // ports ONLY on ambiguous responders (never adds cost to offline IPs).
-          const winRmVerified = openPorts.includes(5985)
-            ? await probeWinRmBanner(ip, 5985, Math.min(timeoutMs, 500), signal)
-            : false;
+          // Probe printer/camera/VoIP ports ONLY on ambiguous responders (never adds cost to offline IPs).
           const hasStrongWinPort = winRmVerified || openPorts.includes(5986) || openPorts.includes(3389);
           const secondaryAppliancePorts = !hasStrongWinPort && windowsOnly
             ? await probeSecondaryAppliancePorts(ip, openPorts, timeoutMs, signal)

@@ -1,4 +1,4 @@
-export { validateSafeHttpsUrl } from '../security/sso.ts';
+export { validateSafeHttpsUrl } from '../security/safeHttps.ts';
 
 export {
   assertSufficientDiskSpace,

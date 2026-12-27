@@ -23,7 +23,7 @@ interface RadialGaugeProps {
 }
 
 const TONE_STROKES: Record<NonNullable<RadialGaugeProps['tone']>, string> = {
-  blue: 'var(--nw-accent)',
+  blue: 'var(--pp-accent)',
   emerald: '#10b981',
   amber: '#f59e0b',
   red: '#ef4444',
@@ -31,7 +31,7 @@ const TONE_STROKES: Record<NonNullable<RadialGaugeProps['tone']>, string> = {
 };
 
 const TONE_TEXT: Record<NonNullable<RadialGaugeProps['tone']>, string> = {
-  blue: 'text-blue-700 dark:text-[var(--nw-accent-text)]',
+  blue: 'text-blue-700 dark:text-[var(--pp-accent-text)]',
   emerald: 'text-emerald-700 dark:text-emerald-400',
   amber: 'text-amber-700 dark:text-amber-400',
   red: 'text-red-700 dark:text-red-400',

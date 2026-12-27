@@ -11,10 +11,10 @@ import {
   type VaultEntryRecord,
 } from '../storage/sqlite/db.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), process.env.PATCHPILOT_DATA_DIR?.trim() || 'data');
-const KEYS_FILE = process.env.PATCHPILOT_KEYS_FILE?.trim()
-  ? path.resolve(process.cwd(), process.env.PATCHPILOT_KEYS_FILE.trim())
-  : path.join(DATA_DIR, '.patchpilot-keys.json');
+const DATA_DIR = path.resolve(process.cwd(), process.env.PATCHPULSE_DATA_DIR?.trim() || 'data');
+const KEYS_FILE = process.env.PATCHPULSE_KEYS_FILE?.trim()
+  ? path.resolve(process.cwd(), process.env.PATCHPULSE_KEYS_FILE.trim())
+  : path.join(DATA_DIR, '.patchpulse-keys.json');
 const VAULT_FILE = path.join(DATA_DIR, 'vault-store.json');
 const MIN_SECRET_LENGTH = 32;
 
@@ -157,18 +157,18 @@ function loadOrCreatePersistedKeys(): {
     }
   }
 
-  const envSession = process.env.PATCHPILOT_SESSION_SECRET?.trim();
-  const envConnector = process.env.PATCHPILOT_CONNECTOR_SECRET?.trim();
-  const envVault = process.env.PATCHPILOT_VAULT_KEY?.trim();
+  const envSession = process.env.PATCHPULSE_SESSION_SECRET?.trim();
+  const envConnector = process.env.PATCHPULSE_CONNECTOR_SECRET?.trim();
+  const envVault = process.env.PATCHPULSE_VAULT_KEY?.trim();
 
   if (envSession && envSession.length < MIN_SECRET_LENGTH) {
-    throw new Error(`PATCHPILOT_SESSION_SECRET must be at least ${MIN_SECRET_LENGTH} characters long.`);
+    throw new Error(`PATCHPULSE_SESSION_SECRET must be at least ${MIN_SECRET_LENGTH} characters long.`);
   }
   if (envConnector && envConnector.length < MIN_SECRET_LENGTH) {
-    throw new Error(`PATCHPILOT_CONNECTOR_SECRET must be at least ${MIN_SECRET_LENGTH} characters long.`);
+    throw new Error(`PATCHPULSE_CONNECTOR_SECRET must be at least ${MIN_SECRET_LENGTH} characters long.`);
   }
   if (envVault && envVault.length < MIN_SECRET_LENGTH) {
-    throw new Error(`PATCHPILOT_VAULT_KEY must be at least ${MIN_SECRET_LENGTH} characters long.`);
+    throw new Error(`PATCHPULSE_VAULT_KEY must be at least ${MIN_SECRET_LENGTH} characters long.`);
   }
 
   const sessionFromEnv = Boolean(envSession && envSession.length >= MIN_SECRET_LENGTH);
@@ -177,15 +177,15 @@ function loadOrCreatePersistedKeys(): {
 
   if (
     process.env.NODE_ENV === 'production' &&
-    process.env.PATCHPILOT_ALLOW_DISK_KEYS !== 'true' &&
+    process.env.PATCHPULSE_ALLOW_DISK_KEYS !== 'true' &&
     (!sessionFromEnv || !connectorFromEnv || !vaultFromEnv)
   ) {
     const missing: string[] = [];
-    if (!sessionFromEnv) missing.push('PATCHPILOT_SESSION_SECRET');
-    if (!connectorFromEnv) missing.push('PATCHPILOT_CONNECTOR_SECRET');
-    if (!vaultFromEnv) missing.push('PATCHPILOT_VAULT_KEY');
+    if (!sessionFromEnv) missing.push('PATCHPULSE_SESSION_SECRET');
+    if (!connectorFromEnv) missing.push('PATCHPULSE_CONNECTOR_SECRET');
+    if (!vaultFromEnv) missing.push('PATCHPULSE_VAULT_KEY');
     throw new Error(
-      `Production startup requires env secrets (${missing.join(', ')}, each >= ${MIN_SECRET_LENGTH} chars). Set PATCHPILOT_ALLOW_DISK_KEYS=true only for single-node appliances.`
+      `Production startup requires env secrets (${missing.join(', ')}, each >= ${MIN_SECRET_LENGTH} chars). Set PATCHPULSE_ALLOW_DISK_KEYS=true only for single-node appliances.`
     );
   }
 
@@ -305,12 +305,12 @@ export function restoreMasterKeyBundle(bundle: MasterKeyBundle): {
     );
   }
   const envConflicts: string[] = [];
-  const envSession = process.env.PATCHPILOT_SESSION_SECRET?.trim();
-  const envConnector = process.env.PATCHPILOT_CONNECTOR_SECRET?.trim();
-  const envVault = process.env.PATCHPILOT_VAULT_KEY?.trim();
-  if (envSession && envSession !== bundle.sessionSecret) envConflicts.push('PATCHPILOT_SESSION_SECRET');
-  if (envConnector && envConnector !== bundle.connectorSecret) envConflicts.push('PATCHPILOT_CONNECTOR_SECRET');
-  if (envVault && envVault !== bundle.vaultKey) envConflicts.push('PATCHPILOT_VAULT_KEY');
+  const envSession = process.env.PATCHPULSE_SESSION_SECRET?.trim();
+  const envConnector = process.env.PATCHPULSE_CONNECTOR_SECRET?.trim();
+  const envVault = process.env.PATCHPULSE_VAULT_KEY?.trim();
+  if (envSession && envSession !== bundle.sessionSecret) envConflicts.push('PATCHPULSE_SESSION_SECRET');
+  if (envConnector && envConnector !== bundle.connectorSecret) envConflicts.push('PATCHPULSE_CONNECTOR_SECRET');
+  if (envVault && envVault !== bundle.vaultKey) envConflicts.push('PATCHPULSE_VAULT_KEY');
   if (envConflicts.length > 0) {
     throw new Error(
       `Cannot restore backup master keys while differing environment variable(s) are set (${envConflicts.join(', ')}). Update or unset them first so the next restart stays aligned with the restored vault.`
@@ -367,24 +367,24 @@ export function rotateVaultMasterKey(options?: {
   sessionSecretRotated: boolean;
   connectorSecretRotated: boolean;
 } {
-  const envSession = process.env.PATCHPILOT_SESSION_SECRET?.trim();
-  const envConnector = process.env.PATCHPILOT_CONNECTOR_SECRET?.trim();
-  const envVault = process.env.PATCHPILOT_VAULT_KEY?.trim();
+  const envSession = process.env.PATCHPULSE_SESSION_SECRET?.trim();
+  const envConnector = process.env.PATCHPULSE_CONNECTOR_SECRET?.trim();
+  const envVault = process.env.PATCHPULSE_VAULT_KEY?.trim();
   if (envVault) {
     throw new Error(
-      'Cannot rotate vault master key while PATCHPILOT_VAULT_KEY is pinned by environment variable.'
+      'Cannot rotate vault master key while PATCHPULSE_VAULT_KEY is pinned by environment variable.'
     );
   }
   const rotateSessionSecret = Boolean(options?.rotateSessionSecret);
   const rotateConnectorSecret = Boolean(options?.rotateConnectorSecret);
   if (rotateSessionSecret && envSession) {
     throw new Error(
-      'Cannot rotate session secret while PATCHPILOT_SESSION_SECRET is pinned by environment variable.'
+      'Cannot rotate session secret while PATCHPULSE_SESSION_SECRET is pinned by environment variable.'
     );
   }
   if (rotateConnectorSecret && envConnector) {
     throw new Error(
-      'Cannot rotate connector secret while PATCHPILOT_CONNECTOR_SECRET is pinned by environment variable.'
+      'Cannot rotate connector secret while PATCHPULSE_CONNECTOR_SECRET is pinned by environment variable.'
     );
   }
 
@@ -542,10 +542,10 @@ export function encryptAutoBackupPassphrase(passphrase: string): {
   const iv = crypto.randomBytes(12);
   const key = crypto
     .createHmac('sha256', vaultMasterKey)
-    .update('patchpilot-auto-backup-passphrase')
+    .update('patchpulse-auto-backup-passphrase')
     .digest();
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  cipher.setAAD(Buffer.from('patchpilot:backup-passphrase:v1', 'utf8'));
+  cipher.setAAD(Buffer.from('patchpulse:backup-passphrase:v1', 'utf8'));
   const encrypted = Buffer.concat([cipher.update(passphrase, 'utf8'), cipher.final()]);
   return {
     encrypted: encrypted.toString('base64'),
@@ -562,10 +562,10 @@ export function decryptAutoBackupPassphrase(blob: {
   try {
     const key = crypto
       .createHmac('sha256', vaultMasterKey)
-      .update('patchpilot-auto-backup-passphrase')
+      .update('patchpulse-auto-backup-passphrase')
       .digest();
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(blob.iv, 'base64'));
-    decipher.setAAD(Buffer.from('patchpilot:backup-passphrase:v1', 'utf8'));
+    decipher.setAAD(Buffer.from('patchpulse:backup-passphrase:v1', 'utf8'));
     decipher.setAuthTag(Buffer.from(blob.tag, 'base64'));
     const decrypted = Buffer.concat([
       decipher.update(Buffer.from(blob.encrypted, 'base64')),
@@ -710,23 +710,23 @@ export function getVaultDiagnostics(): {
     persistentKeysActive: resolvedKeys.persistentKeysActive,
     vaultLoadError,
     keyLoadError,
-    keyRotationSupported: !process.env.PATCHPILOT_VAULT_KEY?.trim(),
+    keyRotationSupported: !process.env.PATCHPULSE_VAULT_KEY?.trim(),
     keyFilePermissionsRestricted,
     envSecretsConfigured: {
       sessionSecret: Boolean(
-        process.env.PATCHPILOT_SESSION_SECRET &&
-          process.env.PATCHPILOT_SESSION_SECRET.trim().length >= MIN_SECRET_LENGTH
+        process.env.PATCHPULSE_SESSION_SECRET &&
+          process.env.PATCHPULSE_SESSION_SECRET.trim().length >= MIN_SECRET_LENGTH
       ),
       connectorSecret: Boolean(
-        process.env.PATCHPILOT_CONNECTOR_SECRET &&
-          process.env.PATCHPILOT_CONNECTOR_SECRET.trim().length >= MIN_SECRET_LENGTH
+        process.env.PATCHPULSE_CONNECTOR_SECRET &&
+          process.env.PATCHPULSE_CONNECTOR_SECRET.trim().length >= MIN_SECRET_LENGTH
       ),
       vaultKey: Boolean(
-        process.env.PATCHPILOT_VAULT_KEY &&
-          process.env.PATCHPILOT_VAULT_KEY.trim().length >= MIN_SECRET_LENGTH
+        process.env.PATCHPULSE_VAULT_KEY &&
+          process.env.PATCHPULSE_VAULT_KEY.trim().length >= MIN_SECRET_LENGTH
       ),
       adminPasscode: Boolean(
-        process.env.PATCHPILOT_ADMIN_PASSCODE && process.env.PATCHPILOT_ADMIN_PASSCODE.trim().length > 0
+        process.env.PATCHPULSE_ADMIN_PASSCODE && process.env.PATCHPULSE_ADMIN_PASSCODE.trim().length > 0
       ),
     },
   };

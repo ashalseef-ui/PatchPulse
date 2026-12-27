@@ -22,7 +22,7 @@ interface BackupConfigDisk {
 }
 
 function getBackupConfigFile(): string {
-  return path.join(getDataDirPath(), '.patchpilot-backup-config.json');
+  return path.join(getDataDirPath(), '.patchpulse-backup-config.json');
 }
 
 export function getLocalBackupDir(): string {
@@ -116,7 +116,7 @@ function defaultBackupConfig(): BackupConfigDisk {
     enabled: false,
     intervalHours: 24,
     retentionCount: 14,
-    externalDir: process.env.PATCHPILOT_BACKUP_DIR?.trim() || '',
+    externalDir: process.env.PATCHPULSE_BACKUP_DIR?.trim() || '',
     alertOnFailure: true,
     encryptedPassphrase: null,
     lastRunAt: null,
@@ -186,7 +186,7 @@ export function resolveConfiguredPassphrase(cfg: BackupConfigDisk): {
   passphrase: string | null;
   source: 'env' | 'saved' | 'none';
 } {
-  const envPass = process.env.PATCHPILOT_BACKUP_PASSPHRASE?.trim();
+  const envPass = process.env.PATCHPULSE_BACKUP_PASSPHRASE?.trim();
   if (envPass && envPass.length >= MIN_PASSPHRASE_LENGTH) {
     return { passphrase: envPass, source: 'env' };
   }

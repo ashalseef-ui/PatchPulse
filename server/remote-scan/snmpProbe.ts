@@ -126,9 +126,9 @@ export async function runSnmpInventoryScan(
 
     const execRes = await spawnWithEnv(
       'snmpget',
-      ['-Oqv', '-t', '2', '-r', '1', `udp:${host}:${port}`, '1.3.6.1.2.1.1.1.0'],
+      ['-Oqv', '-t', '1', '-r', '1', `udp:${host}:${port}`, '1.3.6.1.2.1.1.1.0'],
       { SNMPCONFPATH: tmpDir },
-      6000
+      4000
     );
 
     if (!execRes.enoent) {
@@ -164,7 +164,7 @@ export async function runSnmpInventoryScan(
       };
     }
 
-    const udp = await probeSnmpV3Udp(host, port, 2500);
+    const udp = await probeSnmpV3Udp(host, port, 1200);
     return {
       result: {
         reachable: udp.reachable,

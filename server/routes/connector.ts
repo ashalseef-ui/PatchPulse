@@ -15,7 +15,6 @@ import {
   requireAuth,
   requireConnectorAuth,
   requireRole,
-  triggerAlertWebhookAsync,
 } from '../security/middleware.ts';
 import {
   getPlatformState,
@@ -218,7 +217,7 @@ export function createConnectorRouter(): Router {
   // Public standalone inventory & job-executor agent download
   router.get('/connector/agent.mjs', (_req, res) => {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
-    res.setHeader('Content-Disposition', 'inline; filename="seefpatchpulse-agent.mjs"');
+    res.setHeader('Content-Disposition', 'inline; filename="patchpulse-agent.mjs"');
     res.send(buildStandaloneAgentScript());
   });
 
@@ -337,21 +336,6 @@ export function createConnectorRouter(): Router {
     applyConnectorJobResult(db, job, status, summary);
     recordDailyTrendSnapshot(db);
     persistDatabase();
-    if (job.deploymentId) {
-      const dep = db.deployments.find((d) => d.id === job.deploymentId);
-      if (dep && (dep.status === 'Failed' || dep.status === 'Partially Completed' || dep.status === 'Paused')) {
-        const connName = db.connectors.find((c) => c.id === claims.connectorId)?.name || claims.connectorId;
-        const alertLabel =
-          job.jobType === 'Rollback'
-            ? `Connector Rollback ${status}: ${dep.name}`
-            : 'Deployment Execution Alert';
-        triggerAlertWebhookAsync(claims.tenantId, alertLabel, 'Deployment', {
-          id: claims.connectorId,
-          name: connName,
-          role: 'Operator',
-        });
-      }
-    }
     res.json({ ok: true });
   });
 

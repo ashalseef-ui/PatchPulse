@@ -464,7 +464,7 @@ export interface DashboardSummary {
   trend30Days: ComplianceTrendPoint[];
 }
 
-export interface PatchPilotDatabase {
+export interface PatchPulseDatabase {
   users: UserAccount[];
   assets: Asset[];
   installedSoftware: InstalledSoftware[];

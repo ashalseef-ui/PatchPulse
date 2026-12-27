@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Download, Settings as SettingsIcon, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Settings as SettingsIcon, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { DEFAULT_RISK_SLA_DAYS, type RiskTier } from '../../../shared/risk.ts';
 import type { GovernanceSettings } from '../../../shared/types/index.ts';
@@ -228,10 +228,10 @@ export function GovernancePolicyTab({
           <div>
             <h3 className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
               <Trash2 className="w-3.5 h-3.5 text-red-700" />
-              <span>Export &amp; Reset Database</span>
+              <span>Reset Database</span>
             </h3>
             <p className="text-[11px] text-slate-600 mt-0.5">
-              Downloads an Excel (.xlsx) backup before clearing records.
+              Creates a safety backup snapshot before clearing records.
             </p>
           </div>
           <button
@@ -239,7 +239,7 @@ export function GovernancePolicyTab({
             onClick={onOpenClearModal}
             className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-red-300 bg-red-50 text-red-800 hover:bg-red-100 whitespace-nowrap shrink-0"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Trash2 className="w-3.5 h-3.5" />
             <span>Clear Database</span>
           </button>
         </section>

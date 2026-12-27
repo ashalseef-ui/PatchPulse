@@ -1,5 +1,5 @@
 /**
- * SeefPatchPulse On-Premises Connector Runner
+ * PatchPulse On-Premises Connector Runner
  *
  * Performs a hardware + OS + software inventory scan (registry + on-device),
  * uploads the snapshot over outbound HTTPS, and executes any authorized queued
@@ -8,10 +8,10 @@
  * Runs a single pass by default (or continuous polling with --watch).
  *
  * Usage:
- *   PATCHPILOT_URL="http://localhost:3000" \
- *   PATCHPILOT_CONNECTOR_ID="<connector-id>" \
- *   PATCHPILOT_CONNECTOR_TOKEN="<short-lived-token>" \
- *   PATCHPILOT_CONNECTOR_SIGNING_KEY="<payload-signing-key>" \
+ *   PATCHPULSE_URL="http://localhost:3000" \
+ *   PATCHPULSE_CONNECTOR_ID="<connector-id>" \
+ *   PATCHPULSE_CONNECTOR_TOKEN="<short-lived-token>" \
+ *   PATCHPULSE_CONNECTOR_SIGNING_KEY="<payload-signing-key>" \
  *   npx tsx connector/onprem-connector.ts
  */
 
@@ -31,16 +31,16 @@ const cliArgs = Object.fromEntries(
 
 const CONTROL_PLANE_URL = (
   cliArgs.url ||
-  process.env.PATCHPILOT_URL ||
+  process.env.PATCHPULSE_URL ||
   'http://localhost:3000'
 ).replace(/\/$/, '');
 const ALLOW_INSECURE_HTTP =
   cliArgs['allow-insecure-http'] === 'true' ||
-  process.env.PATCHPILOT_ALLOW_INSECURE_HTTP === 'true';
-const CONNECTOR_ID = cliArgs.id || process.env.PATCHPILOT_CONNECTOR_ID || 'conn-local';
-const CONNECTOR_TOKEN = cliArgs.token || process.env.PATCHPILOT_CONNECTOR_TOKEN || '';
+  process.env.PATCHPULSE_ALLOW_INSECURE_HTTP === 'true';
+const CONNECTOR_ID = cliArgs.id || process.env.PATCHPULSE_CONNECTOR_ID || 'conn-local';
+const CONNECTOR_TOKEN = cliArgs.token || process.env.PATCHPULSE_CONNECTOR_TOKEN || '';
 const CONNECTOR_SIGNING_KEY =
-  cliArgs['signing-key'] || process.env.PATCHPILOT_CONNECTOR_SIGNING_KEY || '';
+  cliArgs['signing-key'] || process.env.PATCHPULSE_CONNECTOR_SIGNING_KEY || '';
 const WATCH_MODE = cliArgs.watch === 'true';
 const WATCH_INTERVAL_MS = Math.max(
   5000,
@@ -52,16 +52,16 @@ function assertSafeControlPlaneUrl(rawUrl: string): void {
   try {
     parsed = new URL(rawUrl);
   } catch {
-    throw new Error(`Invalid PATCHPILOT_URL: ${rawUrl}`);
+    throw new Error(`Invalid PATCHPULSE_URL: ${rawUrl}`);
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error(`Unsupported PATCHPILOT_URL protocol: ${parsed.protocol}`);
+    throw new Error(`Unsupported PATCHPULSE_URL protocol: ${parsed.protocol}`);
   }
   const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '::1';
   if (parsed.protocol === 'http:' && !isLoopback && !ALLOW_INSECURE_HTTP) {
     throw new Error(
-      'Refusing plaintext HTTP to a non-loopback control plane. Use https:// (or pass --allow-insecure-http=true / PATCHPILOT_ALLOW_INSECURE_HTTP=true for isolated lab use).'
+      'Refusing plaintext HTTP to a non-loopback control plane. Use https:// (or pass --allow-insecure-http=true / PATCHPULSE_ALLOW_INSECURE_HTTP=true for isolated lab use).'
     );
   }
 }
@@ -94,7 +94,7 @@ interface QueuedConnectorJob {
 
 async function apiRequest<T>(reqPath: string, method = 'GET', body?: unknown): Promise<T> {
   if (!CONNECTOR_TOKEN) {
-    throw new Error('PATCHPILOT_CONNECTOR_TOKEN environment variable is required');
+    throw new Error('PATCHPULSE_CONNECTOR_TOKEN environment variable is required');
   }
   const res = await fetch(`${CONTROL_PLANE_URL}${reqPath}`, {
     method,
@@ -110,7 +110,7 @@ async function apiRequest<T>(reqPath: string, method = 'GET', body?: unknown): P
     const text = await res.text();
     const hint =
       res.status === 401
-        ? ' Token may be expired, rotated, or revoked—update PATCHPILOT_CONNECTOR_TOKEN and PATCHPILOT_CONNECTOR_SIGNING_KEY.'
+        ? ' Token may be expired, rotated, or revoked—update PATCHPULSE_CONNECTOR_TOKEN and PATCHPULSE_CONNECTOR_SIGNING_KEY.'
         : '';
     throw new Error(`Control plane ${method} ${reqPath} failed (${res.status}): ${text}${hint}`);
   }
@@ -178,7 +178,7 @@ async function processQueuedJobs(hostname: string): Promise<void> {
 
   if (!CONNECTOR_SIGNING_KEY) {
     console.warn(
-      `${jobs.length} queued job(s) waiting for connector ${CONNECTOR_ID}, but PATCHPILOT_CONNECTOR_SIGNING_KEY is not set; skipping execution.`
+      `${jobs.length} queued job(s) waiting for connector ${CONNECTOR_ID}, but PATCHPULSE_CONNECTOR_SIGNING_KEY is not set; skipping execution.`
     );
     return;
   }

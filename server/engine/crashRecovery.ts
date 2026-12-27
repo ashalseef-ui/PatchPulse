@@ -1,6 +1,6 @@
 import type {
   DeploymentTarget,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   UserAccount,
 } from '../../shared/types/index.ts';
 import {
@@ -62,17 +62,17 @@ export interface StartupRecoverySummary {
 }
 
 export function rearmDeferredRetriesForTenant(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId: string,
   options?: {
     nowMs?: number;
     executePass?: (
-      targetDb: PatchPilotDatabase,
+      targetDb: PatchPulseDatabase,
       deploymentId: string,
       actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
       execOptions: RunDeploymentExecutionOptions
     ) => Promise<unknown>;
-    directDbForTest?: PatchPilotDatabase;
+    directDbForTest?: PatchPulseDatabase;
     skipPersist?: boolean;
   }
 ): { rearmedCount: number; skippedReentryCount: number; changed: boolean } {
@@ -167,16 +167,16 @@ export function rearmDeferredRetriesForTenant(
  * Preserves completed targets and leaves unfinished targets cleanly resumable.
  */
 export function reconcileTenantInterruptedWork(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId: string,
   options?: {
     nowIso?: string;
     skipPartCleanup?: boolean;
     skipDeferredRearm?: boolean;
     skipActivityNotice?: boolean;
-    directDbForTest?: PatchPilotDatabase;
+    directDbForTest?: PatchPulseDatabase;
     executePass?: (
-      targetDb: PatchPilotDatabase,
+      targetDb: PatchPulseDatabase,
       deploymentId: string,
       actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
       execOptions: RunDeploymentExecutionOptions

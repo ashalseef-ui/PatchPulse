@@ -320,7 +320,7 @@ export function SoftwareCatalogTab({
     downloadCsvRows(
       headers,
       rows,
-      `seefpatchpulse-software-catalog-${mode}-${new Date().toISOString().slice(0, 10)}.csv`
+      `patchpulse-software-catalog-${mode}-${new Date().toISOString().slice(0, 10)}.csv`
     );
   };
 

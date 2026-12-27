@@ -1,5 +1,4 @@
 import {
-  Bookmark,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -8,27 +7,22 @@ import {
   Cpu,
   Download,
   Filter,
-  FolderKanban,
   Layers,
   MoreHorizontal,
   Package,
-  Pencil,
   Plus,
   Radio,
   RefreshCw,
   Search,
   Server,
   ShieldCheck,
-  Sparkles,
   Square,
-  Trash2,
-  Undo2,
   Upload,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SCAN_SCOPES } from '../../../shared/scanScopes.ts';
-import type { Asset, AssetType, Criticality, EnvironmentType, ScanScope } from '../../../shared/types/index.ts';
-import { api, type WorkspacePayload } from '../../api.ts';
+import type { Asset, AssetType, ScanScope } from '../../../shared/types/index.ts';
+import type { WorkspacePayload } from '../../api.ts';
 import { useActiveScan } from '../../utils/activityStore.ts';
 import {
   buildSoftwareCountMap,
@@ -39,11 +33,8 @@ import {
   type AssetGroupByField,
   type AssetSortField,
 } from '../../utils/assetManagement.ts';
-import { AssetAutoGroupModal } from './AssetAutoGroupModal.tsx';
-import { AssetBulkBar } from './AssetBulkBar.tsx';
 import { AssetsTable } from './AssetsTable.tsx';
 import { ImportCsvModal } from './ImportCsvModal.tsx';
-import { ManageGroupsModal } from './ManageGroupsModal.tsx';
 import { RegisterAssetModal } from './RegisterAssetModal.tsx';
 import { ScanOptionsModal } from './ScanOptionsModal.tsx';
 
@@ -101,11 +92,7 @@ export function AssetsView({
   onDiscover,
   onCreateAsset,
   onImportCsv,
-  onBulkUpdateAssets,
-  onBulkDeleteAssets,
-  onAutoGroupAssets,
-  onSaveFilter,
-  onRefreshWorkspace,
+  onDiscoverAssets,
   onNotify,
 }: {
   workspace: WorkspacePayload;
@@ -117,14 +104,7 @@ export function AssetsView({
   onDiscover: (assetIds?: string[], scope?: ScanScope, credentialRefId?: string | null) => Promise<boolean>;
   onCreateAsset: (payload: Partial<Asset>) => Promise<void>;
   onImportCsv: (rows: Array<{ hostname: string; ip: string; assetType: AssetType; site?: string; department?: string; osOrFirmwareVersion?: string }>) => Promise<void>;
-  onBulkUpdateAssets: (payload: {
-    assetIds: string[]; groupTag?: string; subGroupTag?: string; site?: string; department?: string;
-    environment?: EnvironmentType; criticality?: Criticality; addTag?: string; credentialRefId?: string | null;
-  }) => Promise<void>;
-  onBulkDeleteAssets: (assetIds: string[]) => Promise<void>;
-  onAutoGroupAssets: (payload: { assignments: Array<{ assetId: string; groupTag: string; addTag?: string }>; strategyLabel: string }) => Promise<void>;
-  onSaveFilter: (view: string, name: string, criteria: Record<string, string>) => Promise<void>;
-  onRefreshWorkspace?: () => Promise<void>;
+  onDiscoverAssets?: () => void;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
   const [filters, setFilters] = useState<FilterState>(() => criteriaToFilterState(initialFilters));
@@ -141,15 +121,11 @@ export function AssetsView({
   const scanActive = busy || Boolean(activeScan);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCsvModal, setShowCsvModal] = useState(false);
-  const [showAutoGroupModal, setShowAutoGroupModal] = useState(false);
-  const [showManageGroupsModal, setShowManageGroupsModal] = useState(false);
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [showScanModal, setShowScanModal] = useState(false);
   const [scanMenuOpen, setScanMenuOpen] = useState(false);
   const [scanTargetSelection, setScanTargetSelection] = useState<string[] | undefined>(undefined);
-  const [editingFilterId, setEditingFilterId] = useState<string | null>(null);
-  const [editingFilterName, setEditingFilterName] = useState('');
   const menuRef = useRef<HTMLDivElement | null>(null);
   const scanMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -267,9 +243,6 @@ export function AssetsView({
     if (next.has(key)) next.delete(key); else next.add(key);
     return next;
   });
-
-  const savedAssetFilters = workspace.savedFilters.filter((f) => f.view === 'assets');
-  const allFilteredSelected = sorted.length > 0 && sorted.every((a) => selectedIds.includes(a.id));
 
   const secondarySelectConfigs: Array<{ key: keyof FilterState; label: string; allLabel: string; extra?: Array<[string, string]>; values: string[]; mono?: boolean }> = [
     { key: 'subGroupTag', label: 'Filter by sub-group', allLabel: 'All Sub-Groups', extra: [['__NONE__', 'No Sub-Group']], values: existingSubGroups },
@@ -497,45 +470,6 @@ export function AssetsView({
                     </button>
                     <button
                       type="button"
-                      disabled={workspace.assets.length === 0}
-                      onClick={() => { setMoreMenuOpen(false); setShowAutoGroupModal(true); }}
-                      className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Auto-Group Assets</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setMoreMenuOpen(false); setShowManageGroupsModal(true); }}
-                      className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50"
-                    >
-                      <FolderKanban className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Manage Groups</span>
-                    </button>
-                    {workspace.lastAutoGroupUndo && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          setMoreMenuOpen(false);
-                          void runBusy(async () => {
-                            try {
-                              const res = await api.undoLastAutoGroup();
-                              await onRefreshWorkspace?.();
-                              onNotify?.(`Rolled back auto-grouping across ${res.restoredCount} asset(s).`);
-                            } catch (err) {
-                              onNotify?.(err instanceof Error ? err.message : 'Undo failed', true);
-                            }
-                          });
-                        }}
-                        className="w-full px-3 py-2 text-left flex items-center gap-2 text-amber-800 hover:bg-amber-50"
-                      >
-                        <Undo2 className="w-3.5 h-3.5" />
-                        <span>Undo Last Group ({workspace.lastAutoGroupUndo.entries.length})</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
                       onClick={() => { setMoreMenuOpen(false); setShowCsvModal(true); }}
                       className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50"
                     >
@@ -554,86 +488,11 @@ export function AssetsView({
                   <Download className="w-3.5 h-3.5 text-slate-500" />
                   <span>Export CSV</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    const scopeLabel = filters.subnet !== 'ALL' ? filters.subnet : filters.groupTag !== 'ALL' ? filters.groupTag : filters.site === 'ALL' ? 'All Sites' : filters.site;
-                    void onSaveFilter('assets', `${scopeLabel} / ${filters.assetType === 'ALL' ? 'All Types' : filters.assetType}`, { ...filters });
-                  }}
-                  className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50"
-                >
-                  <Bookmark className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Save Current Filter</span>
-                </button>
               </div>
             )}
           </div>
         </div>
       </div>
-
-      {/* Saved Filter Views (only shown when saved views or active filters exist) */}
-      {(savedAssetFilters.length > 0 || hasActiveFilters) && (
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          {savedAssetFilters.length > 0 && <span className="text-slate-500 mr-1">Saved:</span>}
-          {savedAssetFilters.map((sf) => (
-            <div key={sf.id} className="inline-flex items-center rounded border border-slate-200 bg-white overflow-hidden">
-              {editingFilterId === sf.id ? (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const trimmed = editingFilterName.trim();
-                    if (!trimmed) return;
-                    try {
-                      await api.updateSavedFilter(sf.id, { name: trimmed });
-                      await onRefreshWorkspace?.();
-                      setEditingFilterId(null);
-                      onNotify?.(`Renamed saved filter to "${trimmed}".`);
-                    } catch (err) {
-                      onNotify?.(err instanceof Error ? err.message : 'Rename failed', true);
-                    }
-                  }}
-                  className="flex items-center"
-                >
-                  <input autoFocus value={editingFilterName} onChange={(e) => setEditingFilterName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setEditingFilterId(null); }} className="px-2 py-1 text-xs w-32 focus:outline-none" />
-                  <button type="submit" className="px-2 py-1 text-[11px] font-medium text-blue-700 hover:bg-blue-50 border-l border-slate-200">Save</button>
-                </form>
-              ) : (
-                <>
-                  <button onClick={() => { setFilters(criteriaToFilterState(sf.criteria)); setPage(1); }} className="px-2.5 py-1 hover:bg-slate-50 text-slate-700">
-                    {sf.name}
-                  </button>
-                  <button type="button" title="Rename saved filter" aria-label={`Rename filter ${sf.name}`} onClick={() => { setEditingFilterId(sf.id); setEditingFilterName(sf.name); }} className="px-1.5 py-1 text-slate-400 hover:text-blue-700 hover:bg-slate-50 border-l border-slate-100">
-                    <Pencil className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Delete saved filter"
-                    aria-label={`Delete filter ${sf.name}`}
-                    onClick={async () => {
-                      try {
-                        await api.deleteSavedFilter(sf.id);
-                        await onRefreshWorkspace?.();
-                        onNotify?.(`Deleted saved filter "${sf.name}".`);
-                      } catch (err) {
-                        onNotify?.(err instanceof Error ? err.message : 'Delete failed', true);
-                      }
-                    }}
-                    className="px-1.5 py-1 text-slate-400 hover:text-red-700 hover:bg-red-50 border-l border-slate-100"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </>
-              )}
-            </div>
-          ))}
-          {hasActiveFilters && (
-            <button onClick={resetAllFilters} className="px-2 py-1 text-xs font-medium text-blue-700 hover:underline">
-              Reset filters
-            </button>
-          )}
-        </div>
-      )}
 
       {/* Clean Search + Group + Primary Filters Bar */}
       <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2.5">
@@ -732,36 +591,6 @@ export function AssetsView({
         )}
       </div>
 
-      {canOperate && (
-        <AssetBulkBar
-          selectedCount={selectedIds.length}
-          totalFilteredCount={sorted.length}
-          allFilteredSelected={allFilteredSelected}
-          existingGroups={existingGroups}
-          existingSubGroups={existingSubGroups}
-          credentialRefs={workspace.credentialRefs}
-          busy={busy}
-          onSelectAllFiltered={() => setSelectedIds(sorted.map((a) => a.id))}
-          onClearSelection={() => setSelectedIds([])}
-          onScanSelected={() => {
-            setScanTargetSelection(selectedIds);
-            setShowScanModal(true);
-          }}
-          onScanScopeSelected={(scope) => runBusy(async () => {
-            if (await onDiscover(selectedIds, scope)) {
-              setSelectedIds([]);
-            }
-          })}
-          onBulkUpdate={(patch) => runBusy(() => onBulkUpdateAssets({ assetIds: selectedIds, ...patch }))}
-          onExportSelected={() => downloadAssetsCsv(workspace.assets.filter((a) => selectedIds.includes(a.id)), softwareCountMap, `selected-assets-${new Date().toISOString().slice(0, 10)}.csv`)}
-          onDeleteSelected={() => runBusy(async () => { await onBulkDeleteAssets(selectedIds); setSelectedIds([]); })}
-          onWakeOnLan={() => runBusy(async () => {
-            const res = await api.wakeOnLAN(selectedIds);
-            onNotify?.(`Sent Wake-on-LAN magic packet(s): ${res.successCount}/${res.totalCount} successful.`);
-          })}
-        />
-      )}
-
       <AssetsTable
         totalAssetCount={workspace.assets.length}
         visibleAssets={visibleAssets}
@@ -790,12 +619,11 @@ export function AssetsView({
         canOperate={canOperate}
         onScanLocalHost={() => void runBusy(onDiscoverLocal)}
         onAddAsset={() => setShowAddModal(true)}
+        onDiscoverAssets={onDiscoverAssets}
       />
 
       {showAddModal && <RegisterAssetModal existingGroups={existingGroups} onClose={() => setShowAddModal(false)} onCreateAsset={onCreateAsset} onNotify={onNotify} />}
       {showCsvModal && <ImportCsvModal onClose={() => setShowCsvModal(false)} onImportCsv={onImportCsv} onNotify={onNotify} />}
-      {showAutoGroupModal && <AssetAutoGroupModal allAssets={workspace.assets} filteredAssets={sorted} selectedIds={selectedIds} onClose={() => setShowAutoGroupModal(false)} onApply={onAutoGroupAssets} />}
-      {showManageGroupsModal && <ManageGroupsModal workspace={workspace} existingGroups={existingGroups} onClose={() => setShowManageGroupsModal(false)} onRefreshWorkspace={onRefreshWorkspace} onNotify={onNotify} />}
       {showScanModal && (
         <ScanOptionsModal
           isOpen={showScanModal}

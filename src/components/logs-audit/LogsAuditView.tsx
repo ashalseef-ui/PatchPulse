@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { WorkspacePayload } from '../../api.ts';
-import { ReportsView } from '../reports/ReportsView.tsx';
 import { SectionTabs } from '../ui/SectionTabs.tsx';
 import { ActivitySystemLogsTab } from './ActivitySystemLogsTab.tsx';
 import { AuditTrailTab } from './AuditTrailTab.tsx';
 import { RemotePcLogsTab } from './RemotePcLogsTab.tsx';
 
-export type LogsAuditTab = 'audit' | 'activity' | 'remote-pc' | 'reports';
+export type LogsAuditTab = 'audit' | 'activity' | 'remote-pc';
 
 export function LogsAuditView({
   workspace,
@@ -15,7 +14,6 @@ export function LogsAuditView({
   refreshKey = 0,
   onRefreshWorkspace,
   onNotify,
-  onExportCsv,
 }: {
   workspace: WorkspacePayload;
   isAdmin: boolean;
@@ -23,7 +21,6 @@ export function LogsAuditView({
   refreshKey?: number;
   onRefreshWorkspace?: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
-  onExportCsv: (reportType: string, filters: Record<string, string>) => Promise<void>;
 }) {
   const [activeTab, setActiveTab] = useState<LogsAuditTab>(initialTab);
 
@@ -41,7 +38,6 @@ export function LogsAuditView({
           { id: 'audit', label: 'Audit Trail', count: workspace.totalAuditCount },
           { id: 'activity', label: 'Activity & System Logs' },
           { id: 'remote-pc', label: 'Remote PC Logs' },
-          { id: 'reports', label: 'Compliance Reports' },
         ]}
       />
 
@@ -61,10 +57,6 @@ export function LogsAuditView({
 
       {activeTab === 'remote-pc' && (
         <RemotePcLogsTab refreshKey={refreshKey} onNotify={onNotify} />
-      )}
-
-      {activeTab === 'reports' && (
-        <ReportsView workspace={workspace} onExportCsv={onExportCsv} />
       )}
     </div>
   );

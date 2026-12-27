@@ -30,6 +30,7 @@ export function AssetsTable({
   canOperate = false,
   onScanLocalHost,
   onAddAsset,
+  onDiscoverAssets,
 }: {
   totalAssetCount: number;
   visibleAssets: Asset[];
@@ -55,6 +56,7 @@ export function AssetsTable({
   canOperate?: boolean;
   onScanLocalHost?: () => void;
   onAddAsset?: () => void;
+  onDiscoverAssets?: () => void;
 }) {
   const { activeScan, stoppingScan, stopActiveScan } = useActiveScan();
   const scanActive = Boolean(activeScan);
@@ -130,6 +132,15 @@ export function AssetsTable({
                             </button>
                           )}
                         </>
+                      )}
+                      {totalAssetCount === 0 && canOperate && onDiscoverAssets && (
+                        <button
+                          type="button"
+                          onClick={onDiscoverAssets}
+                          className="px-3.5 py-1.5 text-xs font-medium rounded-lg border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
+                        >
+                          Discover Assets
+                        </button>
                       )}
                       {totalAssetCount === 0 && canOperate && onAddAsset && (
                         <button
@@ -265,6 +276,15 @@ export function AssetsTable({
                     </button>
                   )}
                 </>
+              )}
+              {totalAssetCount === 0 && canOperate && onDiscoverAssets && (
+                <button
+                  type="button"
+                  onClick={onDiscoverAssets}
+                  className="px-3 py-1.5 rounded-lg border border-blue-300 bg-blue-50 text-blue-800 font-medium"
+                >
+                  Discover Assets
+                </button>
               )}
               {totalAssetCount === 0 && canOperate && onAddAsset && (
                 <button

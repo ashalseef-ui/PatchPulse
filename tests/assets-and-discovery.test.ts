@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import express from 'express';
-import { NetworkProbeAdapter, isLocalHostAsset } from '../server/adapters/index.ts';
+import { NetworkProbeAdapter, isLocalHostAsset, preflightTargetConnectivity } from '../server/adapters/index.ts';
 import {
   DEFAULT_READ_ONLY_PORTS,
   buildAssetLookupIndex,
@@ -24,7 +24,6 @@ import {
   parseLdifComputerEntries,
   scanDomainAndNetwork,
 } from '../server/domain-scan/index.ts';
-import { applyAutoGroupAssignments, applySavedAutoGroupRules, doesRuleMatchAsset } from '../server/domain-scan/groupRules.ts';
 import { probeWinRmBanner } from '../server/domain-scan/scanner.ts';
 import { resolveDiscoveryCredentialId } from '../server/domain-scan/scheduler.ts';
 import { applyConnectorJobResult, computeAlerts } from '../server/engine/index.ts';
@@ -33,6 +32,7 @@ import { normalizeDateString, safeExecFile } from '../server/inventory/helpers.t
 import { parseFlatpakListOutput, parseHomebrewListOutput, parsePosixDfOutput, parseSnapListOutput } from '../server/inventory/posix.ts';
 import {
   buildPendingUpdatesPowerShellScript,
+  finalizePendingUpdatesPayload,
   normalizeRawWindowsPendingUpdates,
   normalizeRemoteWindowsCollectorPayload,
   parseSshInventoryOutput,
@@ -64,7 +64,7 @@ import {
 } from '../server/storage/index.ts';
 import { createLiveDatabase } from '../server/storage/seed.ts';
 import { closeSqlite } from '../server/storage/sqlite/db.ts';
-import type { AutoGroupRule, CredentialRef, DomainDiscoveredHost, PatchPilotDatabase } from '../shared/types/index.ts';
+import type { CredentialRef, DomainDiscoveredHost, PatchPulseDatabase } from '../shared/types/index.ts';
 import {
   buildAutoGroupPreview,
   classifyEnvironmentCriticalityGroup,
@@ -196,7 +196,7 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
       rotatedAt: new Date().toISOString(),
       vaultKeyId: 'vk-a',
     };
-    const fakeDb = { credentialRefs: [credA, { ...credA, id: 'cred-b', name: 'Override' }] } as unknown as PatchPilotDatabase;
+    const fakeDb = { credentialRefs: [credA, { ...credA, id: 'cred-b', name: 'Override' }] } as unknown as PatchPulseDatabase;
 
     assert.deepEqual(resolveDiscoveryCredentialId(fakeDb, undefined), { credentialRefId: 'cred-a' });
     assert.deepEqual(resolveDiscoveryCredentialId(fakeDb, null), { credentialRefId: null });
@@ -228,7 +228,7 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
     assert.equal(failExec.ok, false);
     assert.equal(failExec.exitCode, 42);
     assert.equal(failExec.stderr, 'bad');
-    const missingExec = await safeExecFile('nonexistent-patchpilot-binary-xyz', []);
+    const missingExec = await safeExecFile('nonexistent-patchpulse-binary-xyz', []);
     assert.equal(missingExec.exitCode, 'ENOENT');
   });
 
@@ -290,32 +290,6 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
     assert.equal(extractHostnameSeries('FIN-PC-014.corp.local', 'alphaPrefix'), 'FIN-PC-*');
     assert.equal(extractHostnameSeries('FIN-PC-014.corp.local', 'firstSegment'), 'FIN-*');
     assert.equal(extractHostnameSeries('192.168.1.5', 'alphaPrefix'), 'IP-Only Hosts');
-
-    const rule: AutoGroupRule = { id: 'agr-1', name: 'Finance Subnet', field: 'ip', op: 'cidrPrefix', pattern: '10.20.', targetGroup: 'Finance LAN', addTag: 'auto-fin', enabled: true, createdAt: new Date().toISOString() };
-    const f1 = makeAsset({ id: 'a1', hostname: 'FIN-PC-01', ipAddresses: ['10.20.1.15'] });
-    const f2 = makeAsset({ id: 'a2', hostname: 'FIN-PC-02', ipAddresses: ['10.20.1.16'], groupTag: 'Manual' });
-    const f3 = makeAsset({ id: 'a3', hostname: 'HR-PC-01', ipAddresses: ['10.30.1.5'] });
-    assert.equal(doesRuleMatchAsset(rule, f1), true);
-    assert.equal(doesRuleMatchAsset(rule, f3), false);
-    assert.equal(applySavedAutoGroupRules([rule], [f1, f2, f3], true).length, 1);
-    assert.equal(f1.groupTag, 'Finance LAN');
-    assert.deepEqual(f1.tags, ['auto-fin']);
-    assert.equal(f2.groupTag, 'Manual');
-    assert.equal(f3.groupTag, undefined);
-
-    const b1 = makeAsset({ id: 'b1', hostname: 'WEB-01', groupTag: 'Old' });
-    const b2 = makeAsset({ id: 'b2', hostname: 'DB-01' });
-    const batch = applyAutoGroupAssignments([b1, b2], [
-      { assetId: 'b1', groupTag: 'Web Servers', addTag: 'tier:web' },
-      { assetId: 'b1', groupTag: 'Conflicting Group' },
-      { assetId: 'missing-id', groupTag: 'Orphans' },
-      { assetId: 'b2', groupTag: '   ' },
-      { assetId: '', groupTag: 'Empty ID' },
-      { assetId: 'b2', groupTag: 'Databases' },
-    ]);
-    assert.deepEqual({ updated: batch.updatedCount, groups: batch.groupCount, skipped: batch.skippedCount, conflicts: batch.conflictCount }, { updated: 2, groups: 2, skipped: 4, conflicts: 1 });
-    assert.deepEqual(batch.skipped.map((s) => s.reason), ['duplicate_asset', 'missing_asset', 'blank_group', 'invalid_asset_id']);
-    assert.deepEqual(batch.conflicts[0], { assetId: 'b1', hostname: 'WEB-01', firstGroup: 'Web Servers', conflictingGroup: 'Conflicting Group' });
 
     const prodCrit = makeAsset({ id: 'prod-crit', hostname: 'DB-PROD-01', assetType: 'Linux Server', osOrFirmwareVersion: 'Ubuntu 24.04 LTS', department: 'Core Banking', environment: 'Production', criticality: 'Critical' });
     const macLaptop = makeAsset({ id: 'mac-lt', hostname: 'ENG-MBP-11', assetType: 'macOS Laptop', osOrFirmwareVersion: 'macOS 15.2', department: 'Engineering', environment: 'Corporate', criticality: 'Medium' });
@@ -550,12 +524,12 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
   it('validates warranty/EoL YYYY-MM-DD dates on PATCH /api/assets/:id', async () => {
     // HTTP PATCH /api/assets/:id validates YYYY-MM-DD dates and persists valid warrantyEndDate / purchaseDate
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-hw-api-'));
-    const prevDataDir = process.env.PATCHPILOT_DATA_DIR;
-    const prevReqAuth = process.env.PATCHPILOT_REQUIRE_AUTH;
-    const prevSecret = process.env.PATCHPILOT_SESSION_SECRET;
-    process.env.PATCHPILOT_DATA_DIR = tmpDir;
-    process.env.PATCHPILOT_REQUIRE_AUTH = '0';
-    process.env.PATCHPILOT_SESSION_SECRET = crypto.randomBytes(24).toString('hex');
+    const prevDataDir = process.env.PATCHPULSE_DATA_DIR;
+    const prevReqAuth = process.env.PATCHPULSE_REQUIRE_AUTH;
+    const prevSecret = process.env.PATCHPULSE_SESSION_SECRET;
+    process.env.PATCHPULSE_DATA_DIR = tmpDir;
+    process.env.PATCHPULSE_REQUIRE_AUTH = '0';
+    process.env.PATCHPULSE_SESSION_SECRET = crypto.randomBytes(24).toString('hex');
 
     const { DEFAULT_TENANT_ID, getTenantDatabase } = await import('../server/storage/index.ts');
     const { createAssetsRouter } = await import('../server/routes/assets/index.ts');
@@ -592,12 +566,12 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       closeSqlite();
-      if (prevDataDir === undefined) delete process.env.PATCHPILOT_DATA_DIR;
-      else process.env.PATCHPILOT_DATA_DIR = prevDataDir;
-      if (prevReqAuth === undefined) delete process.env.PATCHPILOT_REQUIRE_AUTH;
-      else process.env.PATCHPILOT_REQUIRE_AUTH = prevReqAuth;
-      if (prevSecret === undefined) delete process.env.PATCHPILOT_SESSION_SECRET;
-      else process.env.PATCHPILOT_SESSION_SECRET = prevSecret;
+      if (prevDataDir === undefined) delete process.env.PATCHPULSE_DATA_DIR;
+      else process.env.PATCHPULSE_DATA_DIR = prevDataDir;
+      if (prevReqAuth === undefined) delete process.env.PATCHPULSE_REQUIRE_AUTH;
+      else process.env.PATCHPULSE_REQUIRE_AUTH = prevReqAuth;
+      if (prevSecret === undefined) delete process.env.PATCHPULSE_SESSION_SECRET;
+      else process.env.PATCHPULSE_SESSION_SECRET = prevSecret;
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
@@ -611,6 +585,7 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
       '../server/remote-scan/windowsDeploy.ts'
     );
     const { buildRemoteUninstallPowerShellScript } = await import('../server/remote-scan/windowsUninstall.ts');
+    const { buildCollectWinPsFunction } = await import('../server/remote-scan/windowsInventoryScript.ts');
     const { WINDOWS_HW_SCRIPT, WINDOWS_SOFTWARE_SCRIPT } = await import('../server/inventory/windowsScripts.ts');
 
     const lintPs = (label: string, code: string) => {
@@ -698,13 +673,14 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
     for (const [label, script] of [
       ['hw', WINDOWS_HW_SCRIPT],
       ['sw', WINDOWS_SOFTWARE_SCRIPT],
+      ['collectWin', buildCollectWinPsFunction()],
       ['pending', buildPendingUpdatesPowerShellScript()],
       ['deploy', buildRemoteWindowsDeployPsScript()],
       ['verify', buildRemoteWindowsVerifyPsScript()],
       ['uninstall', buildRemoteUninstallPowerShellScript()],
     ] as const) {
       lintPs(label, script);
-      if (label !== 'hw' && label !== 'sw') {
+      if (label !== 'hw' && label !== 'sw' && label !== 'collectWin') {
         assert.match(script, /0x800b010f'(?:\r?\n)+\$/, `${label}: missing newline after $winrmCertErrRx`);
       }
     }
@@ -762,10 +738,11 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
     assert.match(netProbeSrc, /credentialVerified:\s*isAuthError\s*\?\s*false\s*:\s*response\.statusCode\s*<\s*400\s*\?\s*true\s*:\s*undefined/, 'networkProbes.ts must not mark API tokens Verified on 404/429 or Failed on 5xx');
 
     const appActionsSrc = fs.readFileSync('src/utils/appActions.ts', 'utf8');
-    assert.ok(!appActionsSrc.includes('patchpilot_setup_dismissed_'), 'appActions.ts must clear patchpilot_setup_startup_ rather than stale key');
+    assert.ok(!appActionsSrc.includes('patchpulse_setup_dismissed_'), 'appActions.ts must clear patchpulse_setup_startup_ rather than stale key');
 
     for (const rel of [
       'server/remote-scan/windowsInventory.ts',
+      'server/remote-scan/windowsInventoryScript.ts',
       'server/remote-scan/windowsUninstall.ts',
       'server/remote-scan/windowsDeploy.ts',
       'server/remote-scan/windowsPending.ts',
@@ -781,9 +758,9 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
         /New-CimSessionOption[^\n]*-(?:UseSsl|SkipCACheck|SkipCNCheck|SkipRevocationCheck)[^\n]*-Protocol\s+/i,
         `${rel} must not mix WSManParameterSet flags with -Protocol on New-CimSessionOption (PS 5.1 parameter-set error)`
       );
-      assert.doesNotMatch(src, /ProgramData['"]?\s*['"]?PatchPilot|\\PatchPilot\\tmp/i, `${rel} must not create persistent ProgramData\\PatchPilot folders on remote PCs`);
-      assert.doesNotMatch(src, /patchpilot-dep-/i, `${rel} must use neutral short temp directory names on remote PCs`);
-      assert.doesNotMatch(src, /\bPatchPilot(?:WUA|WGDep|Uninst|CimUn)_/i, `${rel} must use neutral short scheduled task names on remote PCs`);
+      assert.doesNotMatch(src, /ProgramData['"]?\s*['"]?PatchPulse|\\PatchPulse\\tmp/i, `${rel} must not create persistent ProgramData\\PatchPulse folders on remote PCs`);
+      assert.doesNotMatch(src, /patchpulse-dep-/i, `${rel} must use neutral short temp directory names on remote PCs`);
+      assert.doesNotMatch(src, /\bPatchPulse(?:WUA|WGDep|Uninst|CimUn)_/i, `${rel} must use neutral short scheduled task names on remote PCs`);
       assert.doesNotMatch(src, /\s\/l\*v\b|\s\/logpath:/i, `${rel} must not write installer log files onto remote PCs`);
     }
 
@@ -796,4 +773,149 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
       assert.match(src, /schtasks\.exe\s+\/End\s+\/TN\s+\$(?:tn|taskName)[^;]*;\s*&\s*schtasks\.exe\s+\/Delete\s+\/TN\s+\$(?:tn|taskName)\s+\/F/i, `${rel} must call schtasks /End before /Delete in cleanup`);
     }
   });
+
+  it('fast-fails unreachable/unresolvable targets in preflightTargetConnectivity and normalizes single-pass pending payloads', async () => {
+    const t0 = Date.now();
+    const dnsFail = await preflightTargetConnectivity(['nonexistent-host.invalid'], [5985, 135], 700);
+    assert.equal(dnsFail.reachable, false);
+    assert.equal(dnsFail.dnsFailedAll, true);
+    assert.match(dnsFail.dnsError || '', /getaddrinfo/i);
+    assert.ok(Date.now() - t0 < 1500, 'DNS preflight must fail fast');
+
+    const srv = net.createServer();
+    await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', () => resolve()));
+    const addr = srv.address() as net.AddressInfo;
+    try {
+      const okPre = await preflightTargetConnectivity(['127.0.0.1'], [addr.port], 500);
+      assert.equal(okPre.reachable, true);
+      assert.equal(okPre.dnsFailedAll, false);
+      assert.deepEqual(okPre.reachablePorts, [addr.port]);
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
+
+    const closedPre = await preflightTargetConnectivity(['127.0.0.1'], [addr.port], 400);
+    assert.equal(closedPre.reachable, false);
+    assert.equal(closedPre.dnsFailedAll, false);
+
+    const finalized = finalizePendingUpdatesPayload(
+      {
+        wua: [
+          {
+            title: '2026-10 Cumulative Update for Windows 11 (KB5044284)',
+            updateId: '11111111-2222-3333-4444-555555555555',
+            revisionNumber: 1,
+            type: 1,
+            kbIds: ['5044284'],
+            categories: ['Security Updates'],
+            rebootRequired: true,
+          },
+          {
+            title: 'Intel Display Driver 32.0',
+            updateId: '22222222-3333-4444-5555-666666666666',
+            type: 2,
+            categories: ['Drivers'],
+          },
+        ],
+        wuaCached: true,
+        rebootPending: true,
+      },
+      'WIN-PC-01',
+      true,
+      '2026-12-27T10:00:00.000Z'
+    );
+    assert.equal(finalized.wuaSucceeded, true);
+    assert.equal(finalized.rebootPending, true);
+    assert.equal(finalized.items.length, 1);
+    assert.equal(finalized.items[0].kbId, 'KB5044284');
+    assert.match(finalized.note || '', /Reboot pending on WIN-PC-01/);
+    assert.match(finalized.note || '', /cached local Windows Update scan/);
+  });
+
+  it('preserves asset health on aborted scans, aborts child processes via AbortSignal, and guards WinRM lockout/timeout rules', async () => {
+    const { spawnWithEnv } = await import('../server/remote-scan/context.ts');
+    const { createBatchScanState, queueConnectorDiscoveryOrFail } = await import(
+      '../server/inventory/batchHostResult.ts'
+    );
+
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const resPre = await spawnWithEnv(process.execPath, ['-e', 'setTimeout(()=>{}, 5000)'], {}, 5000, undefined, preAborted.signal);
+    assert.equal(resPre.aborted, true);
+
+    const midController = new AbortController();
+    setTimeout(() => midController.abort(), 80);
+    const tStart = Date.now();
+    const resMid = await spawnWithEnv(process.execPath, ['-e', 'setTimeout(()=>{}, 10000)'], {}, 10_000, undefined, midController.signal);
+    assert.equal(resMid.aborted, true);
+    assert.ok(Date.now() - tStart < 2500, 'spawnWithEnv should terminate promptly on AbortSignal');
+
+    const asset = {
+      id: 'ast-abort-keep',
+      hostname: 'WIN-KEEP-01',
+      ipAddresses: ['10.20.30.40'],
+      macAddress: '00:11:22:33:44:55',
+      serialNumber: 'SN-KEEP',
+      assetType: 'Windows Desktop',
+      manufacturer: 'Dell',
+      model: 'OptiPlex',
+      osOrFirmwareVersion: 'Windows 11 Pro',
+      site: 'HQ',
+      department: 'IT',
+      owner: 'Admin',
+      environment: 'Corporate',
+      criticality: 'Medium',
+      maintenanceGroup: 'MG-1',
+      tags: [],
+      lastDiscoveryAt: '2026-12-01T00:00:00.000Z',
+      lastCheckInAt: '2026-12-01T00:00:00.000Z',
+      lastScanAt: '2026-12-01T00:00:00.000Z',
+      lastSuccessfulUpdateAt: null,
+      connectionMethod: 'AD / WinRM',
+      connectorId: 'direct-probe',
+      connectorHealth: 'Healthy',
+      discoveryError: null,
+      supportStatus: 'Supported',
+      eolDate: null,
+      credentialRefId: null,
+    } as const;
+    const mutableAsset = { ...asset, ipAddresses: [...asset.ipAddresses], tags: [...asset.tags] };
+    const state = createBatchScanState();
+    const dbMock = { connectors: [], jobs: [], remotePcLogs: [] } as unknown as Parameters<typeof queueConnectorDiscoveryOrFail>[0]['db'];
+    const stopCtrl = new AbortController();
+    stopCtrl.abort();
+    queueConnectorDiscoveryOrFail({
+      db: dbMock,
+      tenantId: 'tenant-abort',
+      actId: 'act-none',
+      stepId: null,
+      asset: mutableAsset,
+      ctx: null,
+      outcome: {
+        result: {
+          reachable: false,
+          adapterName: 'Windows WinRM / CIM',
+          error: 'Stopped by user.',
+          timestamp: new Date().toISOString(),
+        },
+        credentialUsed: false,
+      },
+      ownActivity: false,
+      scanSignal: stopCtrl.signal,
+      state,
+    });
+    assert.equal(mutableAsset.connectorHealth, 'Healthy');
+    assert.equal(mutableAsset.discoveryError, null);
+    assert.equal(state.unreachableCount, 0);
+    assert.equal(state.processedCount, 1);
+
+    const winInvSrc = fs.readFileSync('server/remote-scan/windowsInventory.ts', 'utf8');
+    const winPendSrc = fs.readFileSync('server/remote-scan/windowsPending.ts', 'utf8');
+    const batchSrc = fs.readFileSync('server/inventory/batchScan.ts', 'utf8');
+    assert.match(winInvSrc, /buildWinRmTlsOptionsPs\(includePending \? 60000 : 35000, 7000\)/);
+    assert.match(winInvSrc, /0x8007052e/);
+    assert.match(winPendSrc, /0x8007052e/);
+    assert.match(batchSrc, /\(\?:access \(\?:was \)\?denied\|windows could not verify\)/i);
+  });
 });
+

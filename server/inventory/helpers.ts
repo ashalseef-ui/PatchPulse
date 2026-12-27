@@ -250,7 +250,7 @@ export function preparePowerShellExecution(script: string): PreparedPowerShellEx
     };
   }
 
-  const tempFilePath = path.join(os.tmpdir(), `patchpilot-ps-${crypto.randomUUID()}.ps1`);
+  const tempFilePath = path.join(os.tmpdir(), `patchpulse-ps-${crypto.randomUUID()}.ps1`);
   fs.writeFileSync(tempFilePath, `\uFEFF${script}`, { encoding: 'utf8', mode: 0o600 });
   let cleaned = false;
   return {

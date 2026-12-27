@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import os from 'node:os';
 import type {
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   UninstallJob,
   UserAccount,
 } from '../../shared/types/index.ts';
@@ -36,7 +36,7 @@ import {
 } from './uninstallHelpers.ts';
 
 export async function executeUninstallJob(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   uninstallJobId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
   options?: {

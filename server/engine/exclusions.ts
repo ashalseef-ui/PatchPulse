@@ -3,19 +3,19 @@ import type {
   AssetUpdate,
   AssetUpdateStatus,
   Exclusion,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   UserAccount,
 } from '../../shared/types/index.ts';
 import { appendAudit } from './context.ts';
 
-export function countActiveEligibleApprovers(db: PatchPilotDatabase): number {
+export function countActiveEligibleApprovers(db: PatchPulseDatabase): number {
   return db.users.filter(
     (u) => u.active && (u.role === 'Administrator' || u.role === 'Approver')
   ).length;
 }
 
 export function sweepExpiredExclusions(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   nowMs = Date.now()
 ): number {
   let expiredCount = 0;
@@ -57,7 +57,7 @@ export function sweepExpiredExclusions(
 }
 
 export function findActiveApprovedExclusion(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   assetId: string,
   updateId: string,
   nowMs = Date.now()
@@ -74,7 +74,7 @@ export function findActiveApprovedExclusion(
 }
 
 function applyExclusionToAssetUpdate(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   exclusion: Exclusion,
   assetVersion: string,
   targetVersion: string
@@ -109,7 +109,7 @@ function applyExclusionToAssetUpdate(
 }
 
 export function createExclusionRequest(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
   params: { assetId: string; updateId: string; reason: string; owner: string; expiresAt: string }
 ): { exclusion: Exclusion; assetUpdate: AssetUpdate | null; autoApproved: boolean } {
@@ -181,7 +181,7 @@ export function createExclusionRequest(
 }
 
 export function approveExclusionRequest(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   exclusionId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>
 ): { ok: true; exclusion: Exclusion; assetUpdate: AssetUpdate | null } | { ok: false; status: number; error: string } {
@@ -237,7 +237,7 @@ export function approveExclusionRequest(
 }
 
 export function rejectExclusionRequest(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   exclusionId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
   reason: string
@@ -271,7 +271,7 @@ export function rejectExclusionRequest(
 }
 
 export function revokeExclusionRecord(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   exclusionId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>
 ): { ok: true; exclusion: Exclusion } | { ok: false; status: number; error: string } {

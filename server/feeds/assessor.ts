@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { AssetUpdate, InstalledSoftware, PatchPilotDatabase, UpdateItem } from '../../shared/types/index.ts';
+import type { AssetUpdate, InstalledSoftware, PatchPulseDatabase, UpdateItem } from '../../shared/types/index.ts';
 import { isAssetReachableAndFresh } from '../../shared/compliance.ts';
 import {
   findMatchingStagedPatch,
@@ -108,7 +108,7 @@ function stableLiveUpdateId(
  * and downloaded once across the entire fleet.
  */
 export function syncPendingUpdatesToCatalog(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   livePendingKeysOut?: Set<string>
 ): number {
   const now = new Date().toISOString();
@@ -327,7 +327,7 @@ export function syncPendingUpdatesToCatalog(
   return changed;
 }
 
-export function assessAllAssetsAgainstUpdates(db: PatchPilotDatabase): number {
+export function assessAllAssetsAgainstUpdates(db: PatchPulseDatabase): number {
   const now = new Date().toISOString();
   const staleHours = db.settings.staleAssetHours || 72;
   const livePendingKeys = new Set<string>();
@@ -433,6 +433,6 @@ export function assessAllAssetsAgainstUpdates(db: PatchPilotDatabase): number {
   return createdOrUpdated;
 }
 
-export function syncLiveVulnerabilityFeeds(db: PatchPilotDatabase, signal?: AbortSignal) {
+export function syncLiveVulnerabilityFeeds(db: PatchPulseDatabase, signal?: AbortSignal) {
   return syncThreatIntelFeeds(db, assessAllAssetsAgainstUpdates, signal);
 }

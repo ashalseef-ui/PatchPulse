@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import type { PatchPilotDatabase, PatchRepoHealth, UpdateItem } from '../../shared/types/index.ts';
+import type { PatchPulseDatabase, PatchRepoHealth, UpdateItem } from '../../shared/types/index.ts';
 import { formatByteSize } from '../../shared/patchRepoUtils.ts';
 
 const FORBIDDEN_EXACT_ROOTS = new Set(['/', '/var']);
@@ -85,9 +85,9 @@ export function replaceFileSafe(sourcePath: string, destPath: string): void {
 
 function getBlockedWorkspaceDirs(): string[] {
   const cwd = process.cwd();
-  const dataDir = path.resolve(cwd, process.env.PATCHPILOT_DATA_DIR?.trim() || 'data');
+  const dataDir = path.resolve(cwd, process.env.PATCHPULSE_DATA_DIR?.trim() || 'data');
   const blocked = [dataDir, path.resolve(cwd, '.git'), path.resolve(cwd, 'node_modules')];
-  const keysFile = process.env.PATCHPILOT_KEYS_FILE?.trim();
+  const keysFile = process.env.PATCHPULSE_KEYS_FILE?.trim();
   if (keysFile) blocked.push(path.dirname(path.resolve(cwd, keysFile)));
   return blocked;
 }
@@ -111,7 +111,7 @@ export function getUpdateFolderRelativePath(update: UpdateItem | null | undefine
   return `${typeSeg}/${idSeg}`;
 }
 
-export function isUpdateFolderOrganizationEnabled(db: PatchPilotDatabase): boolean {
+export function isUpdateFolderOrganizationEnabled(db: PatchPulseDatabase): boolean {
   return Boolean(db.settings.organizeByUpdateFolders);
 }
 
@@ -131,7 +131,7 @@ export function resolvePatchRepoDir(configuredPath?: string, tenantId?: string):
   if (tenantId) {
     const safeTenant = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
     if (!safeTenant) throw new Error('Invalid tenant identifier for patch repository.');
-    if (safeTenant !== DEFAULT_TENANT_ID && process.env.PATCHPILOT_ALLOW_SHARED_REPO_PATHS !== 'true') {
+    if (safeTenant !== DEFAULT_TENANT_ID && process.env.PATCHPULSE_ALLOW_SHARED_REPO_PATHS !== 'true') {
       const tenantRoot = path.resolve(baseRepoRoot, safeTenant);
       if (raw === './patch-repository' || raw === 'patch-repository') {
         resolved = tenantRoot;

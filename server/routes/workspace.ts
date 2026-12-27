@@ -1,11 +1,7 @@
-import crypto from 'node:crypto';
 import { Router } from 'express';
 import { rankVulnerabilitiesByRisk } from '../../shared/risk.ts';
 import { getDatabase, persistDatabase } from '../engine/context.ts';
-import {
-  computeAlerts,
-  computeDashboardSummary,
-} from '../engine/reporting.ts';
+import { computeDashboardSummary } from '../engine/reporting.ts';
 import { type AuthedRequest, requireAuth, requireRole } from '../security/middleware.ts';
 import {
   getPatchRepoHealth,
@@ -126,11 +122,7 @@ export function createWorkspaceRouter(): Router {
           secretPresent: hasVaultSecret(cr.vaultKeyId, tenantId),
         };
       }),
-      savedFilters: db.savedFilters,
       settings: db.settings,
-      alerts: computeAlerts(db),
-      autoGroupRules: db.autoGroupRules ?? [],
-      lastAutoGroupUndo: db.lastAutoGroupUndo ?? null,
       discoveryProfiles: db.discoveryProfiles ?? [],
       domainScanJobSummaries: (db.domainScanJobs ?? [])
         .slice(0, 20)
@@ -160,95 +152,47 @@ export function createWorkspaceRouter(): Router {
     res.json(ranked);
   });
 
-function sanitizeSavedFilterCriteria(raw: unknown): Record<string, string> {
-  const cleanCriteria: Record<string, string> = {};
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return cleanCriteria;
-  }
-  let count = 0;
-  for (const [k, v] of Object.entries(raw)) {
-    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-    const key = k.trim().slice(0, 64);
-    if (!key || key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
-    if (typeof v === 'string') {
-      Object.defineProperty(cleanCriteria, key, {
-        value: v.slice(0, 200),
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
-      count++;
-      if (count >= 25) break;
-    }
-  }
-  return cleanCriteria;
-}
+  router.put('/wizard-progress', (req: AuthedRequest, res) => {
+    const validSteps = new Set<'policy' | 'credentials' | 'discover'>([
+      'policy',
+      'credentials',
+      'discover',
+    ]);
+    const isWizardStep = (s: unknown): s is 'policy' | 'credentials' | 'discover' =>
+      typeof s === 'string' && validSteps.has(s as 'policy' | 'credentials' | 'discover');
 
-  router.post(
-    '/saved-filters',
-    requireRole(['Administrator', 'Operator']),
-    (req: AuthedRequest, res) => {
-      const db = getDatabase();
-      const { view, name, criteria } = (req.body || {}) as {
-        view?: unknown;
-        name?: unknown;
-        criteria?: Record<string, string>;
-      };
-      if (typeof view !== 'string' || !view.trim() || typeof name !== 'string' || !name.trim()) {
-        res.status(400).json({ error: 'view and name are required.' });
-        return;
-      }
-      const cleanCriteria = sanitizeSavedFilterCriteria(criteria);
-      const sf = {
-        id: `sf-${crypto.randomUUID().slice(0, 8)}`,
-        view: view.trim().slice(0, 64),
-        name: name.trim().slice(0, 80),
-        criteria: cleanCriteria,
-      };
-      db.savedFilters.unshift(sf);
-      persistDatabase();
-      res.status(201).json({ savedFilter: sf });
-    }
-  );
-
-  router.patch(
-    '/saved-filters/:id',
-    requireRole(['Administrator', 'Operator']),
-    (req: AuthedRequest, res) => {
-      const db = getDatabase();
-      const sf = db.savedFilters.find((f) => f.id === req.params.id);
-      if (!sf) {
-        res.status(404).json({ error: 'Saved filter not found.' });
-        return;
-      }
-      const { name, criteria } = (req.body || {}) as {
-        name?: string;
-        criteria?: Record<string, string>;
-      };
-      if (name?.trim()) sf.name = name.trim().slice(0, 80);
-      if (criteria && typeof criteria === 'object' && !Array.isArray(criteria)) {
-        sf.criteria = sanitizeSavedFilterCriteria(criteria);
-      }
-      persistDatabase();
-      res.json({ savedFilter: sf });
-    }
-  );
-
-  router.delete(
-    '/saved-filters/:id',
-    requireRole(['Administrator', 'Operator']),
-    (req: AuthedRequest, res) => {
-      const db = getDatabase();
-      const before = db.savedFilters.length;
-      db.savedFilters = db.savedFilters.filter((f) => f.id !== req.params.id);
-      if (db.savedFilters.length === before) {
-        res.status(404).json({ error: 'Saved filter not found.' });
-        return;
-      }
-      persistDatabase();
-      res.json({ ok: true });
-    }
-  );
+    const db = getDatabase();
+    const body = (req.body || {}) as {
+      lastStepId?: unknown;
+      skippedStepIds?: unknown;
+      credentialsPending?: unknown;
+      completedAt?: unknown;
+    };
+    const prev = db.wizardProgress ?? {
+      lastStepId: 'policy' as const,
+      skippedStepIds: [] as Array<'policy' | 'credentials' | 'discover'>,
+      credentialsPending: false,
+      completedAt: null,
+      savedAt: new Date().toISOString(),
+    };
+    const skippedStepIds = Array.isArray(body.skippedStepIds)
+      ? Array.from(new Set(body.skippedStepIds.filter(isWizardStep)))
+      : prev.skippedStepIds;
+    db.wizardProgress = {
+      ...prev,
+      ...(isWizardStep(body.lastStepId) ? { lastStepId: body.lastStepId } : {}),
+      skippedStepIds,
+      ...(typeof body.credentialsPending === 'boolean'
+        ? { credentialsPending: body.credentialsPending }
+        : {}),
+      ...(body.completedAt === null || typeof body.completedAt === 'string'
+        ? { completedAt: body.completedAt }
+        : {}),
+      savedAt: new Date().toISOString(),
+    };
+    persistDatabase();
+    res.json({ wizardProgress: db.wizardProgress });
+  });
 
   return router;
 }

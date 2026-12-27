@@ -8,8 +8,9 @@ import {
 import type {
   Asset,
   AssetHardwareDetails,
+  AssetPendingUpdate,
   CredentialRef,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
 } from '../../shared/types/index.ts';
 import type { DiscoveryResult } from '../adapters/types.ts';
 import type { CollectedSoftwareItem } from '../inventory/helpers.ts';
@@ -19,6 +20,14 @@ export interface VaultedCredentialContext {
   cred: CredentialRef;
   secrets: VaultedSecretPayload;
   hasSecret: boolean;
+}
+
+export interface RemotePendingUpdatesPayload {
+  items: AssetPendingUpdate[];
+  scannedAt: string;
+  note: string | null;
+  wuaSucceeded: boolean;
+  rebootPending: boolean;
 }
 
 export interface RemoteScanOutcome {
@@ -36,6 +45,8 @@ export interface RemoteScanOutcome {
   collectedPrimaryMac?: string;
   collectedHardware?: AssetHardwareDetails;
   collectedSoftware?: CollectedSoftwareItem[];
+  pendingChecked?: boolean;
+  collectedPendingUpdates?: RemotePendingUpdatesPayload;
 }
 
 const SAFE_HOST_RE = /^[a-zA-Z0-9.\-:\[\]]{1,253}$/;
@@ -164,7 +175,7 @@ export function parseStoredVaultSecretPayload(
 }
 
 export function resolveVaultedCredentialContext(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId: string,
   credentialRefId: string | null | undefined
 ): VaultedCredentialContext | null {
@@ -319,26 +330,39 @@ export function spawnWithEnv(
   args: string[],
   envOverrides: Record<string, string | undefined>,
   timeoutMs = 15_000,
-  stdinInput?: string
-): Promise<{ code: number | null; stdout: string; stderr: string; enoent?: boolean; timedOut?: boolean }> {
+  stdinInput?: string,
+  signal?: AbortSignal
+): Promise<{ code: number | null; stdout: string; stderr: string; enoent?: boolean; timedOut?: boolean; aborted?: boolean }> {
   return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve({ code: null, stdout: '', stderr: 'Stopped by user.', aborted: true });
+      return;
+    }
     let settled = false;
     let stdout = '';
     let stderr = '';
     const MAX_BYTES = 4 * 1024 * 1024;
+    let child: ReturnType<typeof spawn> | undefined;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onAbort = () => {
+      try { child?.kill('SIGTERM'); } catch { /* ignore */ }
+      finish({ code: null, stdout, stderr: stderr || 'Stopped by user.', aborted: true });
+    };
     const finish = (res: {
       code: number | null;
       stdout: string;
       stderr: string;
       enoent?: boolean;
       timedOut?: boolean;
+      aborted?: boolean;
     }) => {
       if (settled) return;
       settled = true;
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
       resolve(res);
     };
 
-    let child;
     try {
       child = spawn(cmd, args, {
         shell: false,
@@ -352,8 +376,10 @@ export function spawnWithEnv(
       return;
     }
 
-    const timer = setTimeout(() => {
-      child.kill('SIGTERM');
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    timer = setTimeout(() => {
+      try { child?.kill('SIGTERM'); } catch { /* ignore */ }
       finish({ code: null, stdout, stderr: stderr || 'Command timed out', timedOut: true });
     }, timeoutMs);
 
@@ -364,11 +390,9 @@ export function spawnWithEnv(
       if (stderr.length < 65_536) stderr += chunk.toString('utf8');
     });
     child.on('error', (err: NodeJS.ErrnoException) => {
-      clearTimeout(timer);
       finish({ code: null, stdout, stderr: err.message, enoent: err.code === 'ENOENT' });
     });
     child.on('close', (code) => {
-      clearTimeout(timer);
       finish({ code, stdout, stderr });
     });
 

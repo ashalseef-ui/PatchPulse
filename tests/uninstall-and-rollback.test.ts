@@ -234,10 +234,10 @@ describe('Software/KB Uninstalling & Deployment Rollback', () => {
     prep.cleanup();
     assert.equal(fs.existsSync(prep.tempFilePath!), false);
 
-    const beforeTmp = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('patchpilot-ps-') && f.endsWith('.ps1')));
+    const beforeTmp = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('patchpulse-ps-') && f.endsWith('.ps1')));
     const res = await runPowerShellPlain('powershell.exe', psScript, 3000, 1024 * 1024, undefined, JSON.stringify({ host: '127.0.0.1', packageName: '7-Zip', kbId: '' }));
     assert.notEqual(res.code, 'ENAMETOOLONG');
-    const afterTmp = fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('patchpilot-ps-') && f.endsWith('.ps1') && !beforeTmp.has(f));
+    const afterTmp = fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('patchpulse-ps-') && f.endsWith('.ps1') && !beforeTmp.has(f));
     assert.equal(afterTmp.length, 0);
     assert.match(formatFriendlyError('spawn ENAMETOOLONG'), /length limit/i);
 
@@ -337,12 +337,12 @@ describe('Software/KB Uninstalling & Deployment Rollback', () => {
 
     // HTTP POST /api/deployments/:id/rollback API checks
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-rb-api-'));
-    const prevDataDir = process.env.PATCHPILOT_DATA_DIR;
-    const prevSqlite = process.env.PATCHPILOT_SQLITE_FILE;
-    const prevReqAuth = process.env.PATCHPILOT_REQUIRE_AUTH;
-    process.env.PATCHPILOT_DATA_DIR = tmpDir;
-    process.env.PATCHPILOT_SQLITE_FILE = path.join(tmpDir, 'test.sqlite');
-    process.env.PATCHPILOT_REQUIRE_AUTH = '0';
+    const prevDataDir = process.env.PATCHPULSE_DATA_DIR;
+    const prevSqlite = process.env.PATCHPULSE_SQLITE_FILE;
+    const prevReqAuth = process.env.PATCHPULSE_REQUIRE_AUTH;
+    process.env.PATCHPULSE_DATA_DIR = tmpDir;
+    process.env.PATCHPULSE_SQLITE_FILE = path.join(tmpDir, 'test.sqlite');
+    process.env.PATCHPULSE_REQUIRE_AUTH = '0';
 
     const { DEFAULT_TENANT_ID, getTenantDatabase, persistTenantDatabase, getPlatformState } = await import('../server/storage/index.ts');
     const p = getPlatformState();
@@ -381,12 +381,12 @@ describe('Software/KB Uninstalling & Deployment Rollback', () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       closeSqlite();
-      if (prevDataDir === undefined) delete process.env.PATCHPILOT_DATA_DIR;
-      else process.env.PATCHPILOT_DATA_DIR = prevDataDir;
-      if (prevSqlite === undefined) delete process.env.PATCHPILOT_SQLITE_FILE;
-      else process.env.PATCHPILOT_SQLITE_FILE = prevSqlite;
-      if (prevReqAuth === undefined) delete process.env.PATCHPILOT_REQUIRE_AUTH;
-      else process.env.PATCHPILOT_REQUIRE_AUTH = prevReqAuth;
+      if (prevDataDir === undefined) delete process.env.PATCHPULSE_DATA_DIR;
+      else process.env.PATCHPULSE_DATA_DIR = prevDataDir;
+      if (prevSqlite === undefined) delete process.env.PATCHPULSE_SQLITE_FILE;
+      else process.env.PATCHPULSE_SQLITE_FILE = prevSqlite;
+      if (prevReqAuth === undefined) delete process.env.PATCHPULSE_REQUIRE_AUTH;
+      else process.env.PATCHPULSE_REQUIRE_AUTH = prevReqAuth;
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });

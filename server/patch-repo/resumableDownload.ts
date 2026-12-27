@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import net from 'node:net';
 import path from 'node:path';
-import { validateAndResolveSafeHttpsUrl } from '../security/sso.ts';
+import { validateAndResolveSafeHttpsUrl } from '../security/safeHttps.ts';
 import {
   assertSufficientDiskSpace,
   computeFileSha256Async,

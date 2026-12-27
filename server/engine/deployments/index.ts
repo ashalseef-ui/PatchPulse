@@ -8,7 +8,7 @@ import type {
   DeploymentTarget,
   DeploymentTargetExecutionReport,
   MaintenanceWindow,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   PreInstallSafetyCheck,
   UserAccount,
 } from '../../../shared/types/index.ts';
@@ -109,7 +109,7 @@ export {
 };
 
 export async function runDeploymentExecution(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   deploymentId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
   options?: RunDeploymentExecutionOptions

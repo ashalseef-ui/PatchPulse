@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { Asset, DomainDiscoveredHost, PatchPilotDatabase, UserAccount } from '../../shared/types/index.ts';
+import type { Asset, DomainDiscoveredHost, PatchPulseDatabase, UserAccount } from '../../shared/types/index.ts';
 import {
   addActivityStep,
   finishActivity,
@@ -22,7 +22,6 @@ import {
   persistDatabase,
 } from '../engine/context.ts';
 import { assessAllAssetsAgainstUpdates, discoverLiveLocalHost } from '../feeds/index.ts';
-import { applySavedAutoGroupRules } from './groupRules.ts';
 import { getPlatformState, runInTenantContext } from '../storage/index.ts';
 
 interface AutoDiscoveryRunResult {
@@ -42,7 +41,7 @@ interface AutoDiscoveryRunResult {
 }
 
 export function resolveDiscoveryCredentialId(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   requestedCredId: string | null | undefined
 ): { credentialRefId: string | null; error?: string } {
   if (requestedCredId === null) {
@@ -64,7 +63,7 @@ export function resolveDiscoveryCredentialId(
 }
 
 function enrollDiscoveredHost(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   _tenantId: string,
   host: DomainDiscoveredHost,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
@@ -208,7 +207,6 @@ function enrollDiscoveredHost(
   };
 
   db.assets.unshift(asset);
-  applySavedAutoGroupRules(db.autoGroupRules ?? [], [asset], true);
   return { status: 'created', asset };
 }
 
@@ -293,7 +291,7 @@ export async function runAutoDiscoveryForCurrentTenant(
           ports: [...DEFAULT_READ_ONLY_PORTS],
           windowsOnly: true,
           timeoutMs: 250,
-          concurrency: 48,
+          concurrency: 64,
           portProbeMode: 'parallel',
           maxHosts: 0,
         },

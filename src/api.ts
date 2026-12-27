@@ -1,21 +1,12 @@
-import type {
-  CustomUpdateSource,
-  UpdateSourceCategoryMeta,
-  UpdateSourceCheckResult,
-  UpdateSourceEntry,
-} from '../shared/update-sources/index.ts';
+import type { CustomUpdateSource } from '../shared/update-sources/index.ts';
 import type {
   ActivitySnapshot,
-  AlertNotification,
   ApprovalRequest,
   Asset,
   AssetUpdate,
   AssetType,
   AuditChainIntegrityReport,
   AuditEvent,
-  AuthStatusResponse,
-  AutoGroupRule,
-  AutoGroupUndoSnapshot,
   BackupArchiveSummary,
   BackupConfigSummary,
   BackupPreviewResult,
@@ -50,11 +41,9 @@ import type {
   QuarantinedPatchFile,
   RebootOrchestrationSummary,
   RemotePcLogFolderInfo,
-  SavedFilter,
   ScanScope,
   SetupWizardProgress,
   SnmpV3Config,
-  SoftwareSourceCategory,
   StagedPatchFile,
   StorageHealthInfo,
   SystemActivityLogEntry,
@@ -111,11 +100,7 @@ export interface WorkspacePayload {
   auditLog: AuditEvent[];
   totalAuditCount: number;
   credentialRefs: CredentialRef[];
-  savedFilters: SavedFilter[];
   settings: GovernanceSettings;
-  alerts: AlertNotification[];
-  autoGroupRules?: AutoGroupRule[];
-  lastAutoGroupUndo?: AutoGroupUndoSnapshot | null;
   discoveryProfiles?: DiscoveryProfile[];
   domainScanJobSummaries?: Array<Omit<DomainScanJobRecord, 'result'>>;
   uninstallJobs?: UninstallJob[];
@@ -169,20 +154,6 @@ async function fetchAuthBlob(url: string, fallbackError: string): Promise<{ res:
 }
 
 export const api = {
-  getAuthStatus: () => apiFetch<AuthStatusResponse>('/api/auth/status'),
-  bootstrapAdmin: (payload: { orgName: string; name: string; email: string; password: string }) =>
-    sendJson<{ token: string; user: UserAccount; tenant: TenantRecord }>('POST', '/api/auth/bootstrap', payload),
-  signupTenant: (payload: { orgName: string; name: string; email: string; password: string }) =>
-    sendJson<{ token: string; user: UserAccount; tenant: TenantRecord }>('POST', '/api/auth/signup-tenant', payload),
-  login: (email: string, password: string) =>
-    sendJson<{ token: string; user: UserAccount; tenant: TenantRecord }>('POST', '/api/auth/login', { email, password }),
-  logout: () => sendJson<{ ok: boolean }>('POST', '/api/auth/logout'),
-  changePassword: (currentPassword: string, newPassword: string) =>
-    sendJson<{ ok: boolean; token: string }>('POST', '/api/auth/change-password', { currentPassword, newPassword }),
-  requestPasswordReset: (email: string) =>
-    sendJson<{ ok: boolean; message: string }>('POST', '/api/auth/request-reset', { email }),
-  resetPassword: (payload: { email: string; resetToken: string; newPassword: string }) =>
-    sendJson<{ ok: boolean }>('POST', '/api/auth/reset-password', payload),
 
   getWorkspace: (opts?: { lite?: boolean; auditLimit?: number }) => {
     const qs = toQuery({
@@ -322,31 +293,8 @@ export const api = {
       `/api/assets/${encodeURIComponent(id)}/restore-point`,
       payload ?? {}
     ),
-  bulkUpdateAssets: (payload: {
-    assetIds: string[];
-    groupTag?: string;
-    subGroupTag?: string;
-    site?: string;
-    department?: string;
-    environment?: Asset['environment'];
-    criticality?: Asset['criticality'];
-    addTag?: string;
-    credentialRefId?: string | null;
-  }) => sendJson<{ updatedCount: number; skippedCount?: number; missingAssetIds?: string[] }>('POST', '/api/assets/bulk-update', payload),
-  bulkDeleteAssets: (assetIds: string[]) =>
-    sendJson<{ deletedCount: number; skippedCount?: number; missingAssetIds?: string[] }>('POST', '/api/assets/bulk-delete', { assetIds }),
   wakeOnLAN: (assetIds?: string[], macAddresses?: string[]) =>
     sendJson<{ successCount: number; totalCount: number; results: Array<{ mac: string; success: boolean; error?: string }> }>('POST', '/api/assets/wake-on-lan', { assetIds, macAddresses }),
-  autoGroupAssets: (payload: { assignments: Array<{ assetId: string; groupTag: string; addTag?: string }>; strategyLabel?: string }) =>
-    sendJson<{
-      updatedCount: number;
-      groupCount: number;
-      skippedCount: number;
-      conflictCount: number;
-      skipped: Array<{ index: number; assetId: string; reason: 'invalid_asset_id' | 'missing_asset' | 'blank_group' | 'duplicate_asset' }>;
-      conflicts: Array<{ assetId: string; hostname: string; firstGroup: string; conflictingGroup: string }>;
-      undoAvailable: boolean;
-    }>('POST', '/api/assets/auto-group', payload),
 
   syncLiveFeeds: () =>
     sendJson<{
@@ -364,32 +312,6 @@ export const api = {
     }>('POST', '/api/updates/sync-feeds'),
   getRiskPrioritization: () => apiFetch<{ rows: RankedVulnerabilityRow[]; summary: RiskPrioritizationSummary }>('/api/risk/prioritization'),
   importUpdateMetadata: (payload: Partial<UpdateItem>) => sendJson<{ update: UpdateItem }>('POST', '/api/updates/import', payload),
-
-  getUpdateSources: () =>
-    apiFetch<{
-      categories: UpdateSourceCategoryMeta[];
-      sources: UpdateSourceEntry[];
-      customSources: CustomUpdateSource[];
-      feedUrls: Record<string, string>;
-      lastFeedSyncAt: string | null;
-    }>('/api/update-sources'),
-  checkUpdateSources: (sourceIds?: string[]) =>
-    sendJson<{ checkedAt: string; results: UpdateSourceCheckResult[] }>('POST', '/api/update-sources/check', {
-      ...(sourceIds?.length ? { sourceIds } : {}),
-    }),
-  createCustomUpdateSource: (payload: {
-    label: string;
-    category: CustomUpdateSource['category'];
-    hostPattern?: string;
-    url?: string;
-    protocol?: CustomUpdateSource['protocol'];
-    description?: string;
-    allowBinaryDownload?: boolean;
-  }) => sendJson<CustomUpdateSource>('POST', '/api/update-sources/custom', payload),
-  updateCustomUpdateSource: (id: string, payload: Partial<CustomUpdateSource>) =>
-    sendJson<CustomUpdateSource>('PATCH', `/api/update-sources/custom/${encodeURIComponent(id)}`, payload),
-  deleteCustomUpdateSource: (id: string) =>
-    sendJson<{ ok: boolean; id: string }>('DELETE', `/api/update-sources/custom/${encodeURIComponent(id)}`),
 
   getPatchRepoStatus: () =>
     apiFetch<{
@@ -571,50 +493,11 @@ export const api = {
       rollbackSummary: Deployment['rollbackSummary'];
     }>('POST', `/api/deployments/${encodeURIComponent(id)}/rollback`, payload ?? {}),
 
-  getUninstallJob: (id: string) =>
-    apiFetch<{ uninstallJob: UninstallJob }>(`/api/uninstalls/${encodeURIComponent(id)}`),
-  createUninstallJob: (payload: {
-    packageName: string;
-    targetAssetIds: string[];
-    sourceCategory?: SoftwareSourceCategory;
-    maintenanceWindowId?: string | null;
-    outsideWindowOverride?: boolean;
-    overrideReason?: string;
-    reason: string;
-    executeNow?: boolean;
-    asyncExecution?: boolean;
-    credentialRefId?: string | null;
-    domainUsername?: string;
-    domainPassword?: string;
-  }) => sendJson<{ uninstallJob: UninstallJob; inProgress?: boolean }>('POST', '/api/uninstalls', payload),
-  approveUninstallJob: (id: string, executeIfReady = true, asyncExecution = false) =>
-    sendJson<{ uninstallJob: UninstallJob; inProgress?: boolean }>('POST', `/api/uninstalls/${id}/approve`, { executeIfReady, asyncExecution }),
-  executeUninstallJob: (id: string, domainCreds?: { username: string; password: string } | null, asyncExecution = false) =>
-    sendJson<{ uninstallJob: UninstallJob; inProgress?: boolean }>(
-      'POST',
-      `/api/uninstalls/${id}/execute`,
-      domainCreds?.username.trim() || domainCreds?.password
-        ? { domainUsername: domainCreds.username.trim(), domainPassword: domainCreds.password, asyncExecution }
-        : { asyncExecution }
-    ),
-  cancelUninstallJob: (id: string) => sendJson<{ uninstallJob: UninstallJob }>('POST', `/api/uninstalls/${id}/cancel`),
-
-  acknowledgeAlert: (id: string) => sendJson<{ ok: boolean; alerts: AlertNotification[] }>('POST', `/api/alerts/${id}/acknowledge`),
-  exportReportCsv: (reportType: string, filters: Record<string, string>) =>
-    sendJson<{ filename: string; csv: string; rowCount: number }>('POST', '/api/reports/export-csv', { reportType, filters }),
-
   registerConnector: (payload: { name: string; site: string; hostname?: string }) =>
     sendJson<{ connector: Connector; token: string; payloadSigningKey?: string; expiresAt: string }>('POST', '/api/connectors', payload),
   rotateConnectorToken: (connectorId: string) =>
     sendJson<{ connectorId: string; token: string; payloadSigningKey?: string; expiresAt: string }>('POST', `/api/connectors/${connectorId}/rotate-token`),
   updateSettings: (settings: Partial<GovernanceSettings>) => sendJson<{ settings: GovernanceSettings }>('PUT', '/api/settings', settings),
-
-  createUser: (payload: { name: string; email: string; role: UserAccount['role']; department: string; password: string }) =>
-    sendJson<{ user: UserAccount }>('POST', '/api/users', payload),
-  toggleUserActive: (id: string, active: boolean) => sendJson<{ user: UserAccount }>('PATCH', `/api/users/${id}`, { active }),
-  updateUser: (id: string, payload: { name?: string; department?: string; role?: UserAccount['role']; active?: boolean }) =>
-    sendJson<{ user: UserAccount }>('PATCH', `/api/users/${id}`, payload),
-  deleteUser: (id: string) => sendJson<{ ok: boolean }>('DELETE', `/api/users/${id}`),
   updateConnector: (id: string, payload: { name?: string; site?: string; hostname?: string }) =>
     sendJson<{ connector: Connector }>('PATCH', `/api/connectors/${id}`, payload),
   revokeConnector: (id: string) => sendJson<{ connector: Connector }>('POST', `/api/connectors/${id}/revoke`),
@@ -675,20 +558,6 @@ export const api = {
     sendJson<{ boundCount: number; unassignedCount: number; totalBound: number; credentialRef: CredentialRef }>('POST', `/api/credentials/${id}/assign`, payload),
   deleteCredentialRef: (id: string) => sendJson<{ ok: boolean; clearedAssets?: number }>('DELETE', `/api/credentials/${id}`),
 
-  saveFilter: (view: string, name: string, criteria: Record<string, string>) =>
-    sendJson<{ savedFilter: SavedFilter }>('POST', '/api/saved-filters', { view, name, criteria }),
-  updateSavedFilter: (id: string, payload: { name?: string; criteria?: Record<string, string> }) =>
-    sendJson<{ savedFilter: SavedFilter }>('PATCH', `/api/saved-filters/${id}`, payload),
-  deleteSavedFilter: (id: string) => sendJson<{ ok: boolean }>('DELETE', `/api/saved-filters/${id}`),
-
-  undoLastAutoGroup: () => sendJson<{ restoredCount: number }>('POST', '/api/assets/auto-group/undo'),
-  renameAssetGroup: (fromGroup: string, toGroup: string) =>
-    sendJson<{ movedCount: number; fromGroup: string; toGroup: string }>('POST', '/api/assets/groups/rename', { fromGroup, toGroup }),
-  deleteAssetGroup: (name: string) => sendJson<{ clearedCount: number }>('DELETE', `/api/assets/groups/${encodeURIComponent(name)}`),
-  createAutoGroupRule: (payload: { name: string; field: AutoGroupRule['field']; op: AutoGroupRule['op']; pattern: string; targetGroup: string; addTag?: string; runNow?: boolean }) =>
-    sendJson<{ rule: AutoGroupRule; matchedCount: number }>('POST', '/api/auto-group-rules', payload),
-  deleteAutoGroupRule: (id: string) => sendJson<{ ok: boolean }>('DELETE', `/api/auto-group-rules/${id}`),
-
   startDomainScanJob: (payload: DomainScanRequest & { bindUsername?: string; bindPassword?: string }) =>
     sendJson<{ jobId: string; job: Omit<DomainScanJobRecord, 'result'> }>('POST', '/api/assets/domain-scan/jobs', payload),
   getDomainScanJobs: () => apiFetch<{ jobs: Array<Omit<DomainScanJobRecord, 'result'>> }>('/api/assets/domain-scan/jobs'),
@@ -715,7 +584,7 @@ export const api = {
       ...(filters.dateTo ? { dateTo: filters.dateTo } : {}),
     });
     const { blob } = await fetchAuthBlob(`/api/logs-audit/events/export-csv?${qs}`, 'Audit export failed');
-    return { blob, filename: `seefpatchpulse-audit-log-${new Date().toISOString().slice(0, 10)}.csv` };
+    return { blob, filename: `patchpulse-audit-log-${new Date().toISOString().slice(0, 10)}.csv` };
   },
   exportSystemLogsCsv: async (filters: {
     search?: string;
@@ -741,7 +610,7 @@ export const api = {
     );
     return {
       blob,
-      filename: `seefpatchpulse-activity-logs-${new Date().toISOString().slice(0, 10)}.csv`,
+      filename: `patchpulse-activity-logs-${new Date().toISOString().slice(0, 10)}.csv`,
     };
   },
   archiveAuditLog: (retentionDays?: number) =>
@@ -750,30 +619,12 @@ export const api = {
       '/api/logs-audit/events/archive',
       { retentionDays }
     ),
-  testAlertWebhook: (webhookUrl?: string) =>
-    sendJson<{ ok: boolean; result: { ok: boolean; statusCode: number; sentAt: string; alertCount: number; error?: string }; settings: GovernanceSettings }>(
-      'POST',
-      '/api/alerts/test-webhook',
-      { webhookUrl }
-    ),
-  exportAllDataExcel: async (): Promise<{ blob: Blob; filename: string; sheets: number; exportReceipt: string }> => {
-    const { res, blob } = await fetchAuthBlob('/api/admin/export-all-excel', 'Excel export failed');
-    if (!blob || blob.size === 0) throw new Error('Excel export returned an empty file. Database was not cleared.');
-    const exportReceipt = res.headers.get('X-Export-Receipt') || '';
-    if (!exportReceipt) throw new Error('Server did not return a backup verification receipt. Database was not cleared.');
-    return {
-      blob,
-      filename: res.headers.get('X-Export-Filename') || `seefpatchpulse-full-backup-${new Date().toISOString().slice(0, 10)}.xlsx`,
-      sheets: Number(res.headers.get('X-Export-Sheets') || 0),
-      exportReceipt,
-    };
-  },
-  clearAllDatabase: (confirmText: string, exportReceipt: string) =>
-    sendJson<{ ok: boolean; clearedAt: string; preservedAdminId: string; cleanedPatchFiles: number; safetyBackupId?: string | null }>('POST', '/api/admin/clear-all', { confirmText, exportReceipt }),
+  clearAllDatabase: (confirmText: string) =>
+    sendJson<{ ok: boolean; clearedAt: string; preservedAdminId: string; cleanedPatchFiles: number; safetyBackupId?: string | null }>('POST', '/api/admin/clear-all', { confirmText }),
   createSqliteBackup: () =>
     sendJson<{ ok: boolean; backup: { filename: string; sizeBytes: number; createdAt: string } }>('POST', '/api/admin/sqlite-backup'),
   saveWizardProgress: (payload: Omit<Partial<SetupWizardProgress>, 'skippedStepIds'> & { skippedStepIds?: string[] }) =>
-    sendJson<{ wizardProgress: SetupWizardProgress }>('PUT', '/api/tenant/wizard-progress', payload),
+    sendJson<{ wizardProgress: SetupWizardProgress }>('PUT', '/api/wizard-progress', payload),
 
   getBackups: () =>
     apiFetch<{
@@ -813,7 +664,7 @@ export const api = {
     const rawWarn = res.headers.get('X-Backup-Warning');
     return {
       blob,
-      filename: res.headers.get('X-Backup-Filename') || `seefpatchpulse-backup-${new Date().toISOString().slice(0, 10)}.ppbackup`,
+      filename: res.headers.get('X-Backup-Filename') || `patchpulse-backup-${new Date().toISOString().slice(0, 10)}.ppbackup`,
       warning: rawWarn ? decodeURIComponent(rawWarn) : null,
     };
   },
@@ -849,28 +700,6 @@ export const api = {
     sendJson<{ ok: boolean; alreadyFinished?: boolean; status?: string; message?: string }>('POST', `/api/activity/${encodeURIComponent(taskId)}/stop`),
   stopAllActivities: () => sendJson<{ ok: boolean; stoppedCount: number }>('POST', '/api/activity/stop-all'),
 
-  installAssetMsi: (
-    assetId: string,
-    payload: {
-      filename: string;
-      contentBase64: string;
-      packageName?: string;
-      siteToken?: string;
-      additionalArgs?: string;
-      credentialRefId?: string | null;
-      domainUsername?: string;
-      domainPassword?: string;
-    }
-  ) =>
-    sendJson<{
-      ok: boolean;
-      verified: boolean;
-      status: 'confirmed' | 'pending_verification' | 'dispatched' | 'failed';
-      message: string;
-      commandExecuted: string;
-      logs: string[];
-      detectedSoftware?: { name: string; version?: string };
-    }>('POST', `/api/assets/${encodeURIComponent(assetId)}/install-msi`, payload),
   verifyAssetSoftware: (assetId: string, search?: string) =>
     sendJson<{ ok: boolean; verified: boolean; detectedSoftware?: InstalledSoftware; message: string }>(
       'POST',

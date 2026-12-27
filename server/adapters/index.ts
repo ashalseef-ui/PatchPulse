@@ -14,7 +14,13 @@ export type {
 } from './types.ts';
 export { isLocalHostAsset } from './types.ts';
 export { LocalHostAdapter } from './localHost.ts';
-export { NetworkProbeAdapter, probeSnmpV3Udp, probeTcpPort } from './networkProbe.ts';
+export {
+  NetworkProbeAdapter,
+  dnsLookupWithTimeout,
+  preflightTargetConnectivity,
+  probeSnmpV3Udp,
+  probeTcpPort,
+} from './networkProbe.ts';
 export {
   compareComparableVersions,
   compareLooseVersions,

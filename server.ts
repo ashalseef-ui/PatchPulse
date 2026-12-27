@@ -6,7 +6,6 @@ import type { NextFunction, Request, Response } from 'express';
 import { getErrorMessage } from './shared/utils.ts';
 import { createAdminRouter } from './server/routes/admin/index.ts';
 import { createAssetsRouter } from './server/routes/assets/index.ts';
-import { createAuthRouter } from './server/routes/auth.ts';
 import { createBackupsRouter } from './server/routes/backups.ts';
 import { createConnectorRouter } from './server/routes/connector.ts';
 import { createCredentialsRouter } from './server/routes/credentials/index.ts';
@@ -14,10 +13,7 @@ import { createDeploymentsRouter } from './server/routes/deployments/index.ts';
 import { createAuditLoggingMiddleware } from './server/logging-audit/index.ts';
 import { createLogsAuditRouter } from './server/routes/logsAudit.ts';
 import { createPatchRepoRouter } from './server/routes/patchRepo.ts';
-import { createTenantRouter } from './server/routes/tenant.ts';
-import { createUninstallsRouter } from './server/routes/uninstalls.ts';
 import { createUpdatesRouter } from './server/routes/updates.ts';
-import { createUpdateSourcesRouter } from './server/routes/updateSources.ts';
 import { createWorkspaceRouter } from './server/routes/workspace.ts';
 import { reconcileInterruptedWorkOnStartup } from './server/engine/index.ts';
 import {
@@ -51,7 +47,7 @@ function jsonErrorHandler(err: unknown, _req: Request, res: Response, _next: Nex
 export function createApiApp(): express.Express {
   const app = express();
   app.disable('x-powered-by');
-  const rawTrustProxy = (process.env.PATCHPILOT_TRUST_PROXY || '').trim().toLowerCase();
+  const rawTrustProxy = (process.env.PATCHPULSE_TRUST_PROXY || '').trim().toLowerCase();
   if (rawTrustProxy === 'true') {
     app.set('trust proxy', true);
   } else if (/^\d+$/.test(rawTrustProxy)) {
@@ -90,7 +86,6 @@ export function createApiApp(): express.Express {
   const standardJson = express.json({ limit: '2mb' });
   const stageJson = express.json({ limit: '40mb' });
   const backupJson = express.json({ limit: '50mb' });
-  const msiUploadJson = express.json({ limit: '150mb' });
   const heartbeatJson = express.json({ limit: '10mb' });
 
   const guardUpload = (parser: express.RequestHandler): express.RequestHandler => (req, res, next) => {
@@ -119,7 +114,6 @@ export function createApiApp(): express.Express {
   };
   const guardedStageJson = guardUpload(stageJson);
   const guardedBackupJson = guardUpload(backupJson);
-  const guardedMsiJson = guardUpload(msiUploadJson);
 
   app.use((req, res, next) => {
     if (req.path === '/api/patch-repo/stage-file') {
@@ -128,10 +122,6 @@ export function createApiApp(): express.Express {
     }
     if (req.path === '/api/admin/backups/preview' || req.path === '/api/admin/backups/restore') {
       guardedBackupJson(req, res, next);
-      return;
-    }
-    if (req.path.endsWith('/install-msi') || req.path.includes('/install-msi')) {
-      guardedMsiJson(req, res, next);
       return;
     }
     if (req.path === '/api/connector/heartbeat') {
@@ -144,20 +134,15 @@ export function createApiApp(): express.Express {
   // Unified logging & automatic audit tracking across all /api routes
   app.use('/api', createAuditLoggingMiddleware());
 
-  // Public auth, dual-auth patch repository, uninstalls, and connector protocol routes
-  // must mount before shared /api session-gated routers so agent & auth calls never hit requireAuth prematurely.
-  app.use('/api/auth', createAuthRouter());
+  // Patch repository and connector protocol routes (connector routes enforce signed token auth)
   app.use('/api/patch-repo', createPatchRepoRouter());
-  app.use('/api/uninstalls', createUninstallsRouter());
   app.use('/api', createConnectorRouter());
 
-  // Session-authenticated domain routers (each enforces requireAuth and role/mode guards at boundary)
-  app.use('/api', createTenantRouter());
+  // Single-workspace PatchPulse domain routers
   app.use('/api', createWorkspaceRouter());
   app.use('/api', createLogsAuditRouter());
   app.use('/api', createAssetsRouter());
   app.use('/api', createUpdatesRouter());
-  app.use('/api', createUpdateSourcesRouter());
   app.use('/api', createDeploymentsRouter());
   app.use('/api', createCredentialsRouter());
   app.use('/api', createBackupsRouter());
@@ -231,7 +216,7 @@ async function createServer(): Promise<void> {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SeefPatchPulse control plane listening on http://0.0.0.0:${PORT}`);
+    console.log(`PatchPulse control plane listening on http://0.0.0.0:${PORT}`);
   });
 
   let shuttingDown = false;
@@ -290,7 +275,7 @@ if (isMainEntry) {
     console.error('[server] Unhandled promise rejection:', reason);
   });
   createServer().catch((err) => {
-    console.error('Failed to start SeefPatchPulse server:', err);
+    console.error('Failed to start PatchPulse server:', err);
     process.exit(1);
   });
 }

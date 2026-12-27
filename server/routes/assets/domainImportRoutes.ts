@@ -12,7 +12,6 @@ import {
   requireVaultCredentials,
 } from '../../engine/context.ts';
 import { assessAllAssetsAgainstUpdates } from '../../feeds/index.ts';
-import { applySavedAutoGroupRules } from '../../domain-scan/groupRules.ts';
 import { type AuthedRequest, asyncHandler, requireRole } from '../../security/middleware.ts';
 
 const INFRA_ASSET_TYPES = new Set([
@@ -228,7 +227,6 @@ export function registerAssetDomainImportRoutes(router: Router): void {
         };
         db.assets.unshift(newAsset);
         indexAsset(newAsset);
-        applySavedAutoGroupRules(db.autoGroupRules ?? [], [newAsset], true);
         createdAssets.push(newAsset);
         createdCount++;
       }

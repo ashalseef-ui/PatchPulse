@@ -14,8 +14,8 @@ export const CIDR_SPEED_PRESETS: Array<{
   {
     id: 'fast',
     label: 'Fast LAN',
-    hint: '64 workers · 150ms · parallel',
-    timeoutMs: 150,
+    hint: '64 workers · 250ms · parallel',
+    timeoutMs: 250,
     concurrency: 64,
     delayMs: 0,
     portProbeMode: 'parallel',

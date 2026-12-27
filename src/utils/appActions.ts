@@ -1,9 +1,7 @@
 import type { ActionCredentialChoice, ActionCredentialPromptRequest } from '../components/credentials/ActionCredentialModal.tsx';
 import { formatFriendlyError } from '../../shared/errorHints.ts';
 import type { ScanScope } from '../../shared/types/index.ts';
-import type { FleetInstalledPatchGroup, UninstallBatchOutcome } from '../../shared/uninstall.ts';
 import { api, type WorkspacePayload } from '../api.ts';
-import { downloadBlob } from './download.ts';
 
 type NotifyFn = (message: string, isError?: boolean) => void;
 
@@ -16,7 +14,6 @@ export function buildAppHandlers(ctx: {
   setSchedulePreselectedUpdateId: (id: string | null) => void;
   setExcludeTarget: (v: { assetId: string; updateId: string } | null) => void;
   setPolicyConfirmed: (v: boolean) => void;
-  setChecklistDismissed: (v: boolean) => void;
   navigateToUpdatesView: () => void;
   refreshWorkspace: () => Promise<void>;
   notify: NotifyFn;
@@ -131,143 +128,9 @@ export function buildAppHandlers(ctx: {
     return { domainUsername: choice.username, domainPassword: choice.password };
   };
 
-  const describeUninstallJobOutcome = (job: { packageName: string; status: string; targets: Array<{ error: string | null }> }) => {
-    const firstErr = job.targets.find((t) => t.error)?.error;
-    if (job.status === 'Completed') return { message: `Uninstalled "${job.packageName}" and verified removal.`, isError: false };
-    if (job.status === 'Pending Approval') return { message: `Uninstall request for "${job.packageName}" submitted for Administrator approval.`, isError: false };
-    if (job.status === 'Running') return { message: `Queued uninstall of "${job.packageName}" to On-Premises Connector — will execute on next agent check-in.`, isError: false };
-    if (job.status === 'Failed' || job.status === 'Partially Completed') {
-      return {
-        message: firstErr ? `Uninstall "${job.packageName}" ${job.status.toLowerCase()}: ${firstErr}` : `Uninstall job for "${job.packageName}" finished as ${job.status}.`,
-        isError: job.status === 'Failed',
-      };
-    }
-    return { message: `Uninstall job for "${job.packageName}" is ${job.status}.`, isError: false };
-  };
-
   const triggerImmediateActivityPoll = () => {
     void import('./activityStore.ts').then((m) => m.triggerActivityStartPoll());
   };
-
-  const runUninstallBatch = async (opts: {
-    kind: 'patch' | 'software';
-    title: string;
-    items: Array<{ packageName: string; targetAssetIds: string[]; sourceCategory?: 'Registry' | 'Package Manager' | 'On-Device' | 'Runtime' }>;
-    targetAssetIds: string[];
-    reason: string;
-  }): Promise<UninstallBatchOutcome> => {
-    try {
-      const uniqueAssetIds = Array.from(new Set(opts.targetAssetIds));
-      const singleAsset = uniqueAssetIds.length === 1 ? workspace.assets.find((a) => a.id === uniqueAssetIds[0]) : undefined;
-      const needsFirstCred = !hasUsableCredentials();
-      const choice = await promptForActionCredentials({
-        actionLabel: opts.kind === 'patch' ? 'Uninstall Patch' : 'Uninstall Software',
-        title: opts.title,
-        targetLabel: singleAsset?.hostname || (uniqueAssetIds.length === 1 ? uniqueAssetIds[0] : `${uniqueAssetIds.length} endpoint(s)`),
-        detail: needsFirstCred
-          ? 'No credentials are saved yet. Enter a login below to continue — saving it to the vault unlocks future scans and tasks automatically.'
-          : undefined,
-        summaryLines: [
-          `Removes ${opts.items.length} ${opts.kind === 'patch' ? 'update(s)' : 'app(s)'} from ${uniqueAssetIds.length} device${uniqueAssetIds.length === 1 ? '' : 's'}`,
-          'A restart may be needed to finish removal',
-          'Action is recorded in the audit log',
-        ],
-        preferredCredentialRefId: singleAsset?.credentialRefId || null,
-        allowDefaultSession: false,
-        defaultSaveToVault: needsFirstCred,
-        confirmLabel: 'Authorize & Uninstall',
-        tone: 'danger',
-      });
-      if (!choice) return { completedCount: 0, runningCount: 0, pendingApprovalCount: 0, failedCount: 0, firstError: null, failedPackageNames: [], cancelled: true };
-
-      const credsPayload = await resolveActionCredPayload(choice, uniqueAssetIds);
-      let completedCount = 0;
-      let runningCount = 0;
-      let pendingApprovalCount = 0;
-      let failedCount = 0;
-      let firstError: string | null = null;
-      const failedPackageNames: string[] = [];
-      let lastJob: Awaited<ReturnType<typeof api.createUninstallJob>>['uninstallJob'] | null = null;
-
-      const pollUninstallUntilSettled = async (
-        initialJob: Awaited<ReturnType<typeof api.createUninstallJob>>['uninstallJob'],
-        inProgress?: boolean
-      ) => {
-        let current = initialJob;
-        if (!inProgress || current.status !== 'Running') return current;
-        let transientFailures = 0;
-        for (let attempt = 0; attempt < 180; attempt++) {
-          await new Promise((r) => setTimeout(r, 1500));
-          try {
-            const polled = await api.getUninstallJob(current.id);
-            transientFailures = 0;
-            current = polled.uninstallJob;
-            if (current.status !== 'Running') break;
-          } catch (pollErr) {
-            transientFailures++;
-            if (transientFailures >= 4) throw pollErr;
-          }
-        }
-        return current;
-      };
-
-      for (const item of opts.items) {
-        triggerImmediateActivityPoll();
-        const res = await api.createUninstallJob({
-          packageName: item.packageName,
-          targetAssetIds: item.targetAssetIds,
-          sourceCategory: item.sourceCategory,
-          reason: opts.reason,
-          executeNow: true,
-          asyncExecution: true,
-          ...credsPayload,
-        });
-        lastJob = await pollUninstallUntilSettled(res.uninstallJob, res.inProgress);
-        const jobErr = lastJob.targets.find((t) => t.error)?.error ?? null;
-        if (!firstError && jobErr) firstError = formatFriendlyError(jobErr, jobErr);
-        if (lastJob.status === 'Completed') completedCount++;
-        else if (lastJob.status === 'Running') runningCount++;
-        else if (lastJob.status === 'Pending Approval') pendingApprovalCount++;
-        else if (lastJob.status === 'Failed' || lastJob.status === 'Partially Completed') {
-          failedCount++;
-          failedPackageNames.push(item.packageName);
-        }
-      }
-
-      void import('./activityStore.ts').then((m) => m.refreshActivitySnapshot());
-      await refreshWorkspace();
-      if (opts.items.length === 1 && lastJob) {
-        const outcome = describeUninstallJobOutcome(lastJob);
-        notify(outcome.isError ? formatFriendlyError(outcome.message, outcome.message) : outcome.message, outcome.isError);
-      } else {
-        const noun = opts.kind === 'patch' ? 'patch uninstall job(s)' : 'uninstall job(s)';
-        notify(
-          `Processed ${opts.items.length} ${noun}: ${completedCount} removed, ${runningCount} queued to connector, ${pendingApprovalCount} pending approval, ${failedCount} failed.${firstError ? ` (${firstError})` : ''}`,
-          failedCount > 0 && completedCount === 0 && runningCount === 0 && pendingApprovalCount === 0
-        );
-      }
-      return { completedCount, runningCount, pendingApprovalCount, failedCount, firstError, failedPackageNames };
-    } catch (err) {
-      void import('./activityStore.ts').then((m) => m.refreshActivitySnapshot());
-      try {
-        await refreshWorkspace();
-      } catch {
-        // Preserve original error message if refresh also fails
-      }
-      const rawMsg = err instanceof Error ? err.message : opts.kind === 'patch' ? 'Patch uninstall failed' : 'Uninstall failed';
-      notify(formatFriendlyError(rawMsg, opts.kind === 'patch' ? 'Patch uninstall failed' : 'Uninstall failed'), true);
-      throw err;
-    }
-  };
-
-  const handleUninstallPatches = (patches: FleetInstalledPatchGroup[], reason: string, targetAssetIdsOverride?: string[]) =>
-    runUninstallBatch({
-      kind: 'patch',
-      title: patches.length === 1 ? `Remove ${patches[0].kbId || patches[0].name}` : `Remove ${patches.length} installed patches`,
-      items: patches.map((p) => ({ packageName: p.uninstallPackageName, targetAssetIds: targetAssetIdsOverride || p.assetIds, sourceCategory: p.sourceCategory })),
-      targetAssetIds: targetAssetIdsOverride || patches.flatMap((p) => p.assetIds),
-      reason,
-    });
 
   const authorizeDeploymentAction = async (
     deploymentId: string,
@@ -698,8 +561,6 @@ export function buildAppHandlers(ctx: {
     runAction,
     runAndRefresh,
     resolveActionCredPayload,
-    runUninstallBatch,
-    handleUninstallPatches,
     authorizeDeploymentAction,
     handleExecuteDeployment,
     handleRollbackDeployment,
@@ -743,21 +604,17 @@ export function buildAppHandlers(ctx: {
       }, 'Manual scan failed');
     },
     handleClearAll: async () => {
-      const { blob, filename, sheets, exportReceipt } = await api.exportAllDataExcel();
-      downloadBlob(blob, filename);
-      const res = await api.clearAllDatabase('CLEAR ALL', exportReceipt);
+      const res = await api.clearAllDatabase('CLEAR ALL');
       ctx.setSelectedAssetId(null);
       ctx.setSelectedUpdateId(null);
       ctx.setSelectedDeploymentId(null);
       ctx.setPolicyConfirmed(false);
-      ctx.setChecklistDismissed(false);
       try {
-        localStorage.removeItem(`patchpilot_setup_startup_${workspace.tenant.id}`);
-        localStorage.removeItem(`patchpilot_setup_policy_${workspace.tenant.id}`);
-        localStorage.removeItem(`patchpilot_setup_checklist_hidden_${workspace.tenant.id}`);
+        localStorage.removeItem(`patchpulse_setup_startup_${workspace.tenant.id}`);
+        localStorage.removeItem(`patchpulse_setup_policy_${workspace.tenant.id}`);
       } catch { /* ignore */ }
       await refreshWorkspace();
-      notify(`Exported ${filename} (${sheets} sheets), cleared database, and removed ${res.cleanedPatchFiles} staged patch file(s).`);
+      notify(`Cleared database and removed ${res.cleanedPatchFiles} staged patch file(s).${res.safetyBackupId ? ` Safety backup: ${res.safetyBackupId}` : ''}`);
     },
   };
 }

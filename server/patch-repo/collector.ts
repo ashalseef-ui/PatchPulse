@@ -4,7 +4,7 @@ import path from 'node:path';
 import type {
   Asset,
   PatchDownloadPreflight,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   StagedPatchFile,
   UpdateItem,
 } from '../../shared/types/index.ts';
@@ -67,7 +67,7 @@ const INSTALLER_EXTENSIONS = new Set([
 ]);
 
 export function stagePatchBuffer(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   rawFilename: string,
   buffer: Buffer,
   updateId: string | null,
@@ -107,7 +107,7 @@ export function stagePatchBuffer(
 }
 
 export async function downloadPatchFromVerifiedUrl(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   rawUrl: string,
   updateId: string | null,
   customFilename?: string,
@@ -320,7 +320,7 @@ function rawCatalogBytesForUpdate(upd: UpdateItem | null | undefined): number {
 }
 
 export function preflightPatchDownload(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   payload: {
     updateIds?: string[];
     url?: string;
@@ -559,7 +559,7 @@ export function preflightPatchDownload(
  * (for direct URLs) or Microsoft Update Catalog size listings (for Windows OS KBs).
  */
 export async function verifyPatchDownloadPreflight(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   payload: {
     updateIds?: string[];
     url?: string;
@@ -696,7 +696,7 @@ export async function verifyPatchDownloadPreflight(
 }
 
 export async function collectRequiredPatchesToRepo(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   updateIds?: string[],
   tenantId?: string,
   options?: CollectRequiredPatchesOptions

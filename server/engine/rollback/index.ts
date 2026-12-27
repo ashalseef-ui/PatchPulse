@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import os from 'node:os';
 import type {
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   RollbackSummary,
   RollbackTargetResult,
   UserAccount,
@@ -65,7 +65,7 @@ export { applyConnectorRollbackResult } from './connectorResult.ts';
  * - Honest fallback reporting for offline connectors or non-Windows agentless targets
  */
 export async function executeDeploymentRollback(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   deploymentId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
   reason?: string,

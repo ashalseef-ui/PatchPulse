@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import type { PatchPilotDatabase } from '../../shared/types/index.ts';
+import type { PatchPulseDatabase } from '../../shared/types/index.ts';
 import { requireVaultCredentials } from '../engine/context.ts';
 import {
   buildEphemeralDomainCredentialContext,
@@ -39,7 +39,7 @@ export function parseOptionalTargetAssetIds(
  * and enforces `requireVaultCredentials`. On failure writes HTTP 400 and returns `null`.
  */
 export function resolveActionCredentials(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId: string,
   res: Response,
   body: {

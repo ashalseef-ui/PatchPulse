@@ -22,17 +22,17 @@ const args = Object.fromEntries(
   })
 );
 
-const CONTROL_PLANE_URL = (args.url || process.env.PATCHPILOT_URL || 'http://localhost:3000').replace(/\\/$/, '');
-const CONNECTOR_ID = args.id || process.env.PATCHPILOT_CONNECTOR_ID || '';
-const CONNECTOR_TOKEN = args.token || process.env.PATCHPILOT_CONNECTOR_TOKEN || '';
-const CONNECTOR_SIGNING_KEY = args['signing-key'] || process.env.PATCHPILOT_CONNECTOR_SIGNING_KEY || '';
-const ALLOW_INSECURE_HTTP = args['allow-insecure-http'] === 'true' || process.env.PATCHPILOT_ALLOW_INSECURE_HTTP === 'true';
+const CONTROL_PLANE_URL = (args.url || process.env.PATCHPULSE_URL || 'http://localhost:3000').replace(/\\/$/, '');
+const CONNECTOR_ID = args.id || process.env.PATCHPULSE_CONNECTOR_ID || '';
+const CONNECTOR_TOKEN = args.token || process.env.PATCHPULSE_CONNECTOR_TOKEN || '';
+const CONNECTOR_SIGNING_KEY = args['signing-key'] || process.env.PATCHPULSE_CONNECTOR_SIGNING_KEY || '';
+const ALLOW_INSECURE_HTTP = args['allow-insecure-http'] === 'true' || process.env.PATCHPULSE_ALLOW_INSECURE_HTTP === 'true';
 const EXECUTE_JOBS = args['execute-jobs'] === 'true' || args.watch === 'true';
 const WATCH_MODE = args.watch === 'true';
 const WATCH_INTERVAL_MS = Math.max(5000, (Number(args.interval) || 30) * 1000);
 
 if (args.token || args['signing-key']) {
-  console.warn('Warning: Passing --token or --signing-key via CLI arguments exposes secrets in process listings. Prefer PATCHPILOT_CONNECTOR_TOKEN and PATCHPILOT_CONNECTOR_SIGNING_KEY environment variables.');
+  console.warn('Warning: Passing --token or --signing-key via CLI arguments exposes secrets in process listings. Prefer PATCHPULSE_CONNECTOR_TOKEN and PATCHPULSE_CONNECTOR_SIGNING_KEY environment variables.');
 }
 try {
   const parsedUrl = new URL(CONTROL_PLANE_URL);
@@ -123,7 +123,7 @@ async function executeAgentUninstall(pkgName, hostname) {
       }
     }
     const psFind = \`
-$t=$env:PATCHPILOT_PKG_NAME
+$t=$env:PATCHPULSE_PKG_NAME
 $kb=$env:PP_KB
 $items=@()
 foreach($rp in @('HKLM:\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\*','HKLM:\\\\Software\\\\WOW6432Node\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\*','HKCU:\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\*')){
@@ -159,7 +159,7 @@ if($psPath -and (Test-Path -LiteralPath $psPath -ErrorAction SilentlyContinue)){
 \`;
     let items = [];
     try {
-      const res = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psFind], { timeout: 25000, windowsHide: true, env: { ...process.env, PATCHPILOT_PKG_NAME: clean, PP_KB: kbId } });
+      const res = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psFind], { timeout: 25000, windowsHide: true, env: { ...process.env, PATCHPULSE_PKG_NAME: clean, PP_KB: kbId } });
       const parsed = res.stdout && res.stdout.trim() ? JSON.parse(res.stdout.trim()) : null;
       items = Array.isArray(parsed && parsed.items) ? parsed.items : [];
     } catch {}
@@ -238,7 +238,7 @@ if($psPath -and (Test-Path -LiteralPath $psPath -ErrorAction SilentlyContinue)){
         } catch {}
       }
       try {
-        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Package -Name $env:PATCHPILOT_PKG_NAME -ErrorAction Stop | Uninstall-Package -Force -ErrorAction Stop'], { timeout: 180000, windowsHide: true, env: { ...process.env, PATCHPILOT_PKG_NAME: match.name || clean } });
+        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Package -Name $env:PATCHPULSE_PKG_NAME -ErrorAction Stop | Uninstall-Package -Force -ErrorAction Stop'], { timeout: 180000, windowsHide: true, env: { ...process.env, PATCHPULSE_PKG_NAME: match.name || clean } });
         summaries.push(\`Uninstall-Package "\${match.name || clean}"\`);
       } catch (err) {
         return { ok: false, summary: String(err && (err.stderr || err.message) || \`Failed to uninstall "\${clean}" on Windows.\`) };
@@ -247,7 +247,7 @@ if($psPath -and (Test-Path -LiteralPath $psPath -ErrorAction SilentlyContinue)){
     if (permErr) return { ok: false, summary: permErr };
     if (!anyReboot) {
       try {
-        const chk = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psFind], { timeout: 25000, windowsHide: true, env: { ...process.env, PATCHPILOT_PKG_NAME: clean, PP_KB: kbId } });
+        const chk = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psFind], { timeout: 25000, windowsHide: true, env: { ...process.env, PATCHPULSE_PKG_NAME: clean, PP_KB: kbId } });
         const rem = chk.stdout && chk.stdout.trim() ? JSON.parse(chk.stdout.trim()) : null;
         if (rem && Array.isArray(rem.items) && rem.items.length > 0) {
           return { ok: false, summary: \`Uninstall exited with code 0, but "\${clean}" is still registered on \${hostname}.\` };
@@ -349,7 +349,7 @@ async function runPs(script, timeout = 25000) {
   let tempFile = null;
   let psArgs;
   if (script.length >= 12000) {
-    tempFile = path.join(os.tmpdir(), \`patchpilot-agent-\${crypto.randomUUID()}.ps1\`);
+    tempFile = path.join(os.tmpdir(), \`patchpulse-agent-\${crypto.randomUUID()}.ps1\`);
     fs.writeFileSync(tempFile, \`\\uFEFF\${script}\`, { encoding: 'utf8', mode: 0o600 });
     psArgs = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tempFile];
   } else {
@@ -698,7 +698,7 @@ async function runSinglePass() {
   const { jobs } = await apiRequest('/api/connector/jobs', 'GET');
   if (!Array.isArray(jobs) || jobs.length === 0) return;
   if (!CONNECTOR_SIGNING_KEY) {
-    console.warn(\`\${jobs.length} queued job(s) found, but --signing-key / PATCHPILOT_CONNECTOR_SIGNING_KEY is required to submit signed results.\`);
+    console.warn(\`\${jobs.length} queued job(s) found, but --signing-key / PATCHPULSE_CONNECTOR_SIGNING_KEY is required to submit signed results.\`);
     return;
   }
 
@@ -760,7 +760,7 @@ async function run() {
 }
 
 if (!CONNECTOR_ID || !CONNECTOR_TOKEN) {
-  console.error('Set PATCHPILOT_CONNECTOR_ID and PATCHPILOT_CONNECTOR_TOKEN (or pass --id=... --token=...).');
+  console.error('Set PATCHPULSE_CONNECTOR_ID and PATCHPULSE_CONNECTOR_TOKEN (or pass --id=... --token=...).');
   process.exit(1);
 }
 run().catch((e) => { console.error('Scan error:', e.message); process.exit(1); });

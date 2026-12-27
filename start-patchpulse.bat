@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-title SeefPatchPulse Control Plane
+title PatchPulse Control Plane
 
 :: 1. Normalize working directory (handles spaces and trailing slashes safely)
 set "SCRIPT_DIR=%~dp0"
@@ -8,7 +8,7 @@ if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 cd /d "%SCRIPT_DIR%"
 
 echo ==================================================
-echo   SeefPatchPulse - Patch Management ^& Inventory Console
+echo   PatchPulse - Patch Management ^& Inventory Console
 echo ==================================================
 echo.
 
@@ -35,7 +35,7 @@ if not defined NODE_MAJOR (
   exit /b 1
 )
 if !NODE_MAJOR! lss 26 (
-  echo [ERROR] Node.js !NODE_VER! detected; SeefPatchPulse requires Node.js 26 LTS or newer.
+  echo [ERROR] Node.js !NODE_VER! detected; PatchPulse requires Node.js 26 LTS or newer.
   echo [HINT]  Run install.bat to remove older Node.js versions and install Node.js 26 LTS.
   echo.
   pause
@@ -85,8 +85,8 @@ if errorlevel 1 (
 netstat -ano 2>nul | findstr /r /c:":!PORT! .*LISTENING" >nul 2>&1
 if !errorLevel! equ 0 (
   echo [WARN] Port !PORT! is already in use by another process.
-  echo [WARN] If SeefPatchPulse is already running, you can connect at http://localhost:!PORT!
-  echo [WARN] To use a different port, set PORT before running: set PORT=3001 ^&^& start-patchpilot.bat
+  echo [WARN] If PatchPulse is already running, you can connect at http://localhost:!PORT!
+  echo [WARN] To use a different port, set PORT before running: set PORT=3001 ^&^& start-patchpulse.bat
   echo.
 )
 
@@ -113,7 +113,7 @@ if "!NEED_BUILD!"=="1" (
   )
 )
 
-echo [INFO] Starting SeefPatchPulse on http://localhost:!PORT!
+echo [INFO] Starting PatchPulse on http://localhost:!PORT!
 echo [INFO] The web console will open in your default browser once the server is ready.
 echo [INFO] Press Ctrl+C in this window at any time to stop the server.
 echo.
@@ -130,14 +130,14 @@ if "!USE_DEV_SERVER!"=="1" (
   if not defined NODE_ENV set "NODE_ENV=production"
   set "HAS_ENV_SECRETS=0"
   set "HAS_DISK_FLAG_IN_ENV=0"
-  if defined PATCHPILOT_SESSION_SECRET if defined PATCHPILOT_CONNECTOR_SECRET if defined PATCHPILOT_VAULT_KEY set "HAS_ENV_SECRETS=1"
+  if defined PATCHPULSE_SESSION_SECRET if defined PATCHPULSE_CONNECTOR_SECRET if defined PATCHPULSE_VAULT_KEY set "HAS_ENV_SECRETS=1"
   if exist ".env" (
-    findstr /r /c:"^PATCHPILOT_SESSION_SECRET=..*" ".env" >nul && findstr /r /c:"^PATCHPILOT_CONNECTOR_SECRET=..*" ".env" >nul && findstr /r /c:"^PATCHPILOT_VAULT_KEY=..*" ".env" >nul && set "HAS_ENV_SECRETS=1"
-    findstr /r /c:"^PATCHPILOT_ALLOW_DISK_KEYS=..*" ".env" >nul && set "HAS_DISK_FLAG_IN_ENV=1"
+    findstr /r /c:"^PATCHPULSE_SESSION_SECRET=..*" ".env" >nul && findstr /r /c:"^PATCHPULSE_CONNECTOR_SECRET=..*" ".env" >nul && findstr /r /c:"^PATCHPULSE_VAULT_KEY=..*" ".env" >nul && set "HAS_ENV_SECRETS=1"
+    findstr /r /c:"^PATCHPULSE_ALLOW_DISK_KEYS=..*" ".env" >nul && set "HAS_DISK_FLAG_IN_ENV=1"
   )
-  if "!HAS_ENV_SECRETS!"=="0" if not defined PATCHPILOT_ALLOW_DISK_KEYS if "!HAS_DISK_FLAG_IN_ENV!"=="0" (
-    set "PATCHPILOT_ALLOW_DISK_KEYS=true"
-    echo [INFO] Single-node mode: persisting generated keys in data\.patchpilot-keys.json.
+  if "!HAS_ENV_SECRETS!"=="0" if not defined PATCHPULSE_ALLOW_DISK_KEYS if "!HAS_DISK_FLAG_IN_ENV!"=="0" (
+    set "PATCHPULSE_ALLOW_DISK_KEYS=true"
+    echo [INFO] Single-node mode: persisting generated keys in data\.patchpulse-keys.json.
   )
   echo [INFO] Running in production mode ^(NODE_ENV=!NODE_ENV!^)...
   node dist-server\server.js
@@ -146,10 +146,10 @@ if "!USE_DEV_SERVER!"=="1" (
 if errorlevel 1 (
   echo.
   echo ==================================================
-  echo [ERROR] SeefPatchPulse stopped unexpectedly ^(code: !errorLevel!^).
+  echo [ERROR] PatchPulse stopped unexpectedly ^(code: !errorLevel!^).
   echo ==================================================
   echo [HINT] Common causes:
-  echo   1. Port !PORT! is already in use by another app or another SeefPatchPulse window.
+  echo   1. Port !PORT! is already in use by another app or another PatchPulse window.
   echo   2. Missing dependencies: Run install.bat to repair.
   echo   3. Node.js version conflict: Node.js 26 LTS or newer is required.
   echo   4. Stale build output: Run install.bat or npm run build to rebuild dist and dist-server.

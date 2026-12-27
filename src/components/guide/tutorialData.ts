@@ -1,6 +1,6 @@
 import type React from 'react';
 import { CheckSquare, GitBranch, HardDrive, KeyRound, PackageCheck, Radar } from 'lucide-react';
-import type { NavView } from '../dashboard/DashboardView.tsx';
+import type { NavView } from '../../types/nav.ts';
 import type { WorkspacePayload } from '../../api.ts';
 
 interface TutorialStep {
@@ -67,12 +67,6 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     details: 'CISA KEV flags vulnerabilities actively exploited in the wild; MSRC provides Microsoft security bulletins and KB IDs; NVD CVSS scores technical severity (0–10); FIRST EPSS estimates the 30-day probability of real-world exploitation.',
   },
   {
-    term: 'Update Sources & Firewall Allowlist',
-    category: 'Updates & Threat Intel',
-    summary: 'Central registry of every OS threat feed, Microsoft Update Catalog, Windows OS, Defender, and CRL endpoint.',
-    details: 'Located under Patches → Storage & Sources → Update Sources. Lets you verify live HTTPS links, export TXT/CSV/JSON domain allowlists for proxy/firewall teams, and add custom approved vendor update hosts.',
-  },
-  {
     term: 'Asset-Update Assessment',
     category: 'Updates & Threat Intel',
     summary: 'Automatic matching between an asset’s collected OS/software and known update advisories.',
@@ -94,13 +88,13 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     term: 'Patch Storage',
     category: 'Deployment & Governance',
     summary: 'Local SHA-256 verified repository for downloading each unique patch once and serving endpoints locally.',
-    details: 'Located under Patches → Storage & Sources. Scans merge missing updates by UpdateID + RevisionNumber, the repo downloads only files not already stored, and endpoints copy from local storage before installing and rescanning.',
+    details: 'Located under Patches → Patch Storage. Scans merge missing updates by UpdateID + RevisionNumber, the repo downloads only files not already stored, and endpoints copy from local storage before installing and rescanning.',
   },
   {
     term: 'On-Demand Credentials (Changes Only)',
     category: 'Deployment & Governance',
     summary: 'Browsing, Threat Check, scanning, and discovery run directly — credentials are requested only when making device changes.',
-    details: 'PatchPulse v1.0.0 removes global Read-Only Mode locks. Threat Check syncs vulnerability feeds with no login required and keeps the last good copy with a stale warning if feeds are down. Admin credentials are prompted only when executing software installs, uninstalls, patch deployments, or rollbacks, and cancelled prompts keep selections intact and are audited.',
+    details: 'PatchPulse v1.0.0 removes global Read-Only Mode locks. Threat Check syncs vulnerability feeds with no login required and keeps the last good copy with a stale warning if feeds are down. Admin credentials are prompted only when executing OS patch deployments or rollbacks, and cancelled prompts keep selections intact and are audited.',
   },
   {
     term: 'Direct Deployments, Failure Types & Readiness Checks',
@@ -109,10 +103,10 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     details: 'Before execution, PatchPulse checks transport support (unsupported targets record Not executed, never Compliant), offers Wake-on-LAN with a 3-minute wait (marking timeouts as Failed: Wake timeout), and re-checks approved unexpired exclusions. Failures are separated into Auth Failed (2-attempt login cap), Safety Failed (pre-check retry limit or disk blocker), Exec Failed (install, rollback, or verification error), and Failed: Wake timeout. PatchPulse never auto-retries after Auth Failed or Safety Failed, and offers Retry / Rollback only for Exec Failed outcomes. If saving a finished result fails, it is held as Unsaved for a save-only retry that never re-runs device changes.',
   },
   {
-    term: 'Appearance, Themes & Layout Shells',
+    term: 'Default Console Layout',
     category: 'Deployment & Governance',
-    summary: 'Switch between 9 curated presets across distinct design styles (Frosted Glass, Technical HUD, Editorial, 2px High-Contrast, Layered Slate) under Settings → Appearance.',
-    details: 'Choose from 9 curated presets across distinct surface materials, borders, and tab styles — including Aurora Glass (light frosted glass), High-Contrast Studio (2px bold solid frames), Twilight Slate (low-glare layered dark), Obsidian Emerald (compact graphite workbench), Spatial Glass (midnight dot-grid frosted glass), and Swiss Editorial (flat hairline) — plus 4 navigation layouts, 8 accent colors, spacing density, and corner geometry. Preferences save locally in your browser without affecting fleet data.',
+    summary: 'Clean, focused single-sidebar console layout optimized for OS patch management and device inventory.',
+    details: 'PatchPulse uses a consistent light workspace theme and sidebar navigation so teams spend time on inventory, threat matching, and OS patching rather than configuring visual themes.',
   },
   {
     term: 'Encrypted Backup & Restore (.ppbackup)',
@@ -142,7 +136,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     term: 'Logs & Audit Module (SHA-256 Chain, Activity Logs & Remote PC Logs)',
     category: 'Deployment & Governance',
     summary: 'Unified observability and tamper-evident auditing center under Logs & Audit in the main navigation.',
-    details: 'Consolidates Audit Trail (SHA-256 cryptographic hash-chained events with live integrity verification), Activity & System Logs (persistent daily JSONL capture of every scan, download, install, API request, and security denial), Remote PC Logs (per-endpoint execution transcripts), and Compliance Reports.',
+    details: 'Consolidates Audit Trail (SHA-256 cryptographic hash-chained events with live integrity verification), Activity & System Logs (persistent daily JSONL capture of every scan, download, install, API request, and security denial), and Remote PC Logs (per-endpoint execution transcripts).',
   },
 ];
 
@@ -182,7 +176,7 @@ export function buildTutorialSteps(
       definition: 'Device discovery finds endpoints on your network or Active Directory domain and registers them in the Asset Inventory with hostnames, IP addresses, OS hints, and inferred asset types.',
       whyItMatters: 'You cannot track missing patches or compliance until devices exist in Assets. Discovery automates onboarding entire subnets or AD organizational units instead of adding hosts one by one.',
       steps: [
-        { action: 'Open Startup Wizard, Overview "Discover assets", or Assets → CIDR / Domain Scan', detail: 'When no endpoints exist yet, Overview shows a "Discover assets" button straight into discovery. In the 3-step Startup Wizard, add manual devices by IP or endpoint name (comma-separated supported), run a full-range CIDR sweep, or jump to AD Domain Scan—with live progress %, counts, and a Stop button. Discovery is optional: click Finish Setup anytime (even with zero devices found) to go straight to Endpoints.' },
+        { action: 'Open Startup Wizard or Endpoints → CIDR / Domain Scan', detail: 'When no endpoints exist yet, Endpoints shows a "Discover Assets" button straight into discovery. In the 3-step Startup Wizard, add manual devices by IP or endpoint name (comma-separated supported), run a full-range CIDR sweep, or jump to AD Domain Scan—with live progress %, counts, and a Stop button. Discovery is optional: click Finish Setup anytime (even with zero devices found) to go straight to Endpoints.' },
         { action: 'Run the scan (optionally auto-add new devices)', detail: 'Click "Run CIDR Scan" to preview discovered computers with live progress on screen and choose which to import — or check "Auto-add new devices" to enroll newly found Windows hosts directly into Endpoints. Every scan runs only when triggered on screen.' },
         { action: 'Import selected hosts to Endpoints (without extra scan)', detail: 'In Domain/CIDR Scan, select endpoints and click "Import Selected" to enroll them with the selected credential and mark reachability/login status — without starting extra automatic scans.' },
       ],
@@ -224,7 +218,7 @@ export function buildTutorialSteps(
       definition: 'Running a Threat Check fetches live OS vulnerability advisories from CISA KEV, Microsoft MSRC, FIRST EPSS, and NVD CVSS, then automatically correlates them against every asset’s operating system version.',
       whyItMatters: 'This is the step that turns OS version inventory into actionable patch intelligence—telling you which OS CVEs and KBs apply to which specific devices.',
       steps: [
-        { action: 'Run Threat Check from Overview or Patches', detail: 'Click "Run Threat Check" on Overview or inside Patches to sync OS advisories from CISA KEV, MSRC, EPSS, and CVSS feeds and refresh matches against collected OS versions without sweeping devices.' },
+        { action: 'Run Threat Check from Patches', detail: 'Click "Run Threat Check" inside Patches to sync OS advisories from CISA KEV, MSRC, EPSS, and CVSS feeds and refresh matches against collected OS versions without sweeping devices.' },
         { action: 'Optionally import custom OS advisories', detail: 'Use "Import Advisory" for OS-specific bulletins not covered by public feeds. Hardware driver, BIOS/firmware, and third-party application updates are disabled.' },
       ],
       keyOutputs: [
@@ -235,7 +229,6 @@ export function buildTutorialSteps(
       statusSummary: workspace.updates.length > 0 ? `${workspace.updates.length} advisories · ${applicablePairsCount} applicable matches` : 'No vulnerability feeds synced yet',
       actions: [
         { label: 'Go to Patches', view: 'updates', primary: true },
-        { label: 'View Update Sources & Allowlist', view: 'update-sources' },
       ],
     },
     {
@@ -247,10 +240,8 @@ export function buildTutorialSteps(
       definition: 'Checking needed patches means reviewing Asset-Update Assessments—every device-to-update pair marked Pending, Approved, Scheduled, Reboot required, or Failed shows exactly what a device still needs.',
       whyItMatters: 'Instead of guessing what a machine is missing, you can inspect gaps at three levels: single-device view, risk-prioritized queue, or full compliance matrix.',
       steps: [
-        { action: 'Quick jump with Ctrl+K (or Cmd+K) anywhere', detail: 'Press Ctrl+K (or click Search in the top bar) to jump straight to any device, update, installed app, rollout, or page.' },
-        { action: 'Option A — Overview queue ("By Update" / "By Device")', detail: 'In Overview → What needs attention, switch between "By Update" and "By Device" to see the highest-risk gaps and jump straight to patching. Empty secondary tabs hide automatically until they have items.' },
-        { action: 'Option B — Single device or priority queue', detail: 'Open a device drawer (Updates tab) for one PC, or go to Patches → Missing & Priority to switch between "Priority Risk" and phased "Install Sequence".' },
-        { action: 'Option C — Filter the full fleet matrix (Patches → Compliance & Catalog)', detail: 'Use the "Compliance Matrix" switcher, filter by "Pending" (or "Reboot required" / "Failed"), and search by hostname, KB, or CVE to review or export gaps.' },
+        { action: 'Option A — Single device or priority queue', detail: 'Open a device drawer (Updates tab) for one PC, or go to Patches → Missing & Priority to switch between "Priority Risk" and phased "Install Sequence".' },
+        { action: 'Option B — Filter the full fleet matrix (Patches → Compliance & Catalog)', detail: 'Use the "Compliance Matrix" switcher, filter by "Pending" (or "Reboot required" / "Failed"), and search by hostname, KB, or CVE to review gaps.' },
       ],
       keyOutputs: [
         'Clear list of Pending patches and version gaps for every scanned device',
@@ -270,8 +261,8 @@ export function buildTutorialSteps(
       title: 'Stage & Deploy Updates',
       shortTitle: 'Deploy Updates',
       Icon: GitBranch,
-      definition: 'Stage SHA-256 verified installers under Patches → Storage & Sources and deploy updates directly to all eligible devices or a selected subset — no mode lock to unlock first.',
-      whyItMatters: 'You can prepare downloads and inspect devices freely, while every install, uninstall, deployment, or rollback prompts for credentials and records a complete audit trail.',
+      definition: 'Stage SHA-256 verified installers under Patches → Patch Storage and deploy updates directly to all eligible devices or a selected subset — no mode lock to unlock first.',
+      whyItMatters: 'You can prepare downloads and inspect devices freely, while every OS patch deployment or rollback prompts for credentials and records a complete audit trail.',
       steps: [
         { action: 'Review policy safeguards & impact estimates before scheduling', detail: 'Under Settings → Policy & Safety, enable Windows System Restore checkpoints and default Post-Patch Reboot policy. When opening an update or scheduling a deployment, review the Patch Impact & Reboot Estimate (transfer size, duration, reboot waves, and safety warnings) first.' },
         { action: 'Stage OS patches locally (with existing-file pre-check)', detail: 'In a device’s Updates tab or under Patches, missing OS patches show item sizes plus total size on top and download with an inline progress bar. Before downloading, PatchPulse checks local storage for existing files and disables the download button once everything is stored.' },

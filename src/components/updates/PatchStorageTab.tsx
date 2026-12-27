@@ -28,7 +28,6 @@ export function PatchStorageTab({
   onOpenStageModal,
   onDeleteStagedPatch,
   onScheduleDeployment,
-  onOpenUpdateSources,
   onRefreshWorkspace,
   onNotify,
 }: {
@@ -52,7 +51,6 @@ export function PatchStorageTab({
   onOpenStageModal: (preselectedUpdateId?: string) => void;
   onDeleteStagedPatch: (id: string) => Promise<void>;
   onScheduleDeployment?: (updateId: string) => void;
-  onOpenUpdateSources?: () => void;
   onRefreshWorkspace?: () => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
@@ -210,15 +208,6 @@ export function PatchStorageTab({
                   · {workspace.patchRepoHealth.fileCount} file(s) (
                   {formatByteSize(workspace.patchRepoHealth.totalBytes)})
                 </span>
-              )}
-              {onOpenUpdateSources && (
-                <button
-                  type="button"
-                  onClick={onOpenUpdateSources}
-                  className="font-medium text-blue-700 hover:underline"
-                >
-                  · Sources
-                </button>
               )}
             </div>
           </div>

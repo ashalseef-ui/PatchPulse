@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react';
 import type { GovernanceSettings } from '../../../shared/types/index.ts';
 import { api, type WorkspacePayload } from '../../api.ts';
 import { CredentialsView } from '../credentials/CredentialsView.tsx';
-import { AppearanceTab } from './AppearanceTab.tsx';
 import { BackupRestoreTab } from './BackupRestoreTab.tsx';
 import { GovernancePolicyTab } from './GovernancePolicyTab.tsx';
 import { ClearAllDatabaseModal } from './SettingsSafetyModals.tsx';
 import { SectionTabs } from '../ui/SectionTabs.tsx';
 
-export type SettingsTab = 'general' | 'appearance' | 'credentials' | 'backups';
+export type SettingsTab = 'general' | 'credentials' | 'backups';
 
 export function SettingsView({
   workspace,
@@ -53,13 +52,10 @@ export function SettingsView({
         onChange={setActiveTab}
         tabs={[
           { id: 'general', label: 'Policy & Safety' },
-          { id: 'appearance', label: 'Appearance' },
           { id: 'credentials', label: 'Credentials', count: workspace.credentialRefs.length },
           { id: 'backups', label: 'Backup & Restore' },
         ]}
       />
-
-      {activeTab === 'appearance' && <AppearanceTab onNotify={onNotify} />}
 
       {activeTab === 'backups' && (
         <BackupRestoreTab

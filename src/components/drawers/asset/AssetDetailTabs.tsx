@@ -1,8 +1,6 @@
-import { Download, Search, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { formatFriendlyError } from '../../../../shared/errorHints.ts';
+import { Download, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { Asset, AssetUpdate, InstalledSoftware, SoftwareSourceCategory, UpdateItem } from '../../../../shared/types/index.ts';
-import { getProtectedPackageReason, getUninstallCommandPreview, type UninstallBatchOutcome } from '../../../../shared/uninstall.ts';
 import { downloadCsvRows } from '../../../utils/download.ts';
 
 export { AssetDriversTab } from './AssetDriversTab.tsx';
@@ -12,8 +10,6 @@ export { AssetMetadataEditor } from './AssetMetadataEditor.tsx';
 export function AssetSoftwareTab({
   asset,
   software,
-  canOperate = false,
-  onUninstallSoftware,
 }: {
   asset: Asset;
   software: InstalledSoftware[];
@@ -21,37 +17,10 @@ export function AssetSoftwareTab({
   updates?: UpdateItem[];
   canOperate?: boolean;
   onSelectUpdate?: (update: UpdateItem) => void;
-  onUninstallSoftware?: (
-    items: InstalledSoftware[],
-    reason: string
-  ) => Promise<UninstallBatchOutcome | void>;
 }) {
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'ALL' | SoftwareSourceCategory>('ALL');
   const [showSourceFilter, setShowSourceFilter] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [confirmTargets, setConfirmTargets] = useState<InstalledSoftware[]>([]);
-  const [uninstallReason, setUninstallReason] = useState('');
-  const [uninstalling, setUninstalling] = useState(false);
-  const [actionOutcome, setActionOutcome] = useState<{
-    kind: 'success' | 'error' | 'info';
-    title: string;
-    detail?: string | null;
-  } | null>(null);
-
-  useEffect(() => {
-    setSelectedIds([]);
-    setConfirmTargets([]);
-    setActionOutcome(null);
-  }, [asset.id]);
-
-  useEffect(() => {
-    const valid = new Set(software.map((s) => s.id));
-    setSelectedIds((prev) => {
-      const next = prev.filter((id) => valid.has(id));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [software]);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = {
@@ -89,32 +58,6 @@ export function AssetSoftwareTab({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [software, query, sourceFilter]);
 
-  const selectableFiltered = useMemo(
-    () => filtered.filter((s) => !getProtectedPackageReason(s.name)),
-    [filtered]
-  );
-
-  const allVisibleSelectableChecked =
-    selectableFiltered.length > 0 &&
-    selectableFiltered.every((s) => selectedIds.includes(s.id));
-
-  const selectedSoftwareRows = useMemo(
-    () => software.filter((s) => selectedIds.includes(s.id)),
-    [software, selectedIds]
-  );
-
-  const openConfirmFor = (items: InstalledSoftware[]) => {
-    if (items.length === 0) return;
-    setConfirmTargets(items);
-    if (items.length === 1) {
-      setUninstallReason(`Uninstall ${items[0].name} (${items[0].version}) from ${asset.hostname}`);
-    } else {
-      setUninstallReason(
-        `Uninstall ${items.length} selected packages (${items.map((i) => i.name).slice(0, 3).join(', ')}${items.length > 3 ? '...' : ''}) from ${asset.hostname}`
-      );
-    }
-  };
-
   const exportCsv = () => {
     downloadCsvRows(
       ['Name', 'Version', 'Vendor / Publisher', 'Category', 'Source', 'Arch', 'Size (MB)', 'Install Path'],
@@ -135,36 +78,8 @@ export function AssetSoftwareTab({
   return (
     <div className="space-y-3 text-xs">
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
-        Read-only software inventory collected from this device. Third-party software update checks are disabled; manual uninstall remains available.
+        Read-only software inventory collected from this device.
       </div>
-
-      {actionOutcome && (
-        <div
-          className={`rounded-lg border px-3 py-2.5 flex items-start justify-between gap-2 ${
-            actionOutcome.kind === 'error'
-              ? 'border-red-300 bg-red-50 text-red-950'
-              : actionOutcome.kind === 'info'
-                ? 'border-blue-200 bg-blue-50 text-blue-950'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-950'
-          }`}
-        >
-          <div className="space-y-1 min-w-0">
-            <div className="font-semibold">{actionOutcome.title}</div>
-            {actionOutcome.detail && (
-              <div className="font-mono text-[11px] break-words whitespace-pre-wrap opacity-90">
-                {actionOutcome.detail}
-              </div>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setActionOutcome(null)}
-            className="text-[11px] font-semibold shrink-0 hover:underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
@@ -229,72 +144,21 @@ export function AssetSoftwareTab({
         </div>
       )}
 
-      {canOperate && onUninstallSoftware && selectedIds.length > 0 && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-          <span className="font-semibold text-blue-950 tabular-nums">
-            {selectedIds.length} package(s) selected
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openConfirmFor(selectedSoftwareRows)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-700 text-white font-medium hover:bg-red-800"
-            >
-              <Trash2 className="w-3 h-3" />
-              <span>Uninstall Selected ({selectedIds.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedIds([])}
-              className="px-2 py-1 text-slate-600 hover:text-slate-900"
-            >
-              Clear
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="border border-slate-200 rounded-lg overflow-hidden">
         <div className="overflow-x-auto max-h-[52vh]">
           <table className="w-full text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
               <tr>
-                {canOperate && onUninstallSoftware && (
-                  <th scope="col" className="px-3 py-2 w-8">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all uninstallable software"
-                      disabled={selectableFiltered.length === 0}
-                      checked={allVisibleSelectableChecked}
-                      onChange={() => {
-                        if (allVisibleSelectableChecked) {
-                          const visIds = new Set(selectableFiltered.map((s) => s.id));
-                          setSelectedIds((prev) => prev.filter((id) => !visIds.has(id)));
-                        } else {
-                          setSelectedIds((prev) =>
-                            Array.from(new Set([...prev, ...selectableFiltered.map((s) => s.id)]))
-                          );
-                        }
-                      }}
-                    />
-                  </th>
-                )}
                 <th scope="col" className="px-3 py-2 font-medium">Software / Package</th>
                 <th scope="col" className="px-3 py-2 font-medium">Exact Version</th>
                 <th scope="col" className="px-3 py-2 font-medium">Source</th>
                 <th scope="col" className="px-3 py-2 font-medium">Publisher</th>
-                {onUninstallSoftware && (
-                  <th scope="col" className="px-3 py-2 font-medium text-right">Action</th>
-                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {filtered.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={(onUninstallSoftware ? 5 : 4) + (canOperate && onUninstallSoftware ? 1 : 0)}
-                    className="px-4 py-8 text-center text-slate-500 space-y-2"
-                  >
+                  <td colSpan={4} className="px-4 py-8 text-center text-slate-500 space-y-2">
                     <div>No matching software entries collected for this filter.</div>
                     {(query.length > 0 || sourceFilter !== 'ALL') && (
                       <button
@@ -312,188 +176,42 @@ export function AssetSoftwareTab({
                   </td>
                 </tr>
               ) : (
-                filtered.map((sw) => {
-                  const protectedReason = getProtectedPackageReason(sw.name);
-                  const checked = selectedIds.includes(sw.id);
-                  return (
-                    <tr
-                      key={sw.id}
-                      className={`hover:bg-slate-50 ${checked ? 'bg-blue-50/40' : ''}`}
-                    >
-                      {canOperate && onUninstallSoftware && (
-                        <td className="px-3 py-2 align-top">
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${sw.name}`}
-                            disabled={Boolean(protectedReason)}
-                            title={protectedReason || `Select ${sw.name}`}
-                            checked={checked}
-                            onChange={() =>
-                              setSelectedIds((prev) =>
-                                prev.includes(sw.id)
-                                  ? prev.filter((x) => x !== sw.id)
-                                  : [...prev, sw.id]
-                              )
-                            }
-                          />
-                        </td>
-                      )}
-                      <td className="px-3 py-2 align-top">
-                        <div className="font-medium text-slate-900">{sw.name}</div>
-                        {sw.installPath && (
-                          <div className="font-mono text-[10px] text-slate-500 truncate max-w-[220px]">
-                            {sw.installPath}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 align-top font-mono text-[11px] text-slate-900 tabular-nums whitespace-nowrap">
-                        <div>{sw.version}</div>
-                        <div className="text-[10px] text-slate-500">
-                          {sw.architecture || ''}
-                          {sw.architecture && sw.sizeMb ? ' · ' : ''}
-                          {sw.sizeMb ? `${sw.sizeMb} MB` : ''}
+                filtered.map((sw) => (
+                  <tr key={sw.id} className="hover:bg-slate-50">
+                    <td className="px-3 py-2 align-top">
+                      <div className="font-medium text-slate-900">{sw.name}</div>
+                      {sw.installPath && (
+                        <div className="font-mono text-[10px] text-slate-500 truncate max-w-[220px]">
+                          {sw.installPath}
                         </div>
-                      </td>
-                      <td className="px-3 py-2 align-top">
-                        <span className="inline-flex rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 whitespace-nowrap">
-                          {sw.sourceCategory || 'On-Device'}
-                        </span>
-                        <div className="font-mono text-[10px] text-slate-500 mt-0.5">
-                          {sw.source}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2 align-top text-[11px] text-slate-600">
-                        {sw.vendor}
-                      </td>
-                      {onUninstallSoftware && (
-                        <td className="px-3 py-2 align-top text-right whitespace-nowrap">
-                          {protectedReason ? (
-                            <span
-                              title={protectedReason}
-                              className="text-[10px] text-slate-400"
-                            >
-                              Protected
-                            </span>
-                          ) : !canOperate ? (
-                            <span className="text-[10px] text-slate-400">Read-only role</span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => openConfirmFor([sw])}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-red-200 bg-white text-red-700 hover:bg-red-50 text-[11px] font-medium"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                              <span>Uninstall</span>
-                            </button>
-                          )}
-                        </td>
                       )}
-                    </tr>
-                  );
-                })
+                    </td>
+                    <td className="px-3 py-2 align-top font-mono text-[11px] text-slate-900 tabular-nums whitespace-nowrap">
+                      <div>{sw.version}</div>
+                      <div className="text-[10px] text-slate-500">
+                        {sw.architecture || ''}
+                        {sw.architecture && sw.sizeMb ? ' · ' : ''}
+                        {sw.sizeMb ? `${sw.sizeMb} MB` : ''}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2 align-top">
+                      <span className="inline-flex rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 whitespace-nowrap">
+                        {sw.sourceCategory || 'On-Device'}
+                      </span>
+                      <div className="font-mono text-[10px] text-slate-500 mt-0.5">
+                        {sw.source}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2 align-top text-[11px] text-slate-600">
+                      {sw.vendor}
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
       </div>
-
-      {confirmTargets.length > 0 && onUninstallSoftware && (
-        <div className="rounded-lg border border-red-200 bg-red-50/70 p-3.5 space-y-2.5 text-xs">
-          <div className="font-semibold text-red-950">
-            {confirmTargets.length === 1
-              ? `Confirm Uninstall: ${confirmTargets[0].name} (${confirmTargets[0].version}) on ${asset.hostname}`
-              : `Confirm Uninstall: ${confirmTargets.length} packages on ${asset.hostname}`}
-          </div>
-          <div className="space-y-1 max-h-32 overflow-y-auto">
-            {confirmTargets.map((item) => (
-              <div
-                key={item.id}
-                className="font-mono text-[11px] text-slate-800 bg-white border border-red-200 rounded px-2.5 py-1.5"
-              >
-                {getUninstallCommandPreview(asset, item.name, item.sourceCategory)}
-              </div>
-            ))}
-          </div>
-          <input
-            value={uninstallReason}
-            onChange={(e) => setUninstallReason(e.target.value)}
-            placeholder="Reason for removal..."
-            className="w-full rounded border border-red-200 bg-white px-2.5 py-1.5"
-          />
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setConfirmTargets([])}
-              className="px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={uninstalling || !uninstallReason.trim()}
-              onClick={async () => {
-                setUninstalling(true);
-                setActionOutcome(null);
-                try {
-                  const outcome = await onUninstallSoftware(confirmTargets, uninstallReason.trim());
-                  if (outcome?.cancelled) {
-                    return;
-                  }
-                  if (outcome) {
-                    const failedSet = new Set(outcome.failedPackageNames);
-                    const succeededIds = new Set(
-                      confirmTargets.filter((t) => !failedSet.has(t.name)).map((t) => t.id)
-                    );
-                    setSelectedIds((prev) => prev.filter((id) => !succeededIds.has(id)));
-                    const parts = [
-                      outcome.completedCount > 0 ? `${outcome.completedCount} removed` : null,
-                      outcome.runningCount > 0 ? `${outcome.runningCount} queued to connector` : null,
-                      outcome.pendingApprovalCount > 0
-                        ? `${outcome.pendingApprovalCount} pending approval`
-                        : null,
-                      outcome.failedCount > 0 ? `${outcome.failedCount} failed` : null,
-                    ].filter(Boolean);
-                    setActionOutcome({
-                      kind:
-                        outcome.failedCount > 0 &&
-                        outcome.completedCount === 0 &&
-                        outcome.runningCount === 0
-                          ? 'error'
-                          : outcome.runningCount > 0 || outcome.pendingApprovalCount > 0
-                            ? 'info'
-                            : 'success',
-                      title: `Uninstall result: ${parts.join(' · ') || 'Completed'}`,
-                      detail: outcome.firstError ? formatFriendlyError(outcome.firstError, outcome.firstError) : null,
-                    });
-                  } else {
-                    const removedIds = new Set(confirmTargets.map((t) => t.id));
-                    setSelectedIds((prev) => prev.filter((id) => !removedIds.has(id)));
-                  }
-                  setConfirmTargets([]);
-                } catch (err) {
-                  const rawDetail = err instanceof Error ? err.message : 'Unable to execute uninstall.';
-                  setActionOutcome({
-                    kind: 'error',
-                    title: 'Uninstall request failed',
-                    detail: formatFriendlyError(rawDetail, 'Unable to execute uninstall.'),
-                  });
-                } finally {
-                  setUninstalling(false);
-                }
-              }}
-              className="px-3 py-1 rounded bg-red-700 text-white font-medium hover:bg-red-800 disabled:opacity-45"
-            >
-              {uninstalling
-                ? 'Removing...'
-                : confirmTargets.length === 1
-                  ? 'Confirm Uninstall'
-                  : `Confirm Uninstall (${confirmTargets.length})`}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
-
-

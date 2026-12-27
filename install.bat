@@ -1,13 +1,13 @@
 @echo off
 setlocal enabledelayedexpansion
-title SeefPatchPulse Enterprise Installer ^& Dependency Check
+title PatchPulse Enterprise Installer ^& Dependency Check
 
 set "SCRIPT_DIR=%~dp0"
 if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 cd /d "%SCRIPT_DIR%"
 
 echo ========================================================
-echo   SeefPatchPulse Enterprise Server ^& Agent Installer
+echo   PatchPulse Enterprise Server ^& Agent Installer
 echo   Checking system prerequisites and dependencies...
 echo ========================================================
 
@@ -135,10 +135,9 @@ if %errorLevel% neq 0 (
 echo [OK] Production build successfully compiled.
 
 :: 7. Configure Windows Firewall ^& Port 3000 (idempotent)
-echo [*] Opening Windows Firewall port 3000 for SeefPatchPulse control plane...
-netsh advfirewall firewall delete rule name="PatchPilot Web Console (TCP 3000)" >nul 2>&1
-netsh advfirewall firewall delete rule name="SeefPatchPulse Web Console (TCP 3000)" >nul 2>&1
-netsh advfirewall firewall add rule name="SeefPatchPulse Web Console (TCP 3000)" dir=in action=allow protocol=TCP localport=3000 >nul 2>&1
+echo [*] Opening Windows Firewall port 3000 for PatchPulse control plane...
+netsh advfirewall firewall delete rule name="PatchPulse Web Console (TCP 3000)" >nul 2>&1
+netsh advfirewall firewall add rule name="PatchPulse Web Console (TCP 3000)" dir=in action=allow protocol=TCP localport=3000 >nul 2>&1
 if %errorLevel% neq 0 (
     echo [!] WARNING: Could not add Windows Firewall rule automatically. Allow TCP 3000 manually if remote devices need access.
 ) else (
@@ -152,7 +151,7 @@ if /i "%~1"=="--no-service" set "INSTALL_SVC=no"
 
 if /i "!INSTALL_SVC!"=="prompt" (
     echo.
-    choice /c YN /n /t 10 /d Y /m "Install and start SeefPatchPulse as an automatic Windows Service? [Y/N, default Y in 10s]: "
+    choice /c YN /n /t 10 /d Y /m "Install and start PatchPulse as an automatic Windows Service? [Y/N, default Y in 10s]: "
     if errorlevel 2 (
         set "INSTALL_SVC=no"
     ) else (
@@ -163,10 +162,10 @@ if /i "!INSTALL_SVC!"=="prompt" (
 set "SERVICE_INSTALLED=0"
 if /i "!INSTALL_SVC!"=="yes" (
     if not defined PORT set "PORT=3000"
-    echo [*] Installing and starting SeefPatchPulse Windows Service...
+    echo [*] Installing and starting PatchPulse Windows Service...
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\windows-service.ps1" -Action install -InstallDir "%SCRIPT_DIR%" -Port !PORT!
     if !errorLevel! neq 0 (
-        echo [!] WARNING: Could not register Windows Service automatically. You can retry with service-control.bat or run start-patchpilot.bat.
+        echo [!] WARNING: Could not register Windows Service automatically. You can retry with service-control.bat or run start-patchpulse.bat.
     ) else (
         set "SERVICE_INSTALLED=1"
     )
@@ -178,7 +177,7 @@ echo   INSTALLATION COMPLETE
 echo ========================================================
 echo.
 if "!SERVICE_INSTALLED!"=="1" (
-    echo SeefPatchPulse is running as an automatic Windows Service!
+    echo PatchPulse is running as an automatic Windows Service!
     echo Admins on this network can open in their browser:
     echo   http://%COMPUTERNAME%:3000
     echo   http://localhost:3000
@@ -186,8 +185,8 @@ if "!SERVICE_INSTALLED!"=="1" (
     echo Manage the service anytime ^(Start / Stop / Restart / Uninstall^):
     echo   service-control.bat
 ) else (
-    echo You can now start SeefPatchPulse interactively by running:
-    echo   start-patchpilot.bat
+    echo You can now start PatchPulse interactively by running:
+    echo   start-patchpulse.bat
     echo Or install the Windows Service later using:
     echo   service-control.bat
     echo.

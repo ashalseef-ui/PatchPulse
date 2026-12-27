@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type {
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   PatchRepoHealth,
   QuarantinedPatchFile,
   StagedPatchFile,
@@ -52,7 +52,7 @@ export function matchUpdateForFilename(
 }
 
 export function recordStagedArtifact(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   linkedUpdate: UpdateItem | null,
   folderRel: string,
   artifact: {
@@ -90,7 +90,7 @@ export function recordStagedArtifact(
 }
 
 export function validateAndConfigurePatchRepoPath(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   nextPath: string,
   tenantId?: string
 ): { repoPath: string; health: PatchRepoHealth; scan: ReturnType<typeof scanLocalPatchRepository> } {
@@ -107,7 +107,7 @@ export function validateAndConfigurePatchRepoPath(
 }
 
 export function scanLocalPatchRepository(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   tenantId?: string
 ): { repoPath: string; scannedCount: number; matchedCount: number; stagedPatches: StagedPatchFile[] } {
   const repoDir = ensurePatchRepoDir(db.settings.localPatchRepoPath, tenantId);
@@ -163,7 +163,7 @@ export function scanLocalPatchRepository(
   };
 }
 
-export function getRequiredPatchManifest(db: PatchPilotDatabase) {
+export function getRequiredPatchManifest(db: PatchPulseDatabase) {
   const staged = db.stagedPatches ?? [];
   const actionable = new Set(['Pending', 'Approved', 'Scheduled', 'Failed', 'Reboot required']);
   const counts = new Map<string, number>();
@@ -199,7 +199,7 @@ export function getRequiredPatchManifest(db: PatchPilotDatabase) {
 }
 
 export function deleteStagedPatchFile(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   patchId: string,
   tenantId?: string
 ): StagedPatchFile | null {
@@ -219,7 +219,7 @@ export function deleteStagedPatchFile(
 }
 
 export function findVerifiedStagedPatchForUpdate(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   updateId: string,
   tenantId?: string
 ): { record: StagedPatchFile; absolutePath: string } | null {
@@ -241,7 +241,7 @@ export function findVerifiedStagedPatchForUpdate(
 }
 
 export function quarantinePatchFile(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   repoDir: string,
   filePath: string | null,
   meta: {
@@ -292,7 +292,7 @@ export function quarantinePatchFile(
 }
 
 export function deleteQuarantinedPatchFile(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   quarantineId: string,
   tenantId?: string
 ): QuarantinedPatchFile | null {

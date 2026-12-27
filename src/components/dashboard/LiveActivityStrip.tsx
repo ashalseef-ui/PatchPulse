@@ -464,14 +464,14 @@ export function LiveActivityStrip({
         {isRunning && progressPct === null ? (
           <div
             className="h-full w-full animate-pulse opacity-85"
-            style={{ backgroundColor: 'var(--nw-accent)' }}
+            style={{ backgroundColor: 'var(--pp-accent)' }}
           />
         ) : (
           <div
             className={`h-full transition-all duration-300 ${progressBarTone}`}
             style={
               isRunning
-                ? { width: `${Math.max(5, progressPct ?? 5)}%`, backgroundColor: 'var(--nw-accent)' }
+                ? { width: `${Math.max(5, progressPct ?? 5)}%`, backgroundColor: 'var(--pp-accent)' }
                 : { width: '100%' }
             }
           />
@@ -562,7 +562,7 @@ export function LiveActivityStrip({
                   <button
                     type="button"
                     onClick={() => setShowTechLog((v) => !v)}
-                    className="text-[var(--nw-accent-text)] hover:underline font-medium"
+                    className="text-[var(--pp-accent-text)] hover:underline font-medium"
                   >
                     {showTechLog ? 'Hide technical log' : 'Show technical log'}
                   </button>

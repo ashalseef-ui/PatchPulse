@@ -96,7 +96,7 @@ export function createLogsAuditRouter(): Router {
         .join(',')
     );
     const csv = [header, ...lines].join('\r\n');
-    const filename = `seefpatchpulse-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    const filename = `patchpulse-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
 
     appendAudit(
       db,
@@ -256,7 +256,7 @@ export function createLogsAuditRouter(): Router {
         .join(',')
     );
     const csv = [header, ...lines].join('\r\n');
-    const filename = `seefpatchpulse-activity-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    const filename = `patchpulse-activity-logs-${new Date().toISOString().slice(0, 10)}.csv`;
 
     appendAudit(
       db,

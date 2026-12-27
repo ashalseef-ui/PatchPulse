@@ -51,7 +51,7 @@ function writeAskPassScript(
     : '#!/bin/sh\nprintf "%s\\n" "$PP_SSH_SECRET"\n';
   fs.writeFileSync(askPassPath, script, { mode: 0o700 });
   Object.assign(envOverrides, {
-    DISPLAY: 'seefpatchpulse:0',
+    DISPLAY: 'patchpulse:0',
     SSH_ASKPASS: askPassPath,
     SSH_ASKPASS_REQUIRE: 'force',
     PP_SSH_SECRET: secret,
@@ -228,7 +228,8 @@ export function parseSshInventoryOutput(stdout: string, _nowIso?: string): {
 export async function runSshInventoryScan(
   host: string,
   port: number,
-  ctx: VaultedCredentialContext
+  ctx: VaultedCredentialContext,
+  signal?: AbortSignal
 ): Promise<RemoteScanOutcome> {
   const now = new Date().toISOString();
   const { cred, secrets } = ctx;
@@ -248,8 +249,8 @@ export async function runSshInventoryScan(
     const knownHostsTarget = os.platform() === 'win32' ? 'NUL' : '/dev/null';
     const args: string[] = [
       '-l', username, '-p', String(port),
-      '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=6',
-      '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=2',
+      '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=4',
+      '-o', 'ServerAliveInterval=4', '-o', 'ServerAliveCountMax=2',
       '-o', 'NumberOfPasswordPrompts=1', '-o', `UserKnownHostsFile=${knownHostsTarget}`,
     ];
     const envOverrides: Record<string, string | undefined> = {};
@@ -298,9 +299,12 @@ export async function runSshInventoryScan(
 
     args.push('--', host, remoteScript);
 
-    const execRes = await spawnWithEnv('ssh', args, envOverrides, 15_000);
+    const execRes = await spawnWithEnv('ssh', args, envOverrides, 10_000, undefined, signal);
+    if (execRes.aborted) {
+      return failOutcome(`SSH (${cred.protocol})`, 'Stopped by user.', cred, now, undefined, 'Stopped by user.');
+    }
     if (execRes.enoent) {
-      const tcp = await probeTcpPort(host, port, 2500);
+      const tcp = await probeTcpPort(host, port, 1000);
       return {
         result: {
           reachable: tcp.reachable,
@@ -372,7 +376,7 @@ function performHttpRequest(options: {
       path: `${options.url.pathname}${options.url.search}`,
       method: options.method,
       headers: options.headers,
-      timeout: options.timeoutMs ?? 6000,
+      timeout: options.timeoutMs ?? 4000,
     };
     if (isHttps && options.cert && options.key) {
       reqOpts.cert = options.cert;
@@ -392,7 +396,7 @@ function performHttpRequest(options: {
     });
 
     req.on('timeout', () => {
-      req.destroy(new Error(`HTTPS/HTTP probe timed out after ${options.timeoutMs ?? 6000}ms`));
+      req.destroy(new Error(`HTTPS/HTTP probe timed out after ${options.timeoutMs ?? 4000}ms`));
     });
     req.on('error', (err) => reject(err));
     if (options.body) req.write(options.body);
@@ -439,7 +443,7 @@ export async function runHttpApiOrBmcScan(
       url: targetUrl,
       method: 'GET',
       headers,
-      timeoutMs: 6000,
+      timeoutMs: 4000,
     });
 
     if (response.statusCode >= 200 && response.statusCode < 300) {

@@ -219,8 +219,8 @@ describe('Deployments, Maintenance Windows, Approvals, Exclusions & Install Reli
     ];
     const prodSwitch = makeAsset({ id: 'sw-1', hostname: 'CORE-SW-01', assetType: 'Network Switch', environment: 'Production', criticality: 'Critical' });
     const reqInfo = determineApprovalRequirement(db, 'upd-1', [prodSwitch]);
-    assert.equal(reqInfo.riskLevel, 'Critical Production');
-    assert.equal(reqInfo.requiredApprovals, 2);
+    assert.equal(reqInfo.riskLevel, 'Standard');
+    assert.equal(reqInfo.requiredApprovals, 1);
 
     const mkApr = (requestedByUserId: string) =>
       makeApproval({
@@ -744,8 +744,8 @@ describe('Deployments, Maintenance Windows, Approvals, Exclusions & Install Reli
     assert.equal(isDeploymentCredentialReentryRequired(depReentry), false);
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-unsaved-'));
-    const prevDataDir = process.env.PATCHPILOT_DATA_DIR;
-    process.env.PATCHPILOT_DATA_DIR = tmpDir;
+    const prevDataDir = process.env.PATCHPULSE_DATA_DIR;
+    process.env.PATCHPULSE_DATA_DIR = tmpDir;
     try {
       const storage = await import('../server/storage/store.ts');
       const tenantId = 'tenant-default';
@@ -783,8 +783,8 @@ describe('Deployments, Maintenance Windows, Approvals, Exclusions & Install Reli
       assert.equal(scen.deployment.unsavedError, null);
     } finally {
       closeSqlite();
-      if (prevDataDir === undefined) delete process.env.PATCHPILOT_DATA_DIR;
-      else process.env.PATCHPILOT_DATA_DIR = prevDataDir;
+      if (prevDataDir === undefined) delete process.env.PATCHPULSE_DATA_DIR;
+      else process.env.PATCHPULSE_DATA_DIR = prevDataDir;
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
 
@@ -873,12 +873,12 @@ describe('Deployments, Maintenance Windows, Approvals, Exclusions & Install Reli
 
     // HTTP POST /api/deployments/:id/execute validates empty targetAssetIds -> 400
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-inst-api-'));
-    const prevDataDir = process.env.PATCHPILOT_DATA_DIR;
-    const prevReqAuth = process.env.PATCHPILOT_REQUIRE_AUTH;
-    const prevSecret = process.env.PATCHPILOT_SESSION_SECRET;
-    process.env.PATCHPILOT_DATA_DIR = tmpDir;
-    process.env.PATCHPILOT_REQUIRE_AUTH = '0';
-    process.env.PATCHPILOT_SESSION_SECRET = crypto.randomBytes(24).toString('hex');
+    const prevDataDir = process.env.PATCHPULSE_DATA_DIR;
+    const prevReqAuth = process.env.PATCHPULSE_REQUIRE_AUTH;
+    const prevSecret = process.env.PATCHPULSE_SESSION_SECRET;
+    process.env.PATCHPULSE_DATA_DIR = tmpDir;
+    process.env.PATCHPULSE_REQUIRE_AUTH = '0';
+    process.env.PATCHPULSE_SESSION_SECRET = crypto.randomBytes(24).toString('hex');
 
     const { createDeploymentsRouter } = await import('../server/routes/deployments/index.ts');
     const app = express();
@@ -906,12 +906,12 @@ describe('Deployments, Maintenance Windows, Approvals, Exclusions & Install Reli
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       closeSqlite();
-      if (prevDataDir === undefined) delete process.env.PATCHPILOT_DATA_DIR;
-      else process.env.PATCHPILOT_DATA_DIR = prevDataDir;
-      if (prevReqAuth === undefined) delete process.env.PATCHPILOT_REQUIRE_AUTH;
-      else process.env.PATCHPILOT_REQUIRE_AUTH = prevReqAuth;
-      if (prevSecret === undefined) delete process.env.PATCHPILOT_SESSION_SECRET;
-      else process.env.PATCHPILOT_SESSION_SECRET = prevSecret;
+      if (prevDataDir === undefined) delete process.env.PATCHPULSE_DATA_DIR;
+      else process.env.PATCHPULSE_DATA_DIR = prevDataDir;
+      if (prevReqAuth === undefined) delete process.env.PATCHPULSE_REQUIRE_AUTH;
+      else process.env.PATCHPULSE_REQUIRE_AUTH = prevReqAuth;
+      if (prevSecret === undefined) delete process.env.PATCHPULSE_SESSION_SECRET;
+      else process.env.PATCHPULSE_SESSION_SECRET = prevSecret;
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });

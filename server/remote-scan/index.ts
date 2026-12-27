@@ -7,6 +7,7 @@ export {
   isWindowsAuthFailureError,
   parseStoredVaultSecretPayload,
   resolveVaultedCredentialContext,
+  type RemotePendingUpdatesPayload,
   type RemoteScanOutcome,
   type VaultedCredentialContext,
 } from './context.ts';
@@ -23,8 +24,10 @@ export {
 } from './windowsInventory.ts';
 export {
   buildPendingUpdatesPowerShellScript,
+  finalizePendingUpdatesPayload,
   normalizeRawWindowsPendingUpdates,
   runWindowsPendingUpdatesScan,
+  type RawPendingUpdatesPayload,
   type RawWuaUpdateItem,
 } from './windowsPending.ts';
 export {

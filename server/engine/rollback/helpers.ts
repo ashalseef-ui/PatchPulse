@@ -3,7 +3,7 @@ import type {
   Asset,
   Deployment,
   DeploymentTarget,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   RollbackSummary,
   SoftwareSourceCategory,
   UpdateItem,
@@ -44,7 +44,7 @@ export interface RollbackExecutionResult {
 }
 
 export function resolveRollbackPackageForAsset(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   asset: Asset,
   update: UpdateItem
 ): {
@@ -196,7 +196,7 @@ export function recomputeDeploymentAfterRollback(
   deployment.pausedReason = `Rollback ${summary.overallStatus.toLowerCase()} (${modeLabel}): ${parts.join(', ') || 'no targets changed'}. ${summary.reason}`.trim();
 }
 
-export function getBackupInfo(db: PatchPilotDatabase, target: DeploymentTarget) {
+export function getBackupInfo(db: PatchPulseDatabase, target: DeploymentTarget) {
   if (!target.preBackupId) return null;
   return (
     db.configurationBackups.find(
@@ -206,7 +206,7 @@ export function getBackupInfo(db: PatchPilotDatabase, target: DeploymentTarget) 
 }
 
 export function applyRevertedTargetState(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   asset: Asset | undefined,
   target: DeploymentTarget,
   update: UpdateItem,
@@ -254,7 +254,7 @@ export function applyRevertedTargetState(
 }
 
 export function cancelPendingJobsForRollback(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   deploymentId: string,
   selectedAssetIds: Set<string> | null,
   now: string
@@ -274,7 +274,7 @@ export function cancelPendingJobsForRollback(
 }
 
 export function nextRollbackIdempotencyKey(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   deploymentId: string,
   suffix = ''
 ): string {

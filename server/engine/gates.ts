@@ -3,7 +3,7 @@ import type {
   Asset,
   Deployment,
   DeploymentReadinessReport,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   UserAccount,
 } from '../../shared/types/index.ts';
 import { validateMaintenanceWindowEligibility } from '../../shared/maintenance.ts';
@@ -13,7 +13,7 @@ import { appendAudit } from './context.ts';
 
 export { validateMaintenanceWindowEligibility };
 
-export function hasRecentVerifiedBackup(db: PatchPilotDatabase, assetId: string): boolean {
+export function hasRecentVerifiedBackup(db: PatchPulseDatabase, assetId: string): boolean {
   const sevenDaysAgo = Date.now() - 7 * 86400_000;
   return db.configurationBackups.some(
     (b) =>
@@ -24,7 +24,7 @@ export function hasRecentVerifiedBackup(db: PatchPilotDatabase, assetId: string)
 }
 
 export function evaluateDeploymentReadiness(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   updateId: string,
   targetAssetIds?: string[]
 ): DeploymentReadinessReport {
@@ -126,40 +126,21 @@ export function evaluateDeploymentReadiness(
 }
 
 export function determineApprovalRequirement(
-  db: PatchPilotDatabase,
-  updateId: string,
-  targetAssets: Asset[]
+  _db: PatchPulseDatabase,
+  _updateId: string,
+  _targetAssets: Asset[]
 ): { riskLevel: ApprovalRequest['riskLevel']; requiredApprovals: 1 | 2 } {
-  const update = db.updates.find((u) => u.id === updateId);
-  const hasProdInfra = targetAssets.some(
-    (a) =>
-      a.environment === 'Production' &&
-      ['Network Switch', 'Firewall', 'Router', 'Storage Array'].includes(a.assetType)
-  );
-  const isCriticalProd =
-    targetAssets.some((a) => a.environment === 'Production' && a.criticality === 'Critical') ||
-    (update?.severity === 'Critical' && update?.knownExploited);
-
-  if (
-    (db.settings.requireSecondApproverForProdInfra && hasProdInfra && update?.severity === 'Critical') ||
-    (db.settings.requireSecondApproverForCritical && isCriticalProd && update?.severity === 'Critical')
-  ) {
-    return { riskLevel: 'Critical Production', requiredApprovals: 2 };
-  }
-  if (update?.severity === 'Critical') {
-    return { riskLevel: 'High-Risk', requiredApprovals: 1 };
-  }
   return { riskLevel: 'Standard', requiredApprovals: 1 };
 }
 
-export function countActiveEligibleApprovers(db: PatchPilotDatabase): number {
+export function countActiveEligibleApprovers(db: PatchPulseDatabase): number {
   return db.users.filter(
     (u) => u.active && (u.role === 'Administrator' || u.role === 'Approver')
   ).length;
 }
 
 export function applyApprovalDecision(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   approval: ApprovalRequest,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
   decision: 'Approved' | 'Rejected',

@@ -5,6 +5,7 @@ import type {
   AssetPendingUpdate,
 } from '../../shared/types/index.ts';
 import { extractKbId } from '../../shared/uninstall.ts';
+import { preflightTargetConnectivity } from '../adapters/probes.ts';
 import {
   cleanStr,
   parseJsonSafe,
@@ -16,6 +17,7 @@ import {
   extractPrimaryTargetHost,
   formatFriendlyWindowsScanError,
   isSafeRemoteHost,
+  type RemotePendingUpdatesPayload,
   type VaultedCredentialContext,
 } from './context.ts';
 import { isWindowsAssetForAgentlessScan } from './windowsInventory.ts';
@@ -36,7 +38,7 @@ export interface RawWuaUpdateItem {
   driverModel?: string | null;
 }
 
-interface RawPendingUpdatesPayload {
+export interface RawPendingUpdatesPayload {
   ok?: boolean;
   transport?: string | null;
   wua?: RawWuaUpdateItem[] | null;
@@ -123,6 +125,45 @@ export function normalizeRawWindowsPendingUpdates(
   return out;
 }
 
+export function finalizePendingUpdatesPayload(
+  parsed: Pick<RawPendingUpdatesPayload, 'wua' | 'wuaError' | 'wuaCached' | 'rebootPending'>,
+  targetHost: string,
+  hasCredentials: boolean,
+  scannedAt: string
+): RemotePendingUpdatesPayload {
+  const wuaItems = normalizeRawWindowsPendingUpdates(parsed.wua);
+  const rebootPending = Boolean(parsed.rebootPending);
+  const wuaSucceeded = !parsed.wuaError;
+  const notes: string[] = [];
+
+  if (rebootPending) {
+    notes.push(
+      wuaItems.length === 0
+        ? `Reboot pending on ${targetHost} — Windows Update may not list recently uninstalled updates until the device restarts.`
+        : `Reboot pending on ${targetHost}.`
+    );
+  }
+  if (parsed.wuaCached && wuaSucceeded) {
+    notes.push(`Using cached local Windows Update scan on ${targetHost} (online check was unavailable).`);
+  }
+  if (parsed.wuaError) {
+    notes.push(
+      /access is denied|unauthorized|0x80070005/i.test(parsed.wuaError)
+        ? hasCredentials
+          ? `Windows Update access denied on ${targetHost}.`
+          : `Windows Update check needs login credentials for ${targetHost}.`
+        : `Windows Update: ${parsed.wuaError}`
+    );
+  }
+  return {
+    items: wuaItems,
+    scannedAt,
+    note: notes.length > 0 ? notes.join(' · ') : null,
+    wuaSucceeded,
+    rebootPending,
+  };
+}
+
 export function buildPendingUpdatesPowerShellScript(): string {
   return (
     String.raw`
@@ -177,7 +218,7 @@ try{$rk=[Microsoft.Win32.RegistryKey]::OpenRemoteBaseKey('LocalMachine',$h);try{
 return $false
 }
 ` +
-    buildWinRmTlsOptionsPs(90000) +
+    buildWinRmTlsOptionsPs(45000, 7000) +
     String.raw`$errs=@()
 foreach($t in $targets){
 $isIp=$t -match '^(\d{1,3}\.){3}\d{1,3}$'
@@ -192,7 +233,7 @@ $r=$null
 try{$r=Invoke-Command @ia}catch{$sm0=Short-Err $_.Exception.Message;if($ssl -and ($sm0 -match $winrmCertErrRx)){$ia['SessionOption']=$winrmSessOptTlsFallback;$r=Invoke-Command @ia}else{throw}}
 if($r){$winrmRes=$r;if(-not $r.wuaError -or ($r.wua -and @($r.wua).Count -gt 0)){Emit-Res 'WinRM' $r.wua $r.wuaError $r.wuaCached $r.rebootPending;exit 0};break}
 $errs+="WinRM/$am($t): empty result"
-}catch{$sm=Short-Err $_.Exception.Message;$errs+="WinRM/$am($t): $sm";if($sm -match 'cannot connect to the destination|WinRM service|connection.*refused|timed out|no such host is known|could not resolve|name resolution|host not found|cannot resolve'){break}}
+}catch{$sm=Short-Err $_.Exception.Message;$errs+="WinRM/$am($t): $sm";if($sm -match 'logon failure|incorrect password|bad user|unknown user name or bad password|0x8007052e'){@{ok=$false;transport=$null;wua=@();wuaError=$null;wuaCached=$false;rebootPending=$false;error=($errs -join ' | ')}|ConvertTo-Json -Depth 4 -Compress;exit 0};if($sm -match 'cannot connect to the destination|WinRM service|connection.*refused|timed out|no such host is known|could not resolve|name resolution|host not found|cannot resolve'){break}}
 }
 try{
 $typ=[type]::GetTypeFromProgID('Microsoft.Update.Session',$t)
@@ -214,13 +255,7 @@ export async function runWindowsPendingUpdatesScan(
   ctx: VaultedCredentialContext | null,
   isLocal = false,
   signal?: AbortSignal
-): Promise<{
-  items: AssetPendingUpdate[];
-  scannedAt: string;
-  note: string | null;
-  wuaSucceeded: boolean;
-  rebootPending: boolean;
-}> {
+): Promise<RemotePendingUpdatesPayload> {
   const scannedAt = new Date().toISOString();
   if (signal?.aborted) {
     return { items: [], scannedAt, note: 'Stopped by user.', wuaSucceeded: false, rebootPending: false };
@@ -233,6 +268,7 @@ export async function runWindowsPendingUpdatesScan(
   }
 
   let stdinPayload: string;
+  let targetHost = 'localhost';
   if (isLocal) {
     stdinPayload = JSON.stringify({
       local: true,
@@ -246,6 +282,7 @@ export async function runWindowsPendingUpdatesScan(
     });
   } else {
     const { host, explicitPort, fallbackIp } = extractPrimaryTargetHost(asset, true);
+    targetHost = host;
     if (!isSafeRemoteHost(host)) {
       return {
         items: [],
@@ -256,6 +293,46 @@ export async function runWindowsPendingUpdatesScan(
       };
     }
     const winRmCfg = buildWinRmConnectionConfig({ host, explicitPort, fallbackIp, ctx });
+    const preflight = await preflightTargetConnectivity(
+      [host, ...(winRmCfg.fallbackIp ? [winRmCfg.fallbackIp] : [])],
+      Array.from(new Set([winRmCfg.port, 135])),
+      900,
+      signal
+    );
+    if (signal?.aborted) {
+      return { items: [], scannedAt, note: 'Stopped by user.', wuaSucceeded: false, rebootPending: false };
+    }
+    if (preflight.dnsFailedAll) {
+      return {
+        items: [],
+        scannedAt,
+        note: formatFriendlyWindowsScanError(preflight.dnsError, {
+          host,
+          hasCredentials: Boolean(ctx?.hasSecret),
+          port: winRmCfg.port,
+          purpose: 'updates',
+        }),
+        wuaSucceeded: false,
+        rebootPending: false,
+      };
+    }
+    if (!preflight.reachable) {
+      return {
+        items: [],
+        scannedAt,
+        note: formatFriendlyWindowsScanError(
+          `cannot connect to the destination ${host} (WinRM/${winRmCfg.port} and RPC/135 unreachable)`,
+          {
+            host,
+            hasCredentials: Boolean(ctx?.hasSecret),
+            port: winRmCfg.port,
+            purpose: 'updates',
+          }
+        ),
+        wuaSucceeded: false,
+        rebootPending: false,
+      };
+    }
     stdinPayload = JSON.stringify({
       local: false,
       ...winRmCfg,
@@ -264,7 +341,7 @@ export async function runWindowsPendingUpdatesScan(
 
   const psScript = buildPendingUpdatesPowerShellScript();
   const psRes = await runPowerShellWithFallback(psScript, {
-    timeoutMs: 120_000,
+    timeoutMs: 60_000,
     maxBuffer: 4 * 1024 * 1024,
     stdinPayload,
     signal,
@@ -284,7 +361,6 @@ export async function runWindowsPendingUpdatesScan(
   }
 
   if (!parsed.ok) {
-    const targetHost = isLocal ? 'localhost' : extractPrimaryTargetHost(asset, true).host;
     return {
       items: [],
       scannedAt,
@@ -298,36 +374,10 @@ export async function runWindowsPendingUpdatesScan(
     };
   }
 
-  const wuaItems = normalizeRawWindowsPendingUpdates(parsed.wua);
-  const targetHost = isLocal ? 'localhost' : extractPrimaryTargetHost(asset, true).host;
-  const rebootPending = Boolean(parsed.rebootPending);
-  const wuaSucceeded = !parsed.wuaError;
-  const notes: string[] = [];
-
-  if (rebootPending) {
-    notes.push(
-      wuaItems.length === 0
-        ? `Reboot pending on ${targetHost} — Windows Update may not list recently uninstalled updates until the device restarts.`
-        : `Reboot pending on ${targetHost}.`
-    );
-  }
-  if (parsed.wuaCached && wuaSucceeded) {
-    notes.push(`Using cached local Windows Update scan on ${targetHost} (online check was unavailable).`);
-  }
-  if (parsed.wuaError) {
-    notes.push(
-      /access is denied|unauthorized|0x80070005/i.test(parsed.wuaError)
-        ? ctx?.hasSecret
-          ? `Windows Update access denied on ${targetHost}.`
-          : `Windows Update check needs login credentials for ${targetHost}.`
-        : `Windows Update: ${parsed.wuaError}`
-    );
-  }
-  return {
-    items: wuaItems,
-    scannedAt,
-    note: notes.length > 0 ? notes.join(' · ') : null,
-    wuaSucceeded,
-    rebootPending,
-  };
+  return finalizePendingUpdatesPayload(
+    parsed,
+    targetHost,
+    Boolean(ctx?.hasSecret),
+    scannedAt
+  );
 }

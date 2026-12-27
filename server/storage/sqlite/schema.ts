@@ -1,10 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { PatchPilotDatabase } from '../../../shared/types/index.ts';
+import type { PatchPulseDatabase } from '../../../shared/types/index.ts';
 
 export const SQLITE_NORMALIZED_SCHEMA_VERSION = '2';
 
 export type TenantCollectionKey = Exclude<
-  keyof PatchPilotDatabase,
+  keyof PatchPulseDatabase,
   | 'users'
   | 'assets'
   | 'installedSoftware'

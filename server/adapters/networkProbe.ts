@@ -1,10 +1,14 @@
-import dns from 'node:dns/promises';
 import net from 'node:net';
 import os from 'node:os';
 import type { Asset, ConnectionMethod, UpdateItem } from '../../shared/types/index.ts';
 import { getProtectedPackageReason, isSafeUninstallPackageName } from '../../shared/uninstall.ts';
 import { isSafeRemoteHost, isWindowsAssetForAgentlessScan } from '../remote-scan/index.ts';
-import { probeSnmpV3Udp, probeTcpPort } from './probes.ts';
+import {
+  dnsLookupWithTimeout,
+  preflightTargetConnectivity,
+  probeSnmpV3Udp,
+  probeTcpPort,
+} from './probes.ts';
 import {
   failDeploy,
   failUninstall,
@@ -18,7 +22,7 @@ import {
   type VerificationResult,
 } from './types.ts';
 
-export { probeSnmpV3Udp, probeTcpPort };
+export { dnsLookupWithTimeout, preflightTargetConnectivity, probeSnmpV3Udp, probeTcpPort };
 
 function portForMethod(method: ConnectionMethod): number {
   if (method === 'AD / WinRM' || method === 'WMI / CIM') return 5985;
@@ -49,7 +53,7 @@ function discoveryPortsForAsset(asset: Asset): number[] {
 
 
 
-async function probeProtocolPort(rawTarget: string, method: ConnectionMethod, timeoutMs = 2500) {
+async function probeProtocolPort(rawTarget: string, method: ConnectionMethod, timeoutMs = 1500) {
   const parsed = stripOptionalPort(rawTarget);
   const port = parsed.explicitPort ?? portForMethod(method);
   const res = method === 'SNMPv3' ? await probeSnmpV3Udp(parsed.host, port, timeoutMs) : await probeTcpPort(parsed.host, port, timeoutMs);
@@ -77,7 +81,7 @@ export class NetworkProbeAdapter implements DeviceAdapter {
       const cleanHost = parsed.host.startsWith('[') && parsed.host.endsWith(']') ? parsed.host.slice(1, -1) : parsed.host;
       if (net.isIP(cleanHost) === 0) {
         try {
-          await dns.lookup(cleanHost);
+          await dnsLookupWithTimeout(cleanHost, 750);
         } catch (dnsErr) {
           const code = (dnsErr as NodeJS.ErrnoException)?.code || 'ENOTFOUND';
           errors.push(`Could not resolve hostname "${cleanHost}" in DNS (${code}). Check DNS records, add the device's IP address, or confirm this server uses the domain DNS server.`);
@@ -88,10 +92,10 @@ export class NetworkProbeAdapter implements DeviceAdapter {
       const results = await Promise.all(
         ports.map(async (port) => {
           if (asset.connectionMethod === 'SNMPv3' || port === 161) {
-            const udp = await probeSnmpV3Udp(parsed.host, port, 2500);
+            const udp = await probeSnmpV3Udp(parsed.host, port, 1200);
             if (udp.reachable || asset.connectionMethod === 'SNMPv3') return { host: parsed.host, port, ...udp };
           }
-          return { host: parsed.host, port, ...(await probeTcpPort(parsed.host, port, 2500)) };
+          return { host: parsed.host, port, ...(await probeTcpPort(parsed.host, port, 1200)) };
         })
       );
       if (results.some((r) => r.reachable)) {
@@ -108,7 +112,7 @@ export class NetworkProbeAdapter implements DeviceAdapter {
   }
 
   async captureBackup(asset: Asset, _triggeredBy: string): Promise<BackupResult> {
-    const probe = await probeProtocolPort(asset.ipAddresses[0] || asset.hostname, asset.connectionMethod, 2500);
+    const probe = await probeProtocolPort(asset.ipAddresses[0] || asset.hostname, asset.connectionMethod, 1500);
     if (!probe.reachable) {
       return { success: false, adapterName: this.name, error: `Cannot pull configuration from ${asset.hostname} (${probe.host}:${probe.port} ${probe.transport}): ${probe.error}` };
     }
@@ -149,7 +153,7 @@ export class NetworkProbeAdapter implements DeviceAdapter {
   }
 
   async deploy(asset: Asset, update: UpdateItem): Promise<DeploymentExecutionResult> {
-    const probe = await probeProtocolPort(asset.ipAddresses[0] || asset.hostname, asset.connectionMethod, 2500);
+    const probe = await probeProtocolPort(asset.ipAddresses[0] || asset.hostname, asset.connectionMethod, 1500);
     if (!probe.reachable) {
       return failDeploy(this.name, [], `Target ${asset.hostname} (${probe.host}:${probe.port} ${probe.transport}) is unreachable: ${probe.error}`);
     }
@@ -164,7 +168,7 @@ export class NetworkProbeAdapter implements DeviceAdapter {
   }
 
   async verify(asset: Asset, update: UpdateItem): Promise<VerificationResult> {
-    const probe = await probeProtocolPort(asset.ipAddresses[0] || asset.hostname, asset.connectionMethod, 2500);
+    const probe = await probeProtocolPort(asset.ipAddresses[0] || asset.hostname, asset.connectionMethod, 1500);
     if (!probe.reachable) {
       return { verified: false, adapterName: this.name, evidence: `Host ${asset.hostname} unreachable on ${probe.transport}/${probe.port}: ${probe.error}`, detectedVersion: asset.osOrFirmwareVersion, error: probe.error };
     }
@@ -186,7 +190,7 @@ export class NetworkProbeAdapter implements DeviceAdapter {
     if (protectedReason) {
       return failUninstall(this.name, 'Blocked by core OS package safeguard', protectedReason);
     }
-    const probe = await probeProtocolPort(asset.ipAddresses[0] || asset.hostname, asset.connectionMethod, 2500);
+    const probe = await probeProtocolPort(asset.ipAddresses[0] || asset.hostname, asset.connectionMethod, 1500);
     if (!probe.reachable) {
       return failUninstall(this.name, `Probe ${probe.transport}/${probe.port}`, `Target ${asset.hostname} (${probe.host}:${probe.port} ${probe.transport}) is unreachable: ${probe.error}`);
     }

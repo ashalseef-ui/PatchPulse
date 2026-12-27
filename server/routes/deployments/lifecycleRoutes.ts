@@ -4,48 +4,12 @@ import type { ApprovalRequest, DeploymentTarget } from '../../../shared/types/in
 import { isLocalHostAsset } from '../../adapters/index.ts';
 import { appendAudit, getDatabase, persistDatabase } from '../../engine/context.ts';
 import { cancelDeferredInstallRetries } from '../../engine/deployments/index.ts';
-import {
-  applyApprovalDecision,
-  countActiveEligibleApprovers,
-  determineApprovalRequirement,
-  validateMaintenanceWindowEligibility,
-} from '../../engine/gates.ts';
+import { validateMaintenanceWindowEligibility } from '../../engine/gates.ts';
 import { findVerifiedStagedPatchForUpdate } from '../../patch-repo/index.ts';
 import { type AuthedRequest, requireRole } from '../../security/middleware.ts';
 
 export function registerDeploymentLifecycleRoutes(router: Router): void {
   const requireWritableOp = [requireRole(['Administrator', 'Operator'])];
-
-  // Approvals
-  router.post(
-    '/approvals/:id/decide',
-    requireRole(['Administrator', 'Approver']),
-    (req: AuthedRequest, res) => {
-      const db = getDatabase();
-      const actor = req.user!;
-      const { decision, comment } = (req.body || {}) as {
-        decision?: 'Approved' | 'Rejected';
-        comment?: string;
-      };
-      if (decision !== 'Approved' && decision !== 'Rejected') {
-        res.status(400).json({ error: 'decision must be "Approved" or "Rejected".' });
-        return;
-      }
-      const approval = db.approvals.find((a) => a.id === req.params.id);
-      if (!approval) {
-        res.status(404).json({ error: 'Approval request not found.' });
-        return;
-      }
-      const outcome = applyApprovalDecision(db, approval, actor, decision, comment);
-      if (!outcome.ok) {
-        res.status(outcome.statusCode).json({ error: outcome.error });
-        return;
-      }
-      persistDatabase();
-
-      res.json({ approval: outcome.approval, deployment: outcome.deployment });
-    }
-  );
 
   // Cancel queued deployment
   router.post(
@@ -219,19 +183,10 @@ export function registerDeploymentLifecycleRoutes(router: Router): void {
       return;
     }
 
-    const { riskLevel, requiredApprovals } = determineApprovalRequirement(
-      db,
-      update.id,
-      candidateAssets
-    );
-    const eligibleApproverCount = countActiveEligibleApprovers(db);
-    const dualControlPending = eligibleApproverCount >= 2 && requiredApprovals === 2;
-    const effectiveRequiredApprovals: 1 | 2 = dualControlPending ? 2 : 1;
-    const dualControlNote = dualControlPending
-      ? `Requires ${effectiveRequiredApprovals} independent approval(s) before execution`
-      : eligibleApproverCount >= 2
-        ? `Requires ${requiredApprovals} approval(s)`
-        : 'Single active approver configured';
+    const riskLevel = 'Standard' as const;
+    const dualControlPending = false;
+    const effectiveRequiredApprovals: 1 = 1;
+    const dualControlNote = 'Direct rollout enabled';
     const slotNote = winCheck.slotNotice ? ` · ${winCheck.slotNotice}` : '';
 
     const depId = `dep-${crypto.randomUUID().slice(0, 8)}`;

@@ -4,6 +4,7 @@ import type { EphemeralAdAuth } from '../../domain-scan/index.ts';
 import { getDatabase } from '../../engine/context.ts';
 import { appendRemotePcLog } from '../../patch-repo/index.ts';
 import {
+  type RemotePendingUpdatesPayload,
   type VaultedCredentialContext,
   applyCredentialVerificationStatus,
   resolveVaultedCredentialContext,
@@ -126,6 +127,57 @@ export function describeDomainScanCommand(reqPayload: DomainScanRequest): string
   return `AD LDAP + subnet sweep -> ${reqPayload.domain || 'auto domain'} / ${reqPayload.cidr || 'local subnet'}`;
 }
 
+export function applyPendingUpdatesToAsset(
+  asset: Asset,
+  livePending: RemotePendingUpdatesPayload,
+  options?: {
+    tenantId?: string;
+    useLocalFallback?: boolean;
+    command?: string | null;
+    activity?: {
+      tenantId: string;
+      actId: string;
+      stepId?: string | null;
+      pluralUnit?: string;
+    };
+  }
+): void {
+  const unit = options?.activity?.pluralUnit ?? 'OS update(s)';
+  asset.pendingUpdatesWuaOk = livePending.wuaSucceeded;
+  asset.pendingUpdatesRebootPending = livePending.rebootPending;
+  if (livePending.wuaSucceeded) {
+    asset.pendingUpdates = livePending.items;
+  } else {
+    asset.pendingUpdates = (asset.pendingUpdates ?? []).filter(
+      (p) => p.source === 'Windows Update' && p.category === 'OS Patch'
+    );
+  }
+  asset.pendingUpdatesScannedAt = livePending.scannedAt;
+  asset.pendingUpdatesNote = livePending.note;
+
+  if (!options?.useLocalFallback) {
+    appendRemotePcLog({
+      db: getDatabase(),
+      tenantId: options?.tenantId ?? options?.activity?.tenantId,
+      asset,
+      category: 'pending-updates',
+      status: livePending.note ? 'WARN' : 'INFO',
+      command: options?.command ?? null,
+      summary: `${livePending.items.length} missing ${unit}${livePending.rebootPending ? ' (reboot pending)' : ''}`,
+      error: livePending.note || null,
+      timestamp: livePending.scannedAt,
+    });
+  }
+  if (options?.activity?.stepId) {
+    updateActivityStep(options.activity.tenantId, options.activity.actId, options.activity.stepId, {
+      status: livePending.note ? 'warning' : 'completed',
+      detail: livePending.note
+        ? `${livePending.items.length} item(s) · ${livePending.note}`
+        : `${livePending.items.length} missing ${unit}`,
+    });
+  }
+}
+
 /** Collects live missing Windows OS updates onto an asset and optionally logs an activity step. */
 export async function scanLivePendingUpdatesForAsset(
   asset: Asset,
@@ -139,49 +191,22 @@ export async function scanLivePendingUpdatesForAsset(
     pluralUnit?: string;
   },
   signal?: AbortSignal
-): Promise<void> {
+): Promise<RemotePendingUpdatesPayload | null> {
   const stepId = activity
     ? addActivityStep(activity.tenantId, activity.actId, {
         label: activity.label,
         command: activity.command,
       })
     : null;
-  const unit = activity?.pluralUnit ?? 'OS update(s)';
   try {
     const livePending = await runWindowsPendingUpdatesScan(asset, ctx, useLocalFallback, signal);
-    asset.pendingUpdatesWuaOk = livePending.wuaSucceeded;
-    asset.pendingUpdatesRebootPending = livePending.rebootPending;
-    if (livePending.wuaSucceeded) {
-      asset.pendingUpdates = livePending.items;
-    } else {
-      const preservedWua = (asset.pendingUpdates ?? []).filter(
-        (p) => p.source === 'Windows Update' && p.category === 'OS Patch'
-      );
-      asset.pendingUpdates = preservedWua;
-    }
-    asset.pendingUpdatesScannedAt = livePending.scannedAt;
-    asset.pendingUpdatesNote = livePending.note;
-    if (!useLocalFallback) {
-      appendRemotePcLog({
-        db: getDatabase(),
-        tenantId: activity?.tenantId,
-        asset,
-        category: 'pending-updates',
-        status: livePending.note ? 'WARN' : 'INFO',
-        command: activity?.command ?? null,
-        summary: `${livePending.items.length} missing ${unit}${livePending.rebootPending ? ' (reboot pending)' : ''}`,
-        error: livePending.note || null,
-        timestamp: livePending.scannedAt,
-      });
-    }
-    if (activity && stepId) {
-      updateActivityStep(activity.tenantId, activity.actId, stepId, {
-        status: livePending.note ? 'warning' : 'completed',
-        detail: livePending.note
-          ? `${livePending.items.length} item(s) · ${livePending.note}`
-          : `${livePending.items.length} missing ${unit}`,
-      });
-    }
+    applyPendingUpdatesToAsset(asset, livePending, {
+      tenantId: activity?.tenantId,
+      useLocalFallback,
+      command: activity?.command ?? null,
+      activity: activity && stepId ? { ...activity, stepId } : undefined,
+    });
+    return livePending;
   } catch (err) {
     asset.pendingUpdatesWuaOk = false;
     asset.pendingUpdatesScannedAt = new Date().toISOString();
@@ -206,5 +231,6 @@ export async function scanLivePendingUpdatesForAsset(
         detail: asset.pendingUpdatesNote,
       });
     }
+    return null;
   }
 }

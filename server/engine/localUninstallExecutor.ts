@@ -119,7 +119,7 @@ async function uninstallOnWindows(
 
   if (kbId) {
     const checkKbScript = `
-$kb = $env:PATCHPILOT_KB_ID
+$kb = $env:PATCHPULSE_KB_ID
 $found = try { Get-HotFix -Id $kb -ErrorAction Stop | Select-Object -First 1 -ExpandProperty HotFixID } catch { $null }
 if (-not $found) {
   $found = try {
@@ -134,7 +134,7 @@ if ($found) { Write-Output $found }
 `;
     const kbDigits = kbId.slice(2);
     const cmd = `wusa.exe /uninstall /kb:${kbDigits} /quiet /norestart`;
-    const beforeKb = await runPowerShellWithEnv(checkKbScript, { PATCHPILOT_KB_ID: kbId }, 20_000, signal);
+    const beforeKb = await runPowerShellWithEnv(checkKbScript, { PATCHPULSE_KB_ID: kbId }, 20_000, signal);
     if (!beforeKb.ok && beforeKb.exitCode === 'ENOENT') return failResult(logs, cmd, beforeKb.stderr);
 
     // Only use wusa.exe / DISM when the KB is actually present as a Windows QFE hotfix.
@@ -154,7 +154,7 @@ if ($found) { Write-Output $found }
         }
       }
 
-      const afterKb = await runPowerShellWithEnv(checkKbScript, { PATCHPILOT_KB_ID: kbId }, 20_000, signal);
+      const afterKb = await runPowerShellWithEnv(checkKbScript, { PATCHPULSE_KB_ID: kbId }, 20_000, signal);
       if (!afterKb.stdout.trim() || rebootPending) {
         return okResult(
           logs,
@@ -168,11 +168,11 @@ if ($found) { Write-Output $found }
 
       // Fallback to DISM package removal when wusa.exe could not remove a present QFE hotfix
       const dismPkgFindScript = `
-$kb = $env:PATCHPILOT_KB_ID
+$kb = $env:PATCHPULSE_KB_ID
 $pkg = Get-WindowsPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.PackageName -match ('(?i)' + [regex]::Escape($kb)) -and $_.PackageState -eq 'Installed' } | Select-Object -First 1 -ExpandProperty PackageName
 if ($pkg) { Write-Output $pkg }
 `;
-      const dismPkgRes = await runPowerShellWithEnv(dismPkgFindScript, { PATCHPILOT_KB_ID: kbId }, 25_000, signal);
+      const dismPkgRes = await runPowerShellWithEnv(dismPkgFindScript, { PATCHPULSE_KB_ID: kbId }, 25_000, signal);
       const dismPkgName = dismPkgRes.stdout.trim();
       if (dismPkgName) {
         const dismCmd = `dism.exe /online /remove-package /packagename:${dismPkgName} /quiet /norestart`;
@@ -185,7 +185,7 @@ if ($pkg) { Write-Output $pkg }
           if (info.code === 3010 || info.code === '3010') dismReboot = true;
           else dismErr = info.stderr || info.message;
         }
-        const afterDism = await runPowerShellWithEnv(checkKbScript, { PATCHPILOT_KB_ID: kbId }, 20_000, signal);
+        const afterDism = await runPowerShellWithEnv(checkKbScript, { PATCHPULSE_KB_ID: kbId }, 20_000, signal);
         if (!afterDism.stdout.trim() || dismReboot) {
           return okResult(
             logs,
@@ -208,8 +208,8 @@ if ($pkg) { Write-Output $pkg }
   }
 
   const lookupScript = `
-$target = $env:PATCHPILOT_PKG_NAME
-$kbId = $env:PATCHPILOT_KB_ID
+$target = $env:PATCHPULSE_PKG_NAME
+$kbId = $env:PATCHPULSE_KB_ID
 $regPaths = @(
   'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',
   'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',
@@ -236,11 +236,11 @@ if ($items.Count -eq 0) {
 `;
 
   const officePatchVerifyScript = `
-$prod = $env:PATCHPILOT_PROD
-$pat = $env:PATCHPILOT_PAT
-$psPath = $env:PATCHPILOT_PSPATH
-$cn = $env:PATCHPILOT_CHILD
-$u = $env:PATCHPILOT_UNINST
+$prod = $env:PATCHPULSE_PROD
+$pat = $env:PATCHPULSE_PAT
+$psPath = $env:PATCHPULSE_PSPATH
+$cn = $env:PATCHPULSE_CHILD
+$u = $env:PATCHPULSE_UNINST
 function To-MsiC($g) {
   if (-not $g) { return '' }
   $h = ([string]$g -replace '[\\{\\}-]', '').ToUpperInvariant()
@@ -298,8 +298,8 @@ if ($psPath -and (Test-Path -LiteralPath $psPath -ErrorAction SilentlyContinue))
 `;
 
   const lookupEnv: Record<string, string> = {
-    PATCHPILOT_PKG_NAME: cleanName,
-    ...(kbId ? { PATCHPILOT_KB_ID: kbId } : {}),
+    PATCHPULSE_PKG_NAME: cleanName,
+    ...(kbId ? { PATCHPULSE_KB_ID: kbId } : {}),
   };
   const beforeRes = await runPowerShellWithEnv(lookupScript, lookupEnv, 25_000, signal);
   if (!beforeRes.ok && beforeRes.exitCode === 'ENOENT') return failResult(logs, 'PowerShell lookup unavailable', beforeRes.stderr);
@@ -360,7 +360,7 @@ if ($psPath -and (Test-Path -LiteralPath $psPath -ErrorAction SilentlyContinue))
       if (!seenCommands.has(commandExecuted.toLowerCase())) {
         seenCommands.add(commandExecuted.toLowerCase());
         executedCommands.push(commandExecuted);
-        const appxRes = await runPowerShellWithEnv(`Remove-AppxPackage -Package $env:PATCHPILOT_APPX_FULL -ErrorAction Stop`, { PATCHPILOT_APPX_FULL: matched.packageFullName }, 60_000, signal);
+        const appxRes = await runPowerShellWithEnv(`Remove-AppxPackage -Package $env:PATCHPULSE_APPX_FULL -ErrorAction Stop`, { PATCHPULSE_APPX_FULL: matched.packageFullName }, 60_000, signal);
         removedOk = appxRes.ok;
         if (!removedOk) lastErr = appxRes.stderr;
       } else {
@@ -396,11 +396,11 @@ if ($psPath -and (Test-Path -LiteralPath $psPath -ErrorAction SilentlyContinue))
           const vRes = await runPowerShellWithEnv(
             officePatchVerifyScript,
             {
-              PATCHPILOT_PROD: winCmd.productGuid,
-              PATCHPILOT_PAT: winCmd.patchGuid,
-              PATCHPILOT_PSPATH: matched.psPath,
-              PATCHPILOT_CHILD: matched.psChildName || '',
-              PATCHPILOT_UNINST: `${matched.quietUninstallString || ''} ${matched.uninstallString || ''}`,
+              PATCHPULSE_PROD: winCmd.productGuid,
+              PATCHPULSE_PAT: winCmd.patchGuid,
+              PATCHPULSE_PSPATH: matched.psPath,
+              PATCHPULSE_CHILD: matched.psChildName || '',
+              PATCHPULSE_UNINST: `${matched.quietUninstallString || ''} ${matched.uninstallString || ''}`,
             },
             60_000,
             signal
@@ -466,7 +466,7 @@ if ($psPath -and (Test-Path -LiteralPath $psPath -ErrorAction SilentlyContinue))
         if (!seenCommands.has(commandExecuted.toLowerCase())) {
           seenCommands.add(commandExecuted.toLowerCase());
           executedCommands.push(commandExecuted);
-          const psPkg = await runPowerShellWithEnv(`Get-Package -Name $env:PATCHPILOT_PKG_NAME -ErrorAction Stop | Uninstall-Package -Force -ErrorAction Stop`, { PATCHPILOT_PKG_NAME: matched.name || cleanName }, 180_000, signal);
+          const psPkg = await runPowerShellWithEnv(`Get-Package -Name $env:PATCHPULSE_PKG_NAME -ErrorAction Stop | Uninstall-Package -Force -ErrorAction Stop`, { PATCHPULSE_PKG_NAME: matched.name || cleanName }, 180_000, signal);
           if (psPkg.ok) removedOk = true;
           else lastErr = psPkg.stderr || lastErr || 'Windows PackageManagement could not silently uninstall package.';
         }

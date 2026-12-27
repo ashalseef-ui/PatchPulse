@@ -66,35 +66,26 @@ function isBlockedIpv6(ip: string): boolean {
   const low = ip.toLowerCase();
   if (low.includes('%')) return true;
   const w = parseIpv6ToWords(low);
-  if (!w) return true; // Fail closed on unparseable IPv6 literals
+  if (!w) return true;
 
   const allZeroPrefix6 = w[0] === 0 && w[1] === 0 && w[2] === 0 && w[3] === 0 && w[4] === 0;
-  // :: (unspecified) and ::1 (loopback)
   if (allZeroPrefix6 && w[5] === 0 && w[6] === 0 && (w[7] === 0 || w[7] === 1)) return true;
-  // ::ffff:0:0/96 (IPv4-mapped) & ::/96 (IPv4-compatible)
   if (allZeroPrefix6 && (w[5] === 0xffff || w[5] === 0)) {
     return isBlockedIpv4(wordsToIpv4(w[6], w[7]));
   }
-  // 100::/64 (discard-only)
   if (w[0] === 0x0100 && w[1] === 0 && w[2] === 0 && w[3] === 0) return true;
-  // 64:ff9b::/96 & 64:ff9b:1::/48 (NAT64)
   if (w[0] === 0x0064 && w[1] === 0xff9b) {
     if (w[2] === 0 && w[3] === 0 && w[4] === 0 && w[5] === 0) {
       return isBlockedIpv4(wordsToIpv4(w[6], w[7]));
     }
     return true;
   }
-  // 2001::/32 (Teredo) and 2001:db8::/32 (Documentation)
   if (w[0] === 0x2001 && (w[1] === 0x0000 || w[1] === 0x0db8)) return true;
-  // 2002::/16 (6to4 embedding IPv4)
   if (w[0] === 0x2002) {
     return isBlockedIpv4(wordsToIpv4(w[1], w[2]));
   }
-  // fc00::/7 (Unique local / ULA)
   if ((w[0] & 0xfe00) === 0xfc00) return true;
-  // fe80::/10 (Link-local) and fec0::/10 (Deprecated site-local)
   if ((w[0] & 0xffc0) === 0xfe80 || (w[0] & 0xffc0) === 0xfec0) return true;
-  // ff00::/8 (Multicast)
   if ((w[0] & 0xff00) === 0xff00) return true;
   return false;
 }
@@ -111,7 +102,7 @@ interface ValidatedHttpsTarget {
 
 export async function validateAndResolveSafeHttpsUrl(
   rawUrl: string,
-  label = 'OIDC Issuer URL'
+  label = 'Remote HTTPS URL'
 ): Promise<ValidatedHttpsTarget> {
   let parsed: URL;
   try {
@@ -171,7 +162,7 @@ export async function validateAndResolveSafeHttpsUrl(
   };
 }
 
-export async function validateSafeHttpsUrl(rawUrl: string, label = 'OIDC Issuer URL'): Promise<URL> {
+export async function validateSafeHttpsUrl(rawUrl: string, label = 'Remote HTTPS URL'): Promise<URL> {
   const { url } = await validateAndResolveSafeHttpsUrl(rawUrl, label);
   return url;
 }
@@ -267,76 +258,4 @@ export async function pinnedHttpsFetch(
     }
     req.end();
   });
-}
-
-export async function testOidcDiscovery(issuerUrl: string): Promise<{
-  ok: boolean;
-  issuer: string;
-  authorizationEndpoint: string;
-  tokenEndpoint: string;
-  jwksUri: string;
-}> {
-  const safeBase = await validateSafeHttpsUrl(issuerUrl, 'OIDC Issuer URL');
-  const discoveryUrl = `${safeBase.toString().replace(/\/+$/, '')}/.well-known/openid-configuration`;
-  const res = await pinnedHttpsFetch(
-    discoveryUrl,
-    {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      timeoutMs: 8000,
-      maxBytes: 1024 * 1024,
-    },
-    'OIDC Issuer URL'
-  );
-  if (res.status < 200 || res.status >= 300) {
-    throw new Error(`OIDC discovery returned HTTP ${res.status}.`);
-  }
-  let doc: {
-    issuer?: string;
-    authorization_endpoint?: string;
-    token_endpoint?: string;
-    jwks_uri?: string;
-  };
-  try {
-    doc = JSON.parse(res.body.toString('utf8')) as typeof doc;
-  } catch {
-    throw new Error('OIDC discovery endpoint did not return valid JSON.');
-  }
-function assertSafeOidcEndpointSyntax(raw: string, fieldName: string): string {
-  let parsed: URL;
-  try {
-    parsed = new URL(raw.trim());
-  } catch {
-    throw new Error(`OIDC discovery returned invalid ${fieldName} URL.`);
-  }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-    throw new Error(`OIDC discovery ${fieldName} must use HTTPS without embedded credentials.`);
-  }
-  const host = stripIpv6Brackets(parsed.hostname.toLowerCase());
-  if (!host || host.includes('%') || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
-    throw new Error(`OIDC discovery ${fieldName} host is not allowed.`);
-  }
-  const fam = net.isIP(host);
-  if ((fam === 4 && isBlockedIpv4(host)) || (fam === 6 && isBlockedIpv6(host))) {
-    throw new Error(`OIDC discovery ${fieldName} points to a restricted address.`);
-  }
-  return parsed.toString();
-}
-
-  if (!doc.authorization_endpoint || !doc.token_endpoint) {
-    throw new Error('Discovery document missing authorization_endpoint or token_endpoint.');
-  }
-  const authorizationEndpoint = assertSafeOidcEndpointSyntax(
-    doc.authorization_endpoint,
-    'authorization_endpoint'
-  );
-  const tokenEndpoint = assertSafeOidcEndpointSyntax(doc.token_endpoint, 'token_endpoint');
-  const jwksUri = doc.jwks_uri ? assertSafeOidcEndpointSyntax(doc.jwks_uri, 'jwks_uri') : '';
-  return {
-    ok: true,
-    issuer: doc.issuer || issuerUrl,
-    authorizationEndpoint,
-    tokenEndpoint,
-    jwksUri,
-  };
 }

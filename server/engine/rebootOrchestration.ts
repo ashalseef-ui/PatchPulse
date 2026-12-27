@@ -3,7 +3,7 @@ import os from 'node:os';
 import type {
   Asset,
   Deployment,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   RebootOrchestrationSummary,
   RebootOrchestrationTargetResult,
   UpdateItem,
@@ -192,7 +192,7 @@ async function triggerAssetReboot(
 }
 
 export async function orchestratePostPatchReboots(
-  db: PatchPilotDatabase,
+  db: PatchPulseDatabase,
   deploymentId: string,
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>,
   options: RebootOrchestrationOptions = {}

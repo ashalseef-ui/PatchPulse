@@ -1,7 +1,7 @@
 import type {
   AlertNotification,
   DashboardSummary,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   UserAccount,
 } from '../../shared/types/index.ts';
 import { computeCompliancePercent, isPairVerifiedCompliant } from '../../shared/compliance.ts';
@@ -14,7 +14,7 @@ import {
 } from '../storage/index.ts';
 import { appendAudit, isAssetReachableAndFresh } from './context.ts';
 
-export function computeDashboardSummary(db: PatchPilotDatabase): DashboardSummary {
+export function computeDashboardSummary(db: PatchPulseDatabase): DashboardSummary {
   const staleHours = db.settings.staleAssetHours || 72;
   const totalAssets = db.assets.length;
   const unreachableAssets = db.assets.filter((a) => a.connectorHealth === 'Unreachable').length;
@@ -202,13 +202,13 @@ export function computeDashboardSummary(db: PatchPilotDatabase): DashboardSummar
  * Persists today's org-wide compliance snapshot into db.trendHistory.
  * Call from state-changing routes (scans, feed syncs, deployments) — never from GET handlers.
  */
-export function recordDailyTrendSnapshot(db: PatchPilotDatabase): void {
+export function recordDailyTrendSnapshot(db: PatchPulseDatabase): void {
   const summary = computeDashboardSummary(db);
   if (summary.applicableNonExcludedPairs <= 0) return;
   db.trendHistory = summary.trend30Days.slice(-30);
 }
 
-export function computeAlerts(db: PatchPilotDatabase): AlertNotification[] {
+export function computeAlerts(db: PatchPulseDatabase): AlertNotification[] {
   const ackMap = db.acknowledgedAlerts ?? {};
   const alerts: AlertNotification[] = [];
   const assetById = new Map(db.assets.map((a) => [a.id, a]));
@@ -422,7 +422,7 @@ export function sanitizeForExport(val: unknown): string {
 
 export function resetDatabase(
   actor: Pick<UserAccount, 'id' | 'name' | 'role'>
-): PatchPilotDatabase {
+): PatchPulseDatabase {
   const tenantId = getCurrentTenantId();
   const existingDb = getTenantDatabase(tenantId);
   const preservedActor = existingDb.users.find((u) => u.id === actor.id && u.active) || null;

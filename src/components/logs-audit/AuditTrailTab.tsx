@@ -235,7 +235,7 @@ export function AuditTrailTab({
                 onClick={() => setShowRetention((v) => !v)}
                 className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
                   showRetention
-                    ? 'border-[var(--nw-accent-border)] bg-[var(--nw-accent-soft)] text-[var(--pp-text)]'
+                    ? 'border-[var(--pp-accent-border)] bg-[var(--pp-accent-soft)] text-[var(--pp-text)]'
                     : 'border-[var(--pp-border)] bg-[var(--pp-surface)] text-[var(--pp-text-secondary)] hover:bg-[var(--pp-surface-hover)]'
                 }`}
               >
@@ -422,7 +422,7 @@ export function AuditTrailTab({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs font-medium text-[var(--nw-accent-text)] hover:underline whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-[var(--pp-accent-text)] hover:underline whitespace-nowrap shrink-0"
               >
                 Reset
               </button>
@@ -486,7 +486,7 @@ export function AuditTrailTab({
                             >
                               {ev.category || 'System'}
                             </span>
-                            <span className="font-mono text-[11px] font-semibold text-[var(--nw-accent-text)]">
+                            <span className="font-mono text-[11px] font-semibold text-[var(--pp-accent-text)]">
                               {ev.action}
                             </span>
                           </div>
@@ -569,7 +569,7 @@ export function AuditTrailTab({
               className="rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface)] p-3.5 space-y-1 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-semibold text-[var(--nw-accent-text)]">{ev.action}</span>
+                <span className="font-mono font-semibold text-[var(--pp-accent-text)]">{ev.action}</span>
                 <span className="font-mono text-[11px] text-[var(--pp-text-muted)] tabular-nums">
                   {formatShortDate(ev.timestamp)}
                 </span>

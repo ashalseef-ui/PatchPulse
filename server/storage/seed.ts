@@ -1,14 +1,14 @@
 import type {
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   UserAccount,
 } from '../../shared/types/index.ts';
 
-export function createLiveDatabase(): PatchPilotDatabase {
+export function createLiveDatabase(): PatchPulseDatabase {
   const users: UserAccount[] = [
     {
       id: 'usr-admin',
       name: 'System Administrator',
-      email: 'admin@patchpilot.local',
+      email: 'admin@patchpulse.local',
       role: 'Administrator',
       department: 'Infrastructure Operations',
       active: true,

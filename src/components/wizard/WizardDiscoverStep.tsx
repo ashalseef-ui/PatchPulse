@@ -151,6 +151,12 @@ export function WizardDiscoverStep({
     [workspace.assets]
   );
 
+  useEffect(() => {
+    if (!isScanning && stoppingScan) {
+      setStoppingScan(false);
+    }
+  }, [isScanning, stoppingScan]);
+
   const handleStopScan = async () => {
     setStoppingScan(true);
     try {
@@ -165,6 +171,7 @@ export function WizardDiscoverStep({
       onNotify('Stop requested — halting active scan...');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Unable to stop scan.', true);
+    } finally {
       if (mountedRef.current) setStoppingScan(false);
     }
   };

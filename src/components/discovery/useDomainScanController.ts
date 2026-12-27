@@ -50,10 +50,10 @@ export function useDomainScanController(params: {
   const [cidrInput, setCidrInput] = useState('');
   const [maxHostsInput, setMaxHostsInput] = useState('');
   const [portsInput, setPortsInput] = useState(DEFAULT_PORTS_TEXT);
-  const [timeoutMs, setTimeoutMs] = useState(isDomain ? 800 : 300);
-  const [concurrency, setConcurrency] = useState(isDomain ? 8 : 32);
-  const [delayMs, setDelayMs] = useState(isDomain ? 25 : 0);
-  const [portProbeMode, setPortProbeMode] = useState<'parallel' | 'sequential'>(isDomain ? 'sequential' : 'parallel');
+  const [timeoutMs, setTimeoutMs] = useState(isDomain ? 500 : 250);
+  const [concurrency, setConcurrency] = useState(isDomain ? 24 : 64);
+  const [delayMs, setDelayMs] = useState(0);
+  const [portProbeMode, setPortProbeMode] = useState<'parallel' | 'sequential'>('parallel');
   const [probePorts, setProbePorts] = useState(!isDomain);
   const [includeDisabled, setIncludeDisabled] = useState(true);
   const [windowsOnly, setWindowsOnly] = useState(true);
@@ -68,6 +68,8 @@ export function useDomainScanController(params: {
   const [elapsedSec, setElapsedSec] = useState(0);
   const pollTimerRef = useRef<number | null>(null);
   const tickTimerRef = useRef<number | null>(null);
+  const pollInFlightRef = useRef(false);
+  const mountedRef = useRef(true);
   const startingRef = useRef(false);
   const hasManuallyChosenAdCred = useRef(false);
 
@@ -127,6 +129,7 @@ export function useDomainScanController(params: {
     setLoadingContext(true);
     try {
       const info = await api.getDomainInfo();
+      if (!mountedRef.current) return;
       setContext(info);
       if (isDomain && info.isDomainJoined) {
         if (!manualDomainOverride) setDomainInput('');
@@ -145,9 +148,11 @@ export function useDomainScanController(params: {
         );
       }
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : isDomain ? 'Unable to detect domain info' : 'Unable to detect local subnets', true);
+      if (mountedRef.current) {
+        onNotify(err instanceof Error ? err.message : isDomain ? 'Unable to detect domain info' : 'Unable to detect local subnets', true);
+      }
     } finally {
-      setLoadingContext(false);
+      if (mountedRef.current) setLoadingContext(false);
     }
   };
 
@@ -160,13 +165,14 @@ export function useDomainScanController(params: {
       window.clearInterval(tickTimerRef.current);
       tickTimerRef.current = null;
     }
+    pollInFlightRef.current = false;
   };
 
   const refreshJobHistory = async () => {
     try {
       const res = await api.getDomainScanJobs();
       const jobs = res.jobs || [];
-      setScanHistory(jobs);
+      if (mountedRef.current) setScanHistory(jobs);
       return jobs;
     } catch {
       return [];
@@ -176,6 +182,7 @@ export function useDomainScanController(params: {
   const loadJobDetails = async (jobId: string, silent = false) => {
     try {
       const { job } = await api.getDomainScanJob(jobId);
+      if (!mountedRef.current) return null;
       setActiveJobId(job.id);
       const { result: jobResult, ...meta } = job;
       setActiveJobMeta(meta);
@@ -186,7 +193,7 @@ export function useDomainScanController(params: {
       if (job.status === 'Failed' && job.error) setScanError(job.error);
       return job;
     } catch (err) {
-      if (!silent) onNotify(err instanceof Error ? err.message : 'Unable to load scan job', true);
+      if (!silent && mountedRef.current) onNotify(err instanceof Error ? err.message : 'Unable to load scan job', true);
       return null;
     }
   };
@@ -197,66 +204,77 @@ export function useDomainScanController(params: {
     setActiveJobId(jobId);
     const startMs = startedAtIso ? new Date(startedAtIso).getTime() : Date.now();
     setElapsedSec(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
-    tickTimerRef.current = window.setInterval(() => setElapsedSec(Math.max(0, Math.floor((Date.now() - startMs) / 1000))), 1000);
+    tickTimerRef.current = window.setInterval(() => {
+      if (mountedRef.current) setElapsedSec(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
+    }, 1000);
     pollTimerRef.current = window.setInterval(async () => {
-      const job = await loadJobDetails(jobId, true);
-      if (!job || job.status === 'Running') return;
-      clearTimers();
-      setScanning(false);
-      await refreshJobHistory();
-      const label = isDomain ? 'Domain scan' : 'CIDR scan';
-      if (job.status === 'Completed' && job.result) {
-        const newHosts = job.result.hosts.filter((h) => !h.alreadyInInventory);
-        if (!isDomain && autoEnrollRef.current && newHosts.length > 0 && !autoEnrolledJobIdsRef.current.has(job.id)) {
-          autoEnrolledJobIdsRef.current.add(job.id);
-          try {
-            const importRes = await api.importDomainHosts({
-              hosts: newHosts,
-              defaultSite: defaultSiteRef.current.trim() || undefined,
-              defaultDepartment: defaultDeptRef.current.trim() || undefined,
-              credentialRefId: adCredRef.current ? adCredRef.current : null,
-            });
-            await onImported();
-            const newIdSet = new Set(newHosts.map((h) => h.id));
-            setResult((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    hosts: prev.hosts.map((h) => (newIdSet.has(h.id) ? { ...h, alreadyInInventory: true } : h)),
-                    newCount: 0,
-                    existingCount: prev.hosts.length,
-                  }
-                : prev
-            );
-            setSelectedIds(new Set());
-            onNotify(
-              `${label} complete in ${(job.result.durationMs / 1000).toFixed(1)}s: found ${job.result.totalFound} host(s), auto-added ${importRes.createdCount} new device(s).`
-            );
-          } catch (err) {
+      if (pollInFlightRef.current || !mountedRef.current) return;
+      pollInFlightRef.current = true;
+      try {
+        const job = await loadJobDetails(jobId, true);
+        if (!mountedRef.current || !job || job.status === 'Running') return;
+        clearTimers();
+        setScanning(false);
+        await refreshJobHistory();
+        if (!mountedRef.current) return;
+        const label = isDomain ? 'Domain scan' : 'CIDR scan';
+        if (job.status === 'Completed' && job.result) {
+          const newHosts = job.result.hosts.filter((h) => !h.alreadyInInventory);
+          if (!isDomain && autoEnrollRef.current && newHosts.length > 0 && !autoEnrolledJobIdsRef.current.has(job.id)) {
+            autoEnrolledJobIdsRef.current.add(job.id);
+            try {
+              const importRes = await api.importDomainHosts({
+                hosts: newHosts,
+                defaultSite: defaultSiteRef.current.trim() || undefined,
+                defaultDepartment: defaultDeptRef.current.trim() || undefined,
+                credentialRefId: adCredRef.current ? adCredRef.current : null,
+              });
+              await onImported();
+              if (!mountedRef.current) return;
+              const newIdSet = new Set(newHosts.map((h) => h.id));
+              setResult((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      hosts: prev.hosts.map((h) => (newIdSet.has(h.id) ? { ...h, alreadyInInventory: true } : h)),
+                      newCount: 0,
+                      existingCount: prev.hosts.length,
+                    }
+                  : prev
+              );
+              setSelectedIds(new Set());
+              onNotify(
+                `${label} complete in ${(job.result.durationMs / 1000).toFixed(1)}s: found ${job.result.totalFound} host(s), auto-added ${importRes.createdCount} new device(s).`
+              );
+            } catch (err) {
+              if (!mountedRef.current) return;
+              setSelectedIds(new Set(newHosts.map((h) => h.id)));
+              onNotify(
+                `${label} complete (${job.result.totalFound} found), but auto-add failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+                true
+              );
+              await onRefreshWorkspace?.();
+            }
+          } else {
             setSelectedIds(new Set(newHosts.map((h) => h.id)));
-            onNotify(
-              `${label} complete (${job.result.totalFound} found), but auto-add failed: ${err instanceof Error ? err.message : 'unknown error'}`,
-              true
-            );
+            const skippedSuffix =
+              job.result.skippedNonWindowsCount && job.result.skippedNonWindowsCount > 0
+                ? ` · skipped ${job.result.skippedNonWindowsCount} printer/non-Windows`
+                : '';
+            onNotify(`${label} complete in ${(job.result.durationMs / 1000).toFixed(1)}s: ${job.result.totalFound} host(s) found (${job.result.newCount} new, ${job.result.reachableCount} reachable${skippedSuffix}).`);
             await onRefreshWorkspace?.();
           }
-        } else {
-          setSelectedIds(new Set(newHosts.map((h) => h.id)));
-          const skippedSuffix =
-            job.result.skippedNonWindowsCount && job.result.skippedNonWindowsCount > 0
-              ? ` · skipped ${job.result.skippedNonWindowsCount} printer/non-Windows`
-              : '';
-          onNotify(`${label} complete in ${(job.result.durationMs / 1000).toFixed(1)}s: ${job.result.totalFound} host(s) found (${job.result.newCount} new, ${job.result.reachableCount} reachable${skippedSuffix}).`);
+        } else if (job.status === 'Cancelled') {
+          onNotify(`${label} cancelled.`);
+          await onRefreshWorkspace?.();
+        } else if (job.status === 'Failed') {
+          const msg = job.error || `${label} failed.`;
+          setScanError(msg);
+          onNotify(msg, true);
           await onRefreshWorkspace?.();
         }
-      } else if (job.status === 'Cancelled') {
-        onNotify(`${label} cancelled.`);
-        await onRefreshWorkspace?.();
-      } else if (job.status === 'Failed') {
-        const msg = job.error || `${label} failed.`;
-        setScanError(msg);
-        onNotify(msg, true);
-        await onRefreshWorkspace?.();
+      } finally {
+        pollInFlightRef.current = false;
       }
     }, 800);
   };
@@ -271,16 +289,23 @@ export function useDomainScanController(params: {
   }, [refreshKey]);
 
   useEffect(() => {
+    mountedRef.current = true;
     detectContext(false);
     (async () => {
       const jobs = await refreshJobHistory();
+      if (!mountedRef.current) return;
       const matching = jobs.filter((j) => j.request.mode === kind || j.request.mode === 'both');
       if (matching.length > 0) {
         await loadJobDetails(matching[0].id, true);
-        if (matching[0].status === 'Running') startPollingJob(matching[0].id, matching[0].startedAt);
+        if (mountedRef.current && matching[0].status === 'Running') {
+          startPollingJob(matching[0].id, matching[0].startedAt);
+        }
       }
     })();
-    return () => clearTimers();
+    return () => {
+      mountedRef.current = false;
+      clearTimers();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind]);
 
@@ -324,10 +349,10 @@ export function useDomainScanController(params: {
     setMaxHostsInput(req.maxHosts && req.maxHosts > 0 ? String(req.maxHosts) : '');
     setPortsInput(req.ports?.length ? req.ports.join(', ') : DEFAULT_PORTS_TEXT);
     setWindowsOnly(req.windowsOnly !== false);
-    setTimeoutMs(req.timeoutMs || (isDomain ? 800 : 300));
-    setConcurrency(req.concurrency || (isDomain ? 8 : 32));
-    setDelayMs(req.delayMs ?? (isDomain ? 25 : 0));
-    setPortProbeMode(req.portProbeMode === 'sequential' || req.portProbeMode === 'parallel' ? req.portProbeMode : isDomain ? 'sequential' : 'parallel');
+    setTimeoutMs(req.timeoutMs || (isDomain ? 500 : 250));
+    setConcurrency(req.concurrency || (isDomain ? 24 : 64));
+    setDelayMs(req.delayMs ?? 0);
+    setPortProbeMode(req.portProbeMode === 'sequential' || req.portProbeMode === 'parallel' ? req.portProbeMode : 'parallel');
     onNotify(`Loaded profile "${profile.name}".`);
   };
 

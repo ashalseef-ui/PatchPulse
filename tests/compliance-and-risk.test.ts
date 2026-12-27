@@ -32,17 +32,10 @@ import { createLiveDatabase } from '../server/storage/seed.ts';
 import { computeCompliancePercent, isAssetReachableAndFresh, isPairVerifiedCompliant } from '../shared/compliance.ts';
 import { computeVulnerabilityRiskScore, rankVulnerabilitiesByRisk } from '../shared/risk.ts';
 import type { AssetUpdate, UpdateItem } from '../shared/types/index.ts';
-import { computeDashboardAnalytics, formatCountdown, getEffectiveAssetHealth } from '../src/utils/dashboardAnalytics.ts';
 import {
-  makeApproval,
   makeAsset,
   makeAssetUpdate,
-  makeConnector,
-  makeDeployment,
-  makeDeploymentTarget,
   makeHardware,
-  makeJob,
-  makeMaintenanceWindow,
   makeSoftware,
   makeUpdate,
 } from './helpers/testFixtures.ts';
@@ -71,64 +64,9 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
     assert.equal(isPairVerifiedCompliant({ status: 'Pending', verifiedAt: freshCheckIn }, freshAsset, 24, now), false);
   });
 
-  it('computes consistent dashboard analytics across health, worst volume usage, scoped CVEs, SLA breaches, and 30-day trends', () => {
+  it('caps backend oldestUnpatchedCritical summary and keeps 30-day trendHistory pure', () => {
     const nowMs = Date.parse('2026-06-15T12:00:00.000Z');
     const freshIso = new Date(nowMs - 4 * 3600_000).toISOString();
-    const staleIso = new Date(nowMs - 100 * 3600_000).toISOString();
-    const oldExposedIso = new Date(nowMs - 20 * 86400_000).toISOString();
-
-    const freshHealthy = makeAsset({ id: 'a-fresh', hostname: 'SRV-FRESH', connectorHealth: 'Healthy', lastCheckInAt: freshIso, lastScanAt: freshIso });
-    const staleHealthy = makeAsset({ id: 'a-stale', hostname: 'SRV-STALE', connectorHealth: 'Healthy', lastCheckInAt: staleIso, lastScanAt: staleIso });
-    const unreachable = makeAsset({ id: 'a-off', hostname: 'SRV-OFFLINE', connectorHealth: 'Unreachable', lastCheckInAt: freshIso, lastScanAt: freshIso });
-    assert.equal(getEffectiveAssetHealth(freshHealthy, 72, nowMs), 'Healthy');
-    assert.equal(getEffectiveAssetHealth(staleHealthy, 72, nowMs), 'Stale');
-    assert.equal(getEffectiveAssetHealth(unreachable, 72, nowMs), 'Unreachable');
-
-    const critKev = makeUpdate({ id: 'u-crit', title: 'Critical Fix', bulletinId: 'KB500001', cvssScore: 9.8, knownExploited: true, targetVersion: '24H2', releaseDate: freshIso, downloadSizeMb: 120, source: 'CISA KEV Live', rebootRequired: true });
-    const kpiRes = computeDashboardAnalytics({
-      assets: [freshHealthy, staleHealthy, unreachable],
-      installedSoftware: [],
-      updates: [critKev],
-      assetUpdates: [
-        makeAssetUpdate({ id: 'au-1', assetId: 'a-fresh', updateId: 'u-crit', status: 'Compliant', evidence: 'verified', detectedVersion: '24H2', targetVersion: '24H2', assessedAt: freshIso, updatedAt: freshIso, verifiedAt: freshIso }),
-        makeAssetUpdate({ id: 'au-2', assetId: 'a-fresh', updateId: 'u-crit', status: 'Compliant', evidence: 'unverified', detectedVersion: '24H2', targetVersion: '24H2', assessedAt: freshIso, updatedAt: freshIso, verifiedAt: null }),
-        makeAssetUpdate({ id: 'au-3', assetId: 'a-stale', updateId: 'u-crit', status: 'Compliant', evidence: 'old', detectedVersion: '24H2', targetVersion: '24H2', assessedAt: staleIso, updatedAt: staleIso, verifiedAt: staleIso }),
-        makeAssetUpdate({ id: 'au-4', assetId: 'a-off', updateId: 'u-crit', status: 'Compliant', evidence: 'offline', detectedVersion: '24H2', targetVersion: '24H2', assessedAt: freshIso, updatedAt: freshIso, verifiedAt: freshIso }),
-      ],
-      staleHours: 72,
-      nowMs,
-    });
-    assert.deepEqual(kpiRes.healthCounts, { Healthy: 1, Degraded: 0, Stale: 1, Unreachable: 1 });
-    assert.equal(kpiRes.reachabilityPct, 33);
-    assert.equal(kpiRes.compliantPairs, 1);
-    assert.equal(kpiRes.compliancePct, 25);
-    assert.equal(kpiRes.missingCriticalCount, 3);
-    assert.equal(kpiRes.missingKevCount, 3);
-    assert.equal(kpiRes.severityExposure.find((s) => s.severity === 'Critical')?.open, 3);
-    assert.ok(kpiRes.attentionAssets.some((a) => a.id === 'a-stale' && a.effectiveHealth === 'Stale'));
-
-    // Disk worst-volume % vs aggregate average + unknown SMART disk tracking
-    const diskHost = makeAsset({
-      id: 'fw-disk', hostname: 'FW-EDGE-01',
-      hardware: makeHardware({
-        physicalDisks: [
-          { model: 'SSD-1', mediaType: 'SSD', busType: 'NVMe', sizeGb: 100, serialNumber: 'S1', healthStatus: 'Healthy' },
-          { model: 'HDD-2', mediaType: 'HDD', busType: 'SATA', sizeGb: 10000, serialNumber: 'S2', healthStatus: null },
-        ],
-        disks: [
-          { mount: '/var', device: '/dev/sda1', filesystem: 'ext4', totalGb: 100, usedGb: 98, freeGb: 2, usedPercent: 98 },
-          { mount: '/data', device: '/dev/sdb1', filesystem: 'ext4', totalGb: 10000, usedGb: 100, freeGb: 9900, usedPercent: 1 },
-        ],
-      }),
-    });
-    const diskRes = computeDashboardAnalytics({ assets: [diskHost], installedSoftware: [], updates: [], assetUpdates: [], staleHours: 72 });
-    assert.deepEqual({ total: diskRes.totalPhysicalDisks, healthy: diskRes.healthyDisks, unknown: diskRes.unknownHealthDisks, unhealthy: diskRes.unhealthyDisks }, { total: 2, healthy: 1, unknown: 1, unhealthy: 0 });
-    assert.equal(diskRes.maxVolumeUsedPct, 98);
-    assert.equal(diskRes.maxVolumeLabel, 'FW-EDGE-01 /var');
-    assert.equal(diskRes.matrixRows[0].diskUsedPct, 2);
-    assert.equal(diskRes.matrixRows[0].worstVolumePct, 98);
-
-    // Untruncated scoped openCriticalCves past backend 12-item cap + SLA/OS composition
     const db = createLiveDatabase();
     const hqHost = makeAsset({ id: 'hq-1', hostname: 'HQ-SRV-01', site: 'HQ', assetType: 'Windows Server', lastCheckInAt: freshIso, lastScanAt: freshIso });
     const brHost = makeAsset({ id: 'br-1', hostname: 'BR-SRV-01', site: 'Branch', assetType: 'Linux Server', lastCheckInAt: freshIso, lastScanAt: freshIso });
@@ -151,24 +89,6 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
     const summary = computeDashboardSummary(db);
     assert.equal(summary.oldestUnpatchedCritical.length, 12);
     assert.ok(summary.oldestUnpatchedCritical.every((c) => c.site === 'HQ'));
-    assert.equal(computeDashboardAnalytics({ assets: db.assets, installedSoftware: [], updates: db.updates, assetUpdates: db.assetUpdates, staleHours: 72, nowMs }).openCriticalCves.length, 17);
-    assert.deepEqual(computeDashboardAnalytics({ assets: [brHost], installedSoftware: [], updates: db.updates, assetUpdates: db.assetUpdates, staleHours: 72, nowMs }).openCriticalCves.map((c) => c.updateId), ['br-c', 'br-b', 'br-a']);
-
-    // SLA breach, OS/role breakdown & 30-day trendHistory cap purity
-    const kevBug = makeUpdate({ id: 'u-kev', externalId: 'CVE-2026-9999', title: 'Ransomware Bug', cvssScore: 9.8, knownExploited: true, knownRansomwareCampaign: true, releaseDate: oldExposedIso });
-    const slaRes = computeDashboardAnalytics({
-      assets: [hqHost, brHost], installedSoftware: [], updates: [kevBug],
-      assetUpdates: [
-        makeAssetUpdate({ id: 'au-w', assetId: hqHost.id, updateId: 'u-kev', status: 'Reboot required', assessedAt: oldExposedIso, updatedAt: freshIso }),
-        makeAssetUpdate({ id: 'au-l', assetId: brHost.id, updateId: 'u-kev', status: 'Compliant', assessedAt: freshIso, updatedAt: freshIso, verifiedAt: freshIso }),
-      ],
-      deployments: [makeDeployment({ id: 'dep-r', status: 'Running', updateId: 'u-kev', successCount: 1, createdAt: freshIso, startedAt: freshIso })],
-      staleHours: 72, nowMs,
-    });
-    assert.equal(slaRes.ransomwareLinkedCount, 1);
-    assert.equal(slaRes.slaMetrics.breachedCount, 1);
-    assert.equal(slaRes.deploymentStats.active, 1);
-    assert.equal(slaRes.endpointCategoryBreakdown.find((b) => b.label === 'Servers')?.count, 2);
 
     const trendDb = createLiveDatabase();
     const todayIso = new Date().toISOString();
@@ -183,51 +103,6 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
     assert.equal(pureSummary.trend30Days[29].compliancePercent, 100);
     recordDailyTrendSnapshot(trendDb);
     assert.equal(trendDb.trendHistory.length, 30);
-  });
-
-  it('tracks connector heartbeats, stuck jobs, 7-day backup readiness, countdowns, firmware drift, subnet reachability, and reboot queue', () => {
-    const nowMs = Date.parse('2026-06-20T12:00:00.000Z');
-    const freshIso = new Date(nowMs - 2 * 3600_000).toISOString();
-    const staleIso = new Date(nowMs - 100 * 3600_000).toISOString();
-    assert.equal(formatCountdown(new Date(nowMs + (2 * 24 * 60 + 180) * 60_000).toISOString(), nowMs), 'in 2d 3h');
-    assert.equal(formatCountdown(new Date(nowMs - 90 * 60_000).toISOString(), nowMs), 'Past due 1h');
-
-    const sw1 = makeAsset({ id: 'sw-1', hostname: 'SW-CORE-01', assetType: 'Network Switch', manufacturer: 'Cisco', model: 'Catalyst 9300', osOrFirmwareVersion: 'IOS XE 17.9.4', ipAddresses: ['10.10.1.2'], criticality: 'Critical', lastCheckInAt: freshIso, lastScanAt: freshIso });
-    const sw2 = makeAsset({ id: 'sw-2', hostname: 'SW-ACCESS-02', assetType: 'Network Switch', manufacturer: 'Cisco', model: 'Catalyst 9300', osOrFirmwareVersion: 'IOS XE 17.6.3', ipAddresses: ['10.10.1.3'], criticality: 'High', lastCheckInAt: staleIso, lastScanAt: staleIso });
-    const fw1 = makeAsset({ id: 'fw-1', hostname: 'FW-EDGE-01', assetType: 'Firewall', manufacturer: 'Fortinet', model: 'FortiGate 60F', osOrFirmwareVersion: 'FortiOS 7.4.3', ipAddresses: ['10.20.1.1'], criticality: 'Critical', lastCheckInAt: freshIso, lastScanAt: freshIso });
-
-    const res = computeDashboardAnalytics({
-      assets: [sw1, sw2, fw1], installedSoftware: [], updates: [],
-      assetUpdates: [makeAssetUpdate({ id: 'au-rb-1', assetId: sw1.id, updateId: 'u-ios', status: 'Reboot required', assessedAt: freshIso, updatedAt: freshIso })],
-      connectors: [
-        makeConnector({ id: 'c-1', hostname: 'conn-hq', version: '1.0.0', tokenExpiresAt: new Date(nowMs + 3600_000).toISOString(), lastHeartbeatAt: new Date(nowMs - 2 * 60_000).toISOString(), managedAssetCount: 2 }),
-        makeConnector({ id: 'c-2', name: 'Branch', site: 'Branch', hostname: 'conn-br', version: '1.0.0', tokenExpiresAt: new Date(nowMs + 3600_000).toISOString(), lastHeartbeatAt: new Date(nowMs - 45 * 60_000).toISOString() }),
-      ],
-      jobs: [
-        makeJob({ id: 'j-stuck', connectorId: 'c-1', idempotencyKey: 'k1', createdAt: new Date(nowMs - 40 * 60_000).toISOString(), updatedAt: new Date(nowMs - 40 * 60_000).toISOString() }),
-        makeJob({ id: 'j-fail', connectorId: 'c-2', jobType: 'Backup', state: 'Failed', idempotencyKey: 'k2', attempts: 3, createdAt: freshIso, updatedAt: freshIso }),
-      ],
-      deployments: [makeDeployment({ id: 'dep-1', name: 'Core Firmware', updateId: 'u-ios', status: 'Failed', adapterMode: 'On-Premises Connector', createdAt: freshIso, startedAt: freshIso, completedAt: freshIso, failureCount: 1 })],
-      deploymentTargets: [makeDeploymentTarget({ id: 'dt-1', assetId: fw1.id, status: 'Reboot Required', progressPercent: 100, attempts: 1 })],
-      configurationBackups: [
-        { id: 'bk-1', assetId: sw1.id, createdAt: new Date(nowMs - 2 * 86400_000).toISOString(), sizeKb: 42, checksumSha256: 'abc', configSummary: 'Running', triggeredBy: 'Admin', status: 'Verified' },
-        { id: 'bk-2', assetId: sw2.id, createdAt: new Date(nowMs - 12 * 86400_000).toISOString(), sizeKb: 40, checksumSha256: 'old', configSummary: 'Old', triggeredBy: 'Admin', status: 'Verified' },
-        { id: 'bk-3', assetId: fw1.id, createdAt: freshIso, sizeKb: 0, checksumSha256: '', configSummary: 'Fail', triggeredBy: 'Admin', status: 'Failed' },
-      ],
-      approvals: [makeApproval({ id: 'ap-1', riskLevel: 'Critical Production', requiredApprovals: 2, requestedAt: freshIso })],
-      maintenanceWindows: [makeMaintenanceWindow({ nextRunAt: new Date(nowMs + 5 * 3600_000).toISOString() })],
-      staleHours: 72, nowMs,
-    });
-
-    assert.deepEqual({ on: res.connectorHealth.online, off: res.connectorHealth.offline, stale: res.connectorHealth.staleHeartbeats }, { on: 1, off: 1, stale: 1 });
-    assert.deepEqual({ stuck: res.jobQueue.stuck, fail: res.jobQueue.failed, rollouts: res.jobQueue.failedRollouts.length }, { stuck: 1, fail: 1, rollouts: 1 });
-    const { eligibleCount, coveredCount, missingCount, readinessPct } = res.backupReadiness;
-    assert.deepEqual({ eligibleCount, coveredCount, missingCount, readinessPct }, { eligibleCount: 3, coveredCount: 1, missingCount: 2, readinessPct: 33 });
-    assert.equal(res.nextMaintenanceWindow?.countdownLabel, 'in 5h');
-    assert.equal(res.firmwareDrift[0].drifted, true);
-    assert.equal(res.subnetReachability[0].subnet, '10.10.1.0/24');
-    assert.equal(res.subnetReachability[0].reachabilityPct, 50);
-    assert.deepEqual(res.rebootRequiredHosts.map((r) => r.asset.id).sort(), ['fw-1', 'sw-1']);
   });
 
   it('scores ransomware/overdue KEV/EPSS, Internet-Facing DMZ, SLA breaches, zero-day -0 safety, and passive reassessment', () => {
@@ -308,7 +183,7 @@ describe('Compliance, Risk Scoring, Version Matching & Threat Feeds', () => {
     ];
     pHost.osOrFirmwareVersion = 'Windows 11 Pro 10.0.22631.4317';
     assert.equal(assessAllAssetsAgainstUpdates(pDb), 2);
-    assert.equal(computeDashboardAnalytics({ assets: pDb.assets, installedSoftware: pDb.installedSoftware, updates: pDb.updates, assetUpdates: pDb.assetUpdates, staleHours: 72 }).topRiskPriorities[0].update.id, 'u-imp-kev');
+    assert.equal(pDb.assetUpdates.find((p) => p.updateId === 'u-imp-kev')?.status, 'Pending');
     pDb.assetUpdates.find((p) => p.updateId === 'u-crit-no-kev')!.status = 'Excluded';
     pHost.osOrFirmwareVersion = 'Windows 11 Pro 10.0.22631.4602';
     assert.equal(assessAllAssetsAgainstUpdates(pDb), 1);

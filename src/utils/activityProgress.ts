@@ -51,11 +51,9 @@ export function getActivityOutcomeLabel(
 }
 
 const VALID_NAV_VIEWS: ReadonlySet<NavView> = new Set<NavView>([
-  'dashboard',
   'assets',
   'domain-scan',
   'updates',
-  'update-sources',
   'compliance',
   'deployments',
   'logs-audit',
@@ -90,11 +88,9 @@ export function getActivityTargetNav(
                   : null);
   if (!view) return null;
   const labelMap: Record<NavView, string> = {
-    dashboard: 'Open Overview',
     assets: 'View Devices',
     'domain-scan': 'View Discovery',
     updates: 'View Patches',
-    'update-sources': 'View Sources',
     compliance: 'View Compliance',
     deployments: task.kind === 'recovery' ? 'Review & Resume' : 'View Rollouts',
     reports: 'View Reports',

@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-  Installs, manages, or removes the native SeefPatchPulse Windows Service.
+  Installs, manages, or removes the native PatchPulse Windows Service.
 
 .DESCRIPTION
   Compiles a lightweight, zero-dependency .NET Windows Service wrapper
-  (dist-service\SeefPatchPulseService.exe) using the built-in Windows .NET
-  Framework compiler (csc.exe), registers SeefPatchPulse with Windows SCM
+  (dist-service\PatchPulseService.exe) using the built-in Windows .NET
+  Framework compiler (csc.exe), registers PatchPulse with Windows SCM
   (auto-start at boot + auto-restart on crash), opens the configured firewall
-  port, and starts the service so administrators can open SeefPatchPulse from
+  port, and starts the service so administrators can open PatchPulse from
   any browser on the network.
 
   Falls back to a SYSTEM-level On-Startup Scheduled Task if csc.exe is absent.
@@ -23,8 +23,8 @@
 param(
   [ValidateSet('install', 'uninstall', 'start', 'stop', 'restart', 'status')]
   [string]$Action = 'install',
-  [string]$ServiceName = 'SeefPatchPulse',
-  [string]$DisplayName = 'SeefPatchPulse Patch & Governance Server',
+  [string]$ServiceName = 'PatchPulse',
+  [string]$DisplayName = 'PatchPulse Patch & Governance Server',
   [string]$InstallDir = (Split-Path -Parent $PSScriptRoot),
   [int]$Port = 3000
 )
@@ -35,7 +35,7 @@ function Assert-Admin {
   $id = [Security.Principal.WindowsIdentity]::GetCurrent()
   $principal = New-Object Security.Principal.WindowsPrincipal($id)
   if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    throw 'Administrator privileges are required to manage the SeefPatchPulse Windows Service.'
+    throw 'Administrator privileges are required to manage the PatchPulse Windows Service.'
   }
 }
 
@@ -51,8 +51,8 @@ function Find-CscCompiler {
 }
 
 function Ensure-FirewallRule([int]$ListenPort) {
-  $ruleName = "SeefPatchPulse Web Console (TCP $ListenPort)"
-  & netsh.exe advfirewall firewall delete rule name="PatchPilot Web Console (TCP $ListenPort)" 2>$null | Out-Null
+  $ruleName = "PatchPulse Web Console (TCP $ListenPort)"
+  & netsh.exe advfirewall firewall delete rule name="PatchPulse Web Console (TCP $ListenPort)" 2>$null | Out-Null
   & netsh.exe advfirewall firewall delete rule name="$ruleName" 2>$null | Out-Null
   & netsh.exe advfirewall firewall add rule name="$ruleName" dir=in action=allow protocol=TCP localport=$ListenPort | Out-Null
   if ($LASTEXITCODE -eq 0) {
@@ -81,7 +81,7 @@ function Get-PrimaryLanIp {
 function Build-ServiceWrapper([string]$CscPath, [string]$OutExe) {
   $outDir = Split-Path -Parent $OutExe
   New-Item -ItemType Directory -Path $outDir -Force | Out-Null
-  $csPath = Join-Path $outDir 'SeefPatchPulseService.cs'
+  $csPath = Join-Path $outDir 'PatchPulseService.cs'
 
   $csCode = @'
 using System;
@@ -91,7 +91,7 @@ using System.ServiceProcess;
 using System.Text;
 using System.Threading;
 
-namespace SeefPatchPulse.HostService
+namespace PatchPulse.HostService
 {
     public sealed class ControlPlaneService : ServiceBase
     {
@@ -107,7 +107,7 @@ namespace SeefPatchPulse.HostService
 
         public ControlPlaneService(string serviceName, string installDir, string nodeExe, string serverEntry, string port)
         {
-            ServiceName = string.IsNullOrWhiteSpace(serviceName) ? "SeefPatchPulse" : serviceName;
+            ServiceName = string.IsNullOrWhiteSpace(serviceName) ? "PatchPulse" : serviceName;
             CanStop = true;
             CanShutdown = true;
             AutoLog = true;
@@ -168,9 +168,9 @@ namespace SeefPatchPulse.HostService
                     int eq = line.IndexOf('=');
                     string k = line.Substring(0, eq).Trim();
                     string v = UnquoteEnvValue(line.Substring(eq + 1));
-                    if (k == "PATCHPILOT_SESSION_SECRET" && v.Length >= 32) hasSession = true;
-                    if (k == "PATCHPILOT_CONNECTOR_SECRET" && v.Length >= 32) hasConn = true;
-                    if (k == "PATCHPILOT_VAULT_KEY" && v.Length >= 32) hasVault = true;
+                    if (k == "PATCHPULSE_SESSION_SECRET" && v.Length >= 32) hasSession = true;
+                    if (k == "PATCHPULSE_CONNECTOR_SECRET" && v.Length >= 32) hasConn = true;
+                    if (k == "PATCHPULSE_VAULT_KEY" && v.Length >= 32) hasVault = true;
                 }
                 return hasSession && hasConn && hasVault;
             }
@@ -180,7 +180,7 @@ namespace SeefPatchPulse.HostService
         protected override void OnStart(string[] args)
         {
             _stopping = false;
-            WriteLog("Starting SeefPatchPulse control plane service...");
+            WriteLog("Starting PatchPulse control plane service...");
 
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = _nodeExe;
@@ -192,9 +192,9 @@ namespace SeefPatchPulse.HostService
             psi.RedirectStandardError = true;
             psi.EnvironmentVariables["NODE_ENV"] = "production";
             psi.EnvironmentVariables["PORT"] = _port;
-            if (!HasEnvSecretsFile() && string.IsNullOrEmpty(psi.EnvironmentVariables["PATCHPILOT_ALLOW_DISK_KEYS"]))
+            if (!HasEnvSecretsFile() && string.IsNullOrEmpty(psi.EnvironmentVariables["PATCHPULSE_ALLOW_DISK_KEYS"]))
             {
-                psi.EnvironmentVariables["PATCHPILOT_ALLOW_DISK_KEYS"] = "true";
+                psi.EnvironmentVariables["PATCHPULSE_ALLOW_DISK_KEYS"] = "true";
             }
 
             _child = new Process();
@@ -223,7 +223,7 @@ namespace SeefPatchPulse.HostService
             _child.Start();
             _child.BeginOutputReadLine();
             _child.BeginErrorReadLine();
-            WriteLog("SeefPatchPulse started (PID " + _child.Id + ") on port " + _port + ".");
+            WriteLog("PatchPulse started (PID " + _child.Id + ") on port " + _port + ".");
         }
 
         protected override void OnStop()
@@ -258,7 +258,7 @@ namespace SeefPatchPulse.HostService
             {
                 WriteLog("Error stopping child process: " + ex.Message);
             }
-            WriteLog("SeefPatchPulse service stopped cleanly.");
+            WriteLog("PatchPulse service stopped cleanly.");
         }
     }
 
@@ -270,7 +270,7 @@ namespace SeefPatchPulse.HostService
             string nodeExe = args.Length > 1 ? args[1] : "node.exe";
             string serverEntry = args.Length > 2 ? args[2] : Path.Combine(installDir, "dist-server", "server.js");
             string port = args.Length > 3 ? args[3] : "3000";
-            string serviceName = args.Length > 4 ? args[4] : "SeefPatchPulse";
+            string serviceName = args.Length > 4 ? args[4] : "PatchPulse";
 
             ServiceBase.Run(new ServiceBase[] {
                 new ControlPlaneService(serviceName, installDir, nodeExe, serverEntry, port)
@@ -366,7 +366,7 @@ switch ($Action) {
     $nodeExe = $nodeCmd.Source
     $nodeVer = (& $nodeExe --version 2>$null).Trim()
     if (-not ($nodeVer -match '^v(\d+)\.') -or [int]$Matches[1] -lt 26) {
-      throw "Node.js $nodeVer detected; SeefPatchPulse requires Node.js 26 LTS or newer. Run install.bat to upgrade."
+      throw "Node.js $nodeVer detected; PatchPulse requires Node.js 26 LTS or newer. Run install.bat to upgrade."
     }
     $serverEntry = Join-Path $resolvedDir 'dist-server\server.js'
     $indexHtml = Join-Path $resolvedDir 'dist\index.html'
@@ -399,7 +399,7 @@ switch ($Action) {
 
     $csc = Find-CscCompiler
     if ($csc) {
-      $serviceExe = Join-Path $resolvedDir 'dist-service\SeefPatchPulseService.exe'
+      $serviceExe = Join-Path $resolvedDir 'dist-service\PatchPulseService.exe'
       Write-Host "[*] Compiling native Windows Service host..." -ForegroundColor Cyan
       Build-ServiceWrapper -CscPath $csc -OutExe $serviceExe
 
@@ -408,7 +408,7 @@ switch ($Action) {
       if ($LASTEXITCODE -ne 0) {
         throw "sc.exe create failed for '$ServiceName'."
       }
-      & sc.exe description "$ServiceName" "SeefPatchPulse Enterprise Patch Management, Inventory & Governance Control Plane." | Out-Null
+      & sc.exe description "$ServiceName" "PatchPulse Enterprise Patch Management, Inventory & Governance Control Plane." | Out-Null
       & sc.exe failure "$ServiceName" reset= 86400 actions= restart/5000/restart/15000/restart/30000 | Out-Null
 
       Write-Host "[*] Starting Windows Service '$ServiceName'..." -ForegroundColor Cyan
@@ -418,7 +418,7 @@ switch ($Action) {
       if ($svc.Status -ne 'Running') {
         throw "Service '$ServiceName' did not reach Running state (status: $($svc.Status)). Check data\logs\service.log."
       }
-      Write-Host "[OK] SeefPatchPulse is now running as an automatic Windows Service!" -ForegroundColor Green
+      Write-Host "[OK] PatchPulse is now running as an automatic Windows Service!" -ForegroundColor Green
     } else {
       Write-Warning '.NET Framework compiler (csc.exe) not found; registering SYSTEM On-Startup Scheduled Task instead.'
       $taskDir = Join-Path $resolvedDir 'dist-service'
@@ -429,7 +429,7 @@ switch ($Action) {
         "cd /d `"$resolvedDir`"",
         'set NODE_ENV=production',
         "set PORT=$Port",
-        'set PATCHPILOT_ALLOW_DISK_KEYS=true',
+        'set PATCHPULSE_ALLOW_DISK_KEYS=true',
         "`"$nodeExe`" `"$serverEntry`""
       ) | Set-Content -LiteralPath $taskRunner -Encoding ASCII
       $cmd = "`"$taskRunner`""

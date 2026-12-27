@@ -48,7 +48,7 @@ export function BrandMark({
 }
 
 /**
- * Horizontal PatchPulse brand lockup for light hero cards such as the AuthGate header,
+ * Horizontal PatchPulse brand lockup for light hero cards,
  * pairing the shield badge with crisp wordmark & subtitle typography.
  */
 export function BrandFullLockup({ className = '' }: { className?: string }) {

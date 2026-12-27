@@ -12,11 +12,11 @@ export default defineConfig(() => {
     path.resolve(rootDir, 'dist'),
     path.resolve(rootDir, 'dist-server'),
   ];
-  if (process.env.PATCHPILOT_DATA_DIR?.trim()) {
-    ignoredDirs.push(path.resolve(rootDir, process.env.PATCHPILOT_DATA_DIR.trim()));
+  if (process.env.PATCHPULSE_DATA_DIR?.trim()) {
+    ignoredDirs.push(path.resolve(rootDir, process.env.PATCHPULSE_DATA_DIR.trim()));
   }
-  if (process.env.PATCHPILOT_SQLITE_FILE?.trim()) {
-    ignoredDirs.push(path.resolve(rootDir, path.dirname(process.env.PATCHPILOT_SQLITE_FILE.trim())));
+  if (process.env.PATCHPULSE_SQLITE_FILE?.trim()) {
+    ignoredDirs.push(path.resolve(rootDir, path.dirname(process.env.PATCHPULSE_SQLITE_FILE.trim())));
   }
   const ignoredFileExtRe = /\.(?:cab|msu|msi|exe|msp|partial|tmp|sqlite|sqlite-wal|sqlite-shm|sqlite-journal)$/i;
   const shouldIgnoreWatchPath = (filePath: string): boolean => {

@@ -166,9 +166,7 @@ export function translateErrorMessage(raw: string | null | undefined): FriendlyE
   if (
     lower.includes('online on-premises connector') ||
     lower.includes('requires an active on-premises connector') ||
-    lower.includes('requires running patchpulse on a') ||
-    lower.includes('requires running seefpatchpulse on a') ||
-    lower.includes('requires running patchpilot on a')
+    lower.includes('requires running patchpulse on a')
   ) {
     return {
       summary: 'No Windows host connection or online connector was available to push this change.',

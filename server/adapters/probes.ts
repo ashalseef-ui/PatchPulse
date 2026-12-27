@@ -1,4 +1,5 @@
 import dgram from 'node:dgram';
+import dns from 'node:dns/promises';
 import net from 'node:net';
 
 const SNMPV3_DISCOVERY_PDU = Buffer.from([
@@ -7,6 +8,27 @@ const SNMPV3_DISCOVERY_PDU = Buffer.from([
   0x01, 0x00, 0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x30, 0x12, 0x04, 0x00, 0x04, 0x00, 0xa0, 0x0c,
   0x02, 0x02, 0x4a, 0x69, 0x02, 0x01, 0x00, 0x02, 0x01, 0x00, 0x30, 0x00,
 ]);
+
+export async function dnsLookupWithTimeout(host: string, timeoutMs = 750): Promise<string> {
+  const cleanHost = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+  if (net.isIP(cleanHost) !== 0) return cleanHost;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const res = await Promise.race([
+      dns.lookup(cleanHost),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          const err = new Error(`DNS lookup timed out for "${cleanHost}"`) as NodeJS.ErrnoException;
+          err.code = 'ETIMEDOUT';
+          reject(err);
+        }, timeoutMs);
+      }),
+    ]);
+    return res.address || cleanHost;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export async function probeSnmpV3Udp(
   host: string,
@@ -79,4 +101,56 @@ export async function probeTcpPort(
     socket.once('timeout', () => finish(false, `TCP/${port} connection timed out after ${timeoutMs}ms`));
     socket.once('error', (err: NodeJS.ErrnoException) => finish(false, `TCP/${port} ${err.code || 'ERROR'}: ${err.message}`));
   });
+}
+
+export async function preflightTargetConnectivity(
+  rawHosts: Array<string | undefined | null>,
+  ports: number[],
+  timeoutMs = 900,
+  signal?: AbortSignal
+): Promise<{
+  reachable: boolean;
+  dnsFailedAll: boolean;
+  dnsError?: string;
+  reachablePorts: number[];
+}> {
+  const candidates = Array.from(new Set(rawHosts.map((h) => (h || '').trim()).filter(Boolean)));
+  if (candidates.length === 0 || signal?.aborted) {
+    return { reachable: false, dnsFailedAll: false, reachablePorts: [] };
+  }
+
+  let resolvedAny = false;
+  let firstDnsError: string | undefined;
+  const resolvedTargets: string[] = [];
+
+  await Promise.all(
+    candidates.map(async (target) => {
+      try {
+        const addr = await dnsLookupWithTimeout(target, Math.min(timeoutMs, 750));
+        resolvedAny = true;
+        if (!resolvedTargets.includes(addr)) resolvedTargets.push(addr);
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException)?.code || 'ENOTFOUND';
+        if (!firstDnsError) firstDnsError = `getaddrinfo ${code} ${target}`;
+      }
+    })
+  );
+
+  if (!resolvedAny) {
+    return { reachable: false, dnsFailedAll: true, dnsError: firstDnsError, reachablePorts: [] };
+  }
+
+  const probeJobs = resolvedTargets.flatMap((addr) =>
+    ports.map(async (port) => {
+      const res = await probeTcpPort(addr, port, timeoutMs, signal);
+      return res.reachable ? port : null;
+    })
+  );
+  const settledPorts = await Promise.all(probeJobs);
+  const reachablePorts = Array.from(new Set(settledPorts.filter((p): p is number => p !== null)));
+  return {
+    reachable: reachablePorts.length > 0,
+    dnsFailedAll: false,
+    reachablePorts,
+  };
 }

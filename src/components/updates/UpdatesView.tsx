@@ -7,7 +7,6 @@ import {
   type FleetInstalledPatchGroup,
   type UninstallBatchOutcome,
 } from '../../../shared/uninstall.ts';
-import { UPDATE_SOURCE_ENTRIES } from '../../../shared/update-sources/index.ts';
 import type { WorkspacePayload } from '../../api.ts';
 import { RiskPriorityTab } from './RiskPriorityTab.tsx';
 import { SectionTabs } from '../ui/SectionTabs.tsx';
@@ -33,9 +32,6 @@ const PatchStorageTab = lazy(() =>
 const StagePatchModal = lazy(() =>
   import('./StagePatchModal.tsx').then((m) => ({ default: m.StagePatchModal }))
 );
-const UpdateSourcesTab = lazy(() =>
-  import('./UpdateSourcesTab.tsx').then((m) => ({ default: m.UpdateSourcesTab }))
-);
 
 function TabFallback() {
   return (
@@ -51,8 +47,7 @@ type UpdatesSubView =
   | 'compliance'
   | 'catalog'
   | 'installed'
-  | 'repo'
-  | 'sources';
+  | 'repo';
 
 type UpdatesPrimaryTab = 'priority' | 'compliance' | 'installed' | 'storage';
 
@@ -87,7 +82,6 @@ export function UpdatesView({
   onDeleteStagedPatch,
   onUninstallPatches,
   onRollbackDeployment,
-  refreshKey = 0,
   onRefreshWorkspace,
   onNotify,
 }: {
@@ -136,7 +130,6 @@ export function UpdatesView({
     reason: string
   ) => Promise<UninstallBatchOutcome | void>;
   onRollbackDeployment?: (deploymentId: string) => Promise<void>;
-  refreshKey?: number;
   onRefreshWorkspace?: () => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
@@ -265,7 +258,7 @@ export function UpdatesView({
             count: workspace.summary.applicableNonExcludedPairs,
           },
           { id: 'installed', label: 'Installed Patches', count: installedPatchCount },
-          { id: 'storage', label: 'Storage & Sources', count: workspace.stagedPatches.length },
+          { id: 'storage', label: 'Patch Storage', count: workspace.stagedPatches.length },
         ]}
       />
 
@@ -362,51 +355,26 @@ export function UpdatesView({
       )}
 
       {primaryTab === 'storage' && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {renderToggle(activeSubView === 'sources' ? 'sources' : 'repo', setActiveSubView, [
-              { id: 'repo', label: 'Patch Storage', count: workspace.stagedPatches.length },
-              {
-                id: 'sources',
-                label: 'Update Sources',
-                count: UPDATE_SOURCE_ENTRIES.length + (workspace.customUpdateSources?.length ?? 0),
-              },
-            ])}
-          </div>
-
-          <Suspense fallback={<TabFallback />}>
-            {activeSubView === 'sources' ? (
-              <UpdateSourcesTab
-                canOperate={canOperate}
-                isAdmin={isAdmin}
-                lastFeedSyncAt={workspace.settings.lastFeedSyncAt}
-                refreshKey={refreshKey}
-                onRefreshWorkspace={onRefreshWorkspace}
-                onNotify={onNotify}
-              />
-            ) : (
-              <PatchStorageTab
-                workspace={workspace}
-                canOperate={canOperate}
-                isAdmin={isAdmin}
-                repoBusy={repoBusy}
-                setRepoBusy={setRepoBusy}
-                onSavePatchRepoConfig={onSavePatchRepoConfig}
-                onScanPatchRepo={onScanPatchRepo}
-                onCollectRequiredPatches={onCollectRequiredPatches}
-                onOpenStageModal={(id = '') => {
-                  setStagePreselectId(id);
-                  setShowStageModal(true);
-                }}
-                onDeleteStagedPatch={onDeleteStagedPatch}
-                onScheduleDeployment={onScheduleDeployment}
-                onOpenUpdateSources={() => setActiveSubView('sources')}
-                onRefreshWorkspace={onRefreshWorkspace}
-                onNotify={onNotify}
-              />
-            )}
-          </Suspense>
-        </div>
+        <Suspense fallback={<TabFallback />}>
+          <PatchStorageTab
+            workspace={workspace}
+            canOperate={canOperate}
+            isAdmin={isAdmin}
+            repoBusy={repoBusy}
+            setRepoBusy={setRepoBusy}
+            onSavePatchRepoConfig={onSavePatchRepoConfig}
+            onScanPatchRepo={onScanPatchRepo}
+            onCollectRequiredPatches={onCollectRequiredPatches}
+            onOpenStageModal={(id = '') => {
+              setStagePreselectId(id);
+              setShowStageModal(true);
+            }}
+            onDeleteStagedPatch={onDeleteStagedPatch}
+            onScheduleDeployment={onScheduleDeployment}
+            onRefreshWorkspace={onRefreshWorkspace}
+            onNotify={onNotify}
+          />
+        </Suspense>
       )}
 
       {showStageModal && (

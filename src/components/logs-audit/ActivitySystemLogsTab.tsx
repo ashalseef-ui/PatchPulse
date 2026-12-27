@@ -252,7 +252,7 @@ export function ActivitySystemLogsTab({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs font-medium text-[var(--nw-accent-text)] hover:underline whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-[var(--pp-accent-text)] hover:underline whitespace-nowrap shrink-0"
               >
                 Reset
               </button>

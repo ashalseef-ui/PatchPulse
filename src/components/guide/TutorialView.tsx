@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { WorkspacePayload } from '../../api.ts';
-import type { NavView } from '../dashboard/DashboardView.tsx';
+import type { NavView } from '../../types/nav.ts';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
 import { buildTutorialSteps, GLOSSARY_ENTRIES } from './tutorialData.ts';
 import { SectionTabs } from '../ui/SectionTabs.tsx';

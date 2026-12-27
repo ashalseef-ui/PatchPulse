@@ -20,7 +20,6 @@ import {
   asyncHandler,
   requireAuth,
   requireRole,
-  triggerAlertWebhookAsync,
 } from '../security/middleware.ts';
 import {
   addActivityStep,
@@ -31,7 +30,7 @@ import {
   startActivity,
   updateActivityStep,
 } from '../logging-audit/index.ts';
-import { validateSafeHttpsUrl } from '../security/sso.ts';
+import { validateSafeHttpsUrl } from '../security/safeHttps.ts';
 
 const VALID_UPDATE_TYPES: readonly UpdateType[] = ['OS Patch'];
 const VALID_SEVERITIES: readonly Severity[] = ['Critical', 'Important', 'Moderate', 'Low'];
@@ -123,9 +122,6 @@ export function createUpdatesRouter(): Router {
         );
         recordDailyTrendSnapshot(db);
         persistDatabase();
-        if (!stopped && (result.importedCount > 0 || result.matchedPairs > 0)) {
-          triggerAlertWebhookAsync(tenantId, 'KEV / Vulnerability Feed Match', 'Vulnerability', actor);
-        }
         res.json({
           ...result,
           stopped,

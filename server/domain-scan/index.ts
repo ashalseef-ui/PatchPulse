@@ -32,8 +32,3 @@ export {
   runAutoDiscoveryForCurrentTenant,
   startDiscoveryScheduler,
 } from './scheduler.ts';
-export {
-  applyAutoGroupAssignments,
-  applySavedAutoGroupRules,
-  doesRuleMatchAsset,
-} from './groupRules.ts';

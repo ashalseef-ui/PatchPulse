@@ -9,7 +9,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Square,
-  Upload,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,7 +17,6 @@ import type {
   Asset,
   Criticality,
   EnvironmentType,
-  InstalledSoftware,
   PreInstallSafetyCheck,
   ScanScope,
   StagedPatchFile,
@@ -45,7 +43,6 @@ import {
   AssetOverviewTabContent,
   AssetUpdatesTabContent,
 } from './asset/AssetDrawerTabsContent.tsx';
-import { AssetInstallMsiTab } from './asset/AssetInstallMsiTab.tsx';
 
 export function AssetDetailDrawer({
   asset,
@@ -57,15 +54,12 @@ export function AssetDetailDrawer({
   onUpdateAsset,
   onOpenExclude,
   onSelectUpdate,
-  onUninstallSoftware,
   onUninstallPatches,
   onRollbackDeployment,
-  onInstallMsi,
   onPreCheckExistingFiles,
   onCollectRequiredPatches,
   onScheduleDeployment,
   onRunRestorePoint,
-  onRefreshWorkspace,
   onNotify,
 }: {
   asset: Asset | null;
@@ -94,39 +88,12 @@ export function AssetDetailDrawer({
   ) => Promise<void>;
   onOpenExclude: (assetId: string, updateId: string) => void;
   onSelectUpdate: (update: UpdateItem) => void;
-  onUninstallSoftware?: (
-    assetId: string,
-    items: InstalledSoftware[],
-    reason: string
-  ) => Promise<UninstallBatchOutcome | void>;
   onUninstallPatches?: (
     assetId: string,
     patches: FleetInstalledPatchGroup[],
     reason: string
   ) => Promise<UninstallBatchOutcome | void>;
   onRollbackDeployment?: (deploymentId: string) => Promise<void>;
-  onInstallMsi?: (
-    assetId: string,
-    payload: {
-      filename: string;
-      contentBase64: string;
-      packageName?: string;
-      siteToken?: string;
-      additionalArgs?: string;
-      credentialRefId?: string | null;
-      domainUsername?: string;
-      domainPassword?: string;
-    }
-  ) => Promise<{
-    ok: boolean;
-    verified: boolean;
-    status: 'confirmed' | 'pending_verification' | 'dispatched' | 'failed';
-    message: string;
-    commandExecuted: string;
-    logs: string[];
-    detectedSoftware?: { name: string; version?: string };
-    cancelled?: boolean;
-  }>;
   onPreCheckExistingFiles?: () => Promise<StagedPatchFile[]>;
   onCollectRequiredPatches?: (updateIds?: string[], categoryLabel?: string) => Promise<void>;
   onScheduleDeployment?: (updateId: string) => void;
@@ -134,7 +101,6 @@ export function AssetDetailDrawer({
     assetId: string,
     suspendBitlocker?: boolean
   ) => Promise<PreInstallSafetyCheck | undefined>;
-  onRefreshWorkspace?: () => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -147,12 +113,10 @@ export function AssetDetailDrawer({
     'overview' | 'hardware' | 'software' | 'patches' | 'updates'
   >('overview');
   const [hwSubTab, setHwSubTab] = useState<'specs' | 'drivers'>('specs');
-  const [showMsiInstaller, setShowMsiInstaller] = useState(false);
 
   useEffect(() => {
     setActiveTab('overview');
     setHwSubTab('specs');
-    setShowMsiInstaller(false);
   }, [asset?.id]);
 
   useEffect(() => {
@@ -293,10 +257,7 @@ export function AssetDetailDrawer({
               type="button"
               role="tab"
               aria-selected={activeTab === tab.id}
-              onClick={() => {
-                setActiveTab(tab.id);
-                if (tab.id !== 'software') setShowMsiInstaller(false);
-              }}
+              onClick={() => setActiveTab(tab.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors inline-flex items-center gap-1.5 ${
                 activeTab === tab.id
                   ? 'border-blue-200 bg-blue-50 text-blue-800'
@@ -452,20 +413,6 @@ export function AssetDetailDrawer({
                   <span>{stoppingScan ? 'Stopping…' : 'Stop Scan'}</span>
                 </button>
               )}
-              {activeTab === 'software' && onInstallMsi && (
-                <button
-                  type="button"
-                  onClick={() => setShowMsiInstaller((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border whitespace-nowrap ${
-                    showMsiInstaller
-                      ? 'border-blue-600 bg-blue-50 text-blue-800'
-                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
-                  }`}
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{showMsiInstaller ? 'Back to Software List' : 'Install MSI'}</span>
-                </button>
-              )}
               {supportsBackup && (
                 <button
                   type="button"
@@ -549,30 +496,14 @@ export function AssetDetailDrawer({
           )}
 
           {activeTab === 'software' && (
-            showMsiInstaller ? (
-              <AssetInstallMsiTab
-                asset={asset}
-                workspace={workspace}
-                onDiscoverOne={onDiscoverOne}
-                onInstallMsi={onInstallMsi}
-                onRefreshWorkspace={onRefreshWorkspace}
-                onNotify={onNotify}
-              />
-            ) : (
-              <AssetSoftwareTab
-                asset={asset}
-                software={software}
-                assetUpdates={pairs}
-                updates={workspace.updates}
-                canOperate={canOperate}
-                onSelectUpdate={onSelectUpdate}
-                onUninstallSoftware={
-                  onUninstallSoftware
-                    ? (items, reason) => onUninstallSoftware(asset.id, items, reason)
-                    : undefined
-                }
-              />
-            )
+            <AssetSoftwareTab
+              asset={asset}
+              software={software}
+              assetUpdates={pairs}
+              updates={workspace.updates}
+              canOperate={canOperate}
+              onSelectUpdate={onSelectUpdate}
+            />
           )}
 
           {activeTab === 'patches' && (

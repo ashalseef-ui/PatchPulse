@@ -58,9 +58,6 @@ function classifyApiAction(method: string, routePath: string): {
   if (clean === 'activity/stop-all') {
     return { action: 'ACTIVITY_STOP_ALL_REQUESTED', targetType: 'Activity', title: 'Stopped all running activities' };
   }
-  if (clean.startsWith('update-sources/check')) {
-    return { action: 'UPDATE_SOURCES_CHECKED', targetType: 'UpdateSources', title: 'Checked update source reachability' };
-  }
   if (clean.startsWith('deployments/readiness-check')) {
     return { action: 'DEPLOYMENT_READINESS_CHECKED', targetType: 'Deployment', title: 'Checked deployment readiness' };
   }

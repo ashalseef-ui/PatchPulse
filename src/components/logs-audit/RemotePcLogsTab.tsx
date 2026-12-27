@@ -129,7 +129,7 @@ export function RemotePcLogsTab({
           <HardDrive className="w-6 h-6 mx-auto opacity-50" />
           <div className="font-medium text-[var(--pp-text)]">No Remote PC Logs Recorded Yet</div>
           <div>
-            Per-endpoint daily logs appear here automatically after running inventory scans, update checks, MSI installs, uninstalls, or patch rollouts.
+            Per-endpoint daily logs appear here automatically after running inventory scans, update checks, OS patch rollouts, or rollbacks.
           </div>
         </div>
       ) : (
@@ -159,7 +159,7 @@ export function RemotePcLogsTab({
                     }}
                     className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
                       active
-                        ? 'bg-[var(--nw-accent-soft)] text-[var(--pp-text)] font-semibold'
+                        ? 'bg-[var(--pp-accent-soft)] text-[var(--pp-text)] font-semibold'
                         : 'text-[var(--pp-text-secondary)] hover:bg-[var(--pp-surface-hover)]'
                     }`}
                   >
@@ -187,7 +187,7 @@ export function RemotePcLogsTab({
                         onClick={() => setSelectedFile(f.filename)}
                         className={`w-full px-2.5 py-1.5 rounded border text-left text-[11px] flex items-center justify-between gap-2 ${
                           active
-                            ? 'border-[var(--nw-accent-border)] bg-[var(--nw-accent-soft)] text-[var(--pp-text)] font-medium'
+                            ? 'border-[var(--pp-accent-border)] bg-[var(--pp-accent-soft)] text-[var(--pp-text)] font-medium'
                             : 'border-[var(--pp-border-subtle)] bg-[var(--pp-surface-muted)] text-[var(--pp-text-secondary)] hover:bg-[var(--pp-surface-hover)]'
                         }`}
                       >
@@ -234,7 +234,7 @@ export function RemotePcLogsTab({
                   <button
                     type="button"
                     onClick={() => setLineFilter('')}
-                    className="text-xs text-[var(--nw-accent-text)] hover:underline"
+                    className="text-xs text-[var(--pp-accent-text)] hover:underline"
                   >
                     Reset
                   </button>

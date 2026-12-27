@@ -49,7 +49,7 @@ let sqliteOpCount = 0;
 let lastFallbackWarnMs = 0;
 
 function resolveGuardDataDir(): string {
-  const configured = process.env.PATCHPILOT_DATA_DIR?.trim();
+  const configured = process.env.PATCHPULSE_DATA_DIR?.trim();
   return path.resolve(process.cwd(), configured || 'data');
 }
 
@@ -329,9 +329,9 @@ export function getRuntimeGuardDiagnostics(): RuntimeGuardDiagnostics {
   const nodeVersion = process.versions.node;
   const nodeMajor = Number.parseInt(nodeVersion.split('.')[0] || '0', 10) || 0;
   const sqliteStable = nodeMajor >= 24;
-  const sqlitePath = process.env.PATCHPILOT_SQLITE_FILE?.trim()
-    ? path.resolve(process.cwd(), process.env.PATCHPILOT_SQLITE_FILE.trim())
-    : path.join(resolveGuardDataDir(), 'patchpilot.sqlite');
+  const sqlitePath = process.env.PATCHPULSE_SQLITE_FILE?.trim()
+    ? path.resolve(process.cwd(), process.env.PATCHPULSE_SQLITE_FILE.trim())
+    : path.join(resolveGuardDataDir(), 'patchpulse.sqlite');
 
   try {
     const db = openGuardDb();

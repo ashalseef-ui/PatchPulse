@@ -28,7 +28,6 @@ import {
   resetAllStoreCachesAfterRestore,
   runInTenantContext,
 } from '../../storage/store.ts';
-import { dispatchAlertWebhook } from '../alerts.ts';
 import {
   countExcludedPatchBinaries,
   getMissingPatchBinariesReport,
@@ -118,7 +117,7 @@ export function createEncryptedBackup(options: {
       reason: options.reason,
       includesKeys: includeKeys,
     });
-    const filename = `seefpatchpulse-backup-${options.reason}-${formatBackupStamp(now)}-${crypto
+    const filename = `patchpulse-backup-${options.reason}-${formatBackupStamp(now)}-${crypto
       .randomBytes(3)
       .toString('hex')}.ppbackup`;
 
@@ -456,26 +455,6 @@ export function startBackupScheduler(): void {
       nextCfg.lastError = message;
       writeBackupConfig(nextCfg);
       console.error('[backup] Scheduled backup failed:', message);
-      if (nextCfg.alertOnFailure) {
-        runInTenantContext(DEFAULT_TENANT_ID, () => {
-          const db = getTenantDatabase(DEFAULT_TENANT_ID);
-          if (!db.settings.alertWebhookEnabled || !db.settings.alertWebhookUrl?.trim()) return;
-          void dispatchAlertWebhook(db, 'Scheduled Backup Failed', [
-            {
-              id: `backup-fail-${Date.now()}`,
-              severity: 'Critical',
-              category: 'Deployment',
-              title: 'Scheduled encrypted backup failed',
-              detail: message,
-              targetView: 'settings',
-              timestamp: new Date().toISOString(),
-              acknowledged: false,
-            },
-          ]).catch(() => {
-            // Webhook delivery is best-effort
-          });
-        });
-      }
     } finally {
       running = false;
     }

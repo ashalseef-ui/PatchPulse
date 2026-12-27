@@ -6,7 +6,7 @@ import type {
   Asset,
   AuditEvent,
   InstalledSoftware,
-  PatchPilotDatabase,
+  PatchPulseDatabase,
   StorageHealthInfo,
   TenantRecord,
   TenantUsageSummary,
@@ -33,14 +33,14 @@ export type { PlatformState, UserCredentialRecord };
 
 export const DEFAULT_TENANT_ID = 'tenant-default';
 
-const DATA_DIR = path.resolve(process.cwd(), process.env.PATCHPILOT_DATA_DIR?.trim() || 'data');
-const LEGACY_DB_FILE = path.join(DATA_DIR, 'patchpilot-db.json');
-const LEGACY_BAK_FILE = path.join(DATA_DIR, 'patchpilot-db.legacy.bak');
+const DATA_DIR = path.resolve(process.cwd(), process.env.PATCHPULSE_DATA_DIR?.trim() || 'data');
+const LEGACY_DB_FILE = path.join(DATA_DIR, 'patchpulse-db.json');
+const LEGACY_BAK_FILE = path.join(DATA_DIR, 'patchpulse-db.legacy.bak');
 const PLATFORM_FILE = path.join(DATA_DIR, 'platform.json');
 const TENANTS_DIR = path.join(DATA_DIR, 'tenants');
 
 const tenantContext = new AsyncLocalStorage<string>();
-const tenantDbCache = new Map<string, PatchPilotDatabase>();
+const tenantDbCache = new Map<string, PatchPulseDatabase>();
 let platformState: PlatformState | null = null;
 let lastPersistAt: string | null = null;
 let lastPersistError: string | null = null;
@@ -61,7 +61,7 @@ function tenantDirPath(tenantId: string): string {
   return resolved;
 }
 
-function normalizeDbSettings(parsed: PatchPilotDatabase): PatchPilotDatabase {
+function normalizeDbSettings(parsed: PatchPulseDatabase): PatchPulseDatabase {
   const s = parsed.settings;
   return {
     ...parsed,
@@ -142,24 +142,24 @@ function createDefaultTenantRecord(id: string, name: string, billingEmail = ''):
   };
 }
 
-function writeTenantShards(tenantId: string, db: PatchPilotDatabase): void {
+function writeTenantShards(tenantId: string, db: PatchPulseDatabase): void {
   saveTenantToSqlite(DATA_DIR, tenantId, db);
   lastPersistAt = new Date().toISOString();
   lastPersistError = null;
 }
 
-function readTenantShards(tenantId: string): PatchPilotDatabase | null {
+function readTenantShards(tenantId: string): PatchPulseDatabase | null {
   const fromSqlite = loadTenantFromSqlite(DATA_DIR, tenantId);
   if (fromSqlite) return normalizeDbSettings(fromSqlite);
   return readLegacyTenantJsonShards(tenantId);
 }
 
-function readLegacyTenantJsonShards(tenantId: string): PatchPilotDatabase | null {
+function readLegacyTenantJsonShards(tenantId: string): PatchPulseDatabase | null {
   const dir = tenantDirPath(tenantId);
   const coreFile = path.join(dir, 'core.json');
   if (!fs.existsSync(coreFile)) return null;
   const core = JSON.parse(fs.readFileSync(coreFile, 'utf8')) as Omit<
-    PatchPilotDatabase,
+    PatchPulseDatabase,
     'installedSoftware' | 'auditLog'
   >;
   const invFile = path.join(dir, 'inventory.json');
@@ -207,11 +207,11 @@ function bootstrapPlatformAndMigrate(): PlatformState {
     return platformState;
   }
 
-  // 3. Legacy single-file patchpilot-db.json migration
-  let migratedDb: PatchPilotDatabase | null = null;
+  // 3. Legacy single-file patchpulse-db.json migration
+  let migratedDb: PatchPulseDatabase | null = null;
   if (fs.existsSync(LEGACY_DB_FILE)) {
     try {
-      const legacyRaw = JSON.parse(fs.readFileSync(LEGACY_DB_FILE, 'utf8')) as PatchPilotDatabase & {
+      const legacyRaw = JSON.parse(fs.readFileSync(LEGACY_DB_FILE, 'utf8')) as PatchPulseDatabase & {
         assets?: Array<{ isSimulated?: boolean }>;
       };
       const isLegacyDemoDb =
@@ -362,7 +362,7 @@ export function getCurrentTenant(): TenantRecord {
   return p.tenants[0];
 }
 
-export function getTenantDatabase(tenantId = getCurrentTenantId()): PatchPilotDatabase {
+export function getTenantDatabase(tenantId = getCurrentTenantId()): PatchPulseDatabase {
   const cached = tenantDbCache.get(tenantId);
   if (cached) return cached;
 
@@ -394,7 +394,7 @@ export function persistTenantDatabase(tenantId = getCurrentTenantId()): void {
   }
 }
 
-export function replaceTenantDatabase(tenantId: string, nextDb: PatchPilotDatabase): void {
+export function replaceTenantDatabase(tenantId: string, nextDb: PatchPulseDatabase): void {
   const hadPrev = tenantDbCache.has(tenantId);
   const prevDb = tenantDbCache.get(tenantId);
   tenantDbCache.set(tenantId, nextDb);

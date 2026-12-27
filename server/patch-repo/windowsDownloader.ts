@@ -13,7 +13,7 @@ import {
   type StreamedDownloadResult,
   type StreamHttpsDownloadOptions,
 } from './resumableDownload.ts';
-import { pinnedHttpsFetch, validateAndResolveSafeHttpsUrl } from '../security/sso.ts';
+import { pinnedHttpsFetch, validateAndResolveSafeHttpsUrl } from '../security/safeHttps.ts';
 
 export { isAllowedMicrosoftDownloadHost };
 export type { StreamedDownloadResult, StreamHttpsDownloadOptions };

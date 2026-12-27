@@ -6,8 +6,6 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, describe, it } from 'node:test';
 import { appendAudit } from '../server/engine/context.ts';
-import { buildFullDatabaseExcelBuffer } from '../server/services/exportExcel.ts';
-import { buildXlsxBuffer } from '../server/services/xlsxWriter.ts';
 import { createLiveDatabase } from '../server/storage/seed.ts';
 import {
   checkpointSqlite,
@@ -49,39 +47,6 @@ function runIsolatedNodeScript(
   return { status: result.status, stdout: result.stdout || '', stderr: result.stderr || '' };
 }
 
-function inspectZipWithPython(xlsxBuffer: Buffer): {
-  entries: string[];
-  sheetCount: number;
-  assetsXml: string;
-  workbookXml: string;
-  summaryXml: string;
-} {
-  const tmpDir = createTempDir('pp-xlsx-test-');
-  const filePath = path.join(tmpDir, 'out.xlsx');
-  fs.writeFileSync(filePath, xlsxBuffer);
-  const py = `
-import json, sys, zipfile, xml.etree.ElementTree as ET
-with zipfile.ZipFile(sys.argv[1], 'r') as zf:
-    bad = zf.testzip()
-    assert bad is None, f"CRC mismatch in {bad}"
-    names = zf.namelist()
-    for n in names:
-        if n.endswith('.xml') or n.endswith('.rels'):
-            ET.fromstring(zf.read(n))
-    sheets = [n for n in names if n.startswith('xl/worksheets/sheet') and n.endswith('.xml')]
-    print(json.dumps({
-        "entries": names,
-        "sheetCount": len(sheets),
-        "workbookXml": zf.read("xl/workbook.xml").decode("utf-8"),
-        "summaryXml": zf.read("xl/worksheets/sheet1.xml").decode("utf-8"),
-        "assetsXml": zf.read("xl/worksheets/sheet2.xml").decode("utf-8"),
-    }))
-`;
-  const res = spawnSync('python3', ['-c', py, filePath], { encoding: 'utf8' });
-  assert.equal(res.status, 0, res.stderr || res.stdout);
-  return JSON.parse(res.stdout.trim());
-}
-
 after(() => {
   closeSqlite();
   for (const dir of tmpDirs) {
@@ -93,7 +58,7 @@ after(() => {
   }
 });
 
-describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML Exports', () => {
+describe('SQLite Storage, Stress/Recovery & Encrypted Backups (.ppbackup)', () => {
   it('migrates legacy JSON shards byte-safely, handles custom SQLite paths, incremental row diffs, wizard progress, and WAL backups', async () => {
     const dataDir = createTempDir('pp-sqlite-migrate-');
     const tenantDir = path.join(dataDir, 'tenants', 'tenant-default');
@@ -132,8 +97,8 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
     fs.writeFileSync(invFile, invJson, 'utf8');
     fs.writeFileSync(auditFile, auditJson, 'utf8');
 
-    const prevSqliteFile = process.env.PATCHPILOT_SQLITE_FILE;
-    delete process.env.PATCHPILOT_SQLITE_FILE;
+    const prevSqliteFile = process.env.PATCHPULSE_SQLITE_FILE;
+    delete process.env.PATCHPULSE_SQLITE_FILE;
 
     try {
       const migRes = runIsolatedNodeScript(
@@ -142,7 +107,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
           import fs from 'node:fs';
           import * as storage from './server/storage/index.ts';
           import { getSqliteDatabasePath, getSqliteFileSizeBytes, loadPlatformFromSqlite, loadTenantFromSqlite, checkpointSqlite } from './server/storage/sqlite/db.ts';
-          const dataDir = process.env.PATCHPILOT_DATA_DIR;
+          const dataDir = process.env.PATCHPULSE_DATA_DIR;
           const platform = storage.getPlatformState();
           assert.equal(platform.tenants[0]?.name, 'Portable Test Corp');
           assert.equal(platform.connectorRegistry['conn-legacy']?.tokenVersion, 2);
@@ -158,7 +123,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
           checkpointSqlite(dataDir);
           console.log('OK_SQLITE_MIGRATE');
         `,
-        { PATCHPILOT_DATA_DIR: dataDir, PATCHPILOT_SQLITE_FILE: undefined, PATCHPILOT_KEYS_FILE: undefined }
+        { PATCHPULSE_DATA_DIR: dataDir, PATCHPULSE_SQLITE_FILE: undefined, PATCHPULSE_KEYS_FILE: undefined }
       );
       assert.equal(migRes.status, 0, migRes.stderr || migRes.stdout);
       assert.ok(migRes.stdout.includes('OK_SQLITE_MIGRATE'));
@@ -170,7 +135,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
       // Custom SQLite path, duplicate IDs, missing ipAddresses, wizard progress + WAL backup
       const dirCustom = createTempDir('pp-sqlite-custom-');
       const customPath = path.join(dirCustom, 'portable', 'custom.sqlite');
-      process.env.PATCHPILOT_SQLITE_FILE = customPath;
+      process.env.PATCHPULSE_SQLITE_FILE = customPath;
       assert.equal(getSqliteDatabasePath(dirCustom), customPath);
 
       const dbCustom = createLiveDatabase();
@@ -191,7 +156,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
       assert.equal(fs.existsSync(path.resolve(dirCustom, 'backups', walBackup.filename)), true);
 
       // Incremental row diffs & optimization indexes
-      delete process.env.PATCHPILOT_SQLITE_FILE;
+      delete process.env.PATCHPULSE_SQLITE_FILE;
       const optDir = createTempDir('pp-sqlite-opt-');
       const dbOpt = createLiveDatabase();
       dbOpt.assets = [makeAsset({ id: 'a-1', hostname: 'HOST-1' }), makeAsset({ id: 'a-2', hostname: 'HOST-2' })];
@@ -239,14 +204,14 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
       }
     } finally {
       closeSqlite();
-      if (prevSqliteFile === undefined) delete process.env.PATCHPILOT_SQLITE_FILE;
-      else process.env.PATCHPILOT_SQLITE_FILE = prevSqliteFile;
+      if (prevSqliteFile === undefined) delete process.env.PATCHPULSE_SQLITE_FILE;
+      else process.env.PATCHPULSE_SQLITE_FILE = prevSqliteFile;
     }
   });
 
   it('stores vault secrets exclusively in SQLite vault_entries, migrates legacy vault-store.json, guards corrupt keys, and isolates tenant deletes', () => {
     const dataDir = createTempDir('pp-vault-sqlite-');
-    const keysFile = path.join(dataDir, '.patchpilot-keys.json');
+    const keysFile = path.join(dataDir, '.patchpulse-keys.json');
     const legacyVaultFile = path.join(dataDir, 'vault-store.json');
 
     const writeRes = runIsolatedNodeScript(
@@ -259,10 +224,10 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         storeVaultSecret('cred-sqlite-1', 'ultra-secret-password', 'tenant-a');
         assert.equal(getVaultSecret('cred-sqlite-1', 'tenant-a'), 'ultra-secret-password');
         assert.equal(getVaultSecret('cred-sqlite-1', 'tenant-b'), null);
-        assert.equal(fs.existsSync(path.join(process.env.PATCHPILOT_DATA_DIR, 'vault-store.json')), false);
+        assert.equal(fs.existsSync(path.join(process.env.PATCHPULSE_DATA_DIR, 'vault-store.json')), false);
         console.log('OK_SQLITE_WRITE');
       `,
-      { PATCHPILOT_DATA_DIR: dataDir, PATCHPILOT_KEYS_FILE: keysFile, PATCHPILOT_SQLITE_FILE: undefined, PATCHPILOT_VAULT_KEY: undefined }
+      { PATCHPULSE_DATA_DIR: dataDir, PATCHPULSE_KEYS_FILE: keysFile, PATCHPULSE_SQLITE_FILE: undefined, PATCHPULSE_VAULT_KEY: undefined }
     );
     assert.equal(writeRes.status, 0, writeRes.stderr || writeRes.stdout);
     assert.ok(writeRes.stdout.includes('OK_SQLITE_WRITE'));
@@ -285,7 +250,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         assert.equal(deleteVaultSecret('cred-legacy-migrated', 'tenant-a'), true);
         console.log('OK_SQLITE_MIGRATED');
       `,
-      { PATCHPILOT_DATA_DIR: dataDir, PATCHPILOT_KEYS_FILE: keysFile, PATCHPILOT_SQLITE_FILE: undefined, PATCHPILOT_VAULT_KEY: undefined }
+      { PATCHPULSE_DATA_DIR: dataDir, PATCHPULSE_KEYS_FILE: keysFile, PATCHPULSE_SQLITE_FILE: undefined, PATCHPULSE_VAULT_KEY: undefined }
     );
     assert.equal(migrateRes.status, 0, migrateRes.stderr || migrateRes.stdout);
     assert.equal(fs.readdirSync(dataDir).filter((f) => f.startsWith('vault-store.json.migrated.')).length, 1);
@@ -301,10 +266,10 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         const diag = getVaultDiagnostics();
         assert.equal(diag.persistentKeysActive, false);
         assert.ok(diag.keyLoadError && diag.keyLoadError.length > 0);
-        assert.equal(fs.readFileSync(process.env.PATCHPILOT_KEYS_FILE, 'utf8'), '{broken-key-bundle');
+        assert.equal(fs.readFileSync(process.env.PATCHPULSE_KEYS_FILE, 'utf8'), '{broken-key-bundle');
         console.log('OK_SQLITE_KEY_GUARD');
       `,
-      { PATCHPILOT_DATA_DIR: dataDir, PATCHPILOT_KEYS_FILE: keysFile, PATCHPILOT_SQLITE_FILE: undefined, PATCHPILOT_VAULT_KEY: undefined }
+      { PATCHPULSE_DATA_DIR: dataDir, PATCHPULSE_KEYS_FILE: keysFile, PATCHPULSE_SQLITE_FILE: undefined, PATCHPULSE_VAULT_KEY: undefined }
     );
     assert.equal(guardRes.status, 0, guardRes.stderr || guardRes.stdout);
 
@@ -319,7 +284,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         assert.equal(getVaultSecret('recovered-key', 'tenant-default'), 's3cr3t-value');
         console.log('OK_VAULT_RECOVERED');
       `,
-      { PATCHPILOT_DATA_DIR: vaultDir, PATCHPILOT_KEYS_FILE: undefined, PATCHPILOT_SQLITE_FILE: undefined }
+      { PATCHPULSE_DATA_DIR: vaultDir, PATCHPULSE_KEYS_FILE: undefined, PATCHPULSE_SQLITE_FILE: undefined }
     );
     assert.equal(vaultCheck.status, 0, vaultCheck.stderr || vaultCheck.stdout);
     assert.equal(fs.readdirSync(vaultDir).filter((f) => f.includes('vault-store.json.corrupt.')).length, 1);
@@ -335,8 +300,8 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
   });
 
   it('handles 500-asset fleet stress, tenant delete/resave isolation, corrupt JSON error, 5,000 audit FIFO cap, and ACID commit rollback', () => {
-    const prevSqliteFile = process.env.PATCHPILOT_SQLITE_FILE;
-    delete process.env.PATCHPILOT_SQLITE_FILE;
+    const prevSqliteFile = process.env.PATCHPULSE_SQLITE_FILE;
+    delete process.env.PATCHPULSE_SQLITE_FILE;
     try {
       const dataDir = createTempDir('pp-stress-fleet-');
       const db = createLiveDatabase();
@@ -456,7 +421,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
           import { getSqliteDatabasePath } from './server/storage/sqlite/db.ts';
           getPlatformState();
           closeStorage();
-          const raw = new DatabaseSync(getSqliteDatabasePath(process.env.PATCHPILOT_DATA_DIR));
+          const raw = new DatabaseSync(getSqliteDatabasePath(process.env.PATCHPULSE_DATA_DIR));
           raw.exec("CREATE TRIGGER fail_revoked BEFORE INSERT ON revoked_sessions BEGIN SELECT RAISE(ABORT, 'disk full'); END;");
           raw.exec("CREATE TRIGGER fail_conn BEFORE INSERT ON connector_registry BEGIN SELECT RAISE(ABORT, 'disk full'); END;");
           raw.close();
@@ -466,14 +431,14 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
           assert.equal(verifyConnectorRegistration('conn-rollback', 'tenant-default', 1), false);
           console.log('OK_ROLLBACK');
         `,
-        { PATCHPILOT_DATA_DIR: rbDir, PATCHPILOT_SQLITE_FILE: undefined, PATCHPILOT_KEYS_FILE: undefined }
+        { PATCHPULSE_DATA_DIR: rbDir, PATCHPULSE_SQLITE_FILE: undefined, PATCHPULSE_KEYS_FILE: undefined }
       );
       assert.equal(rbRes.status, 0, rbRes.stderr || rbRes.stdout);
       assert.ok(rbRes.stdout.includes('OK_ROLLBACK'));
     } finally {
       closeSqlite();
-      if (prevSqliteFile === undefined) delete process.env.PATCHPILOT_SQLITE_FILE;
-      else process.env.PATCHPILOT_SQLITE_FILE = prevSqliteFile;
+      if (prevSqliteFile === undefined) delete process.env.PATCHPULSE_SQLITE_FILE;
+      else process.env.PATCHPULSE_SQLITE_FILE = prevSqliteFile;
     }
   });
 
@@ -515,7 +480,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         storeVaultSecret('vk-bak-1', 'super-secret-winrm-password', DEFAULT_TENANT_ID);
         assert.equal(getVaultSecret('vk-bak-1', DEFAULT_TENANT_ID), 'super-secret-winrm-password');
         assert.throws(() => validateExternalBackupDir('/etc'), /system directory/i);
-        assert.throws(() => validateExternalBackupDir(process.env.PATCHPILOT_DATA_DIR!), /internal data/i);
+        assert.throws(() => validateExternalBackupDir(process.env.PATCHPULSE_DATA_DIR!), /internal data/i);
 
         const cfg = updateBackupConfig({ enabled: true, intervalHours: 24, retentionCount: 3, externalDir: process.env.TEST_EXT_DIR!, passphrase: 'CorrectHorseBatteryStaple!' });
         assert.equal(cfg.passphraseConfigured, true);
@@ -541,7 +506,7 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         assert.equal(preview.counts.credentials, 1);
         assert.equal(preview.counts.deployments, 1);
 
-        assert.throws(() => resolveSafeBackupFile('../.patchpilot-keys.json'), /Invalid backup/i);
+        assert.throws(() => resolveSafeBackupFile('../.patchpulse-keys.json'), /Invalid backup/i);
         assert.throws(() => deleteLocalBackupArchive('../../etc/passwd'), /Invalid backup/i);
 
         const badKdf1 = JSON.parse(rawText); badKdf1.kdf.N = 16385;
@@ -553,10 +518,10 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
         const badTag = JSON.parse(rawText); badTag.tag = Buffer.alloc(12).toString('base64');
         assert.throws(() => previewEncryptedBackup({ archiveContent: JSON.stringify(badTag), filename: 'b4.ppbackup', passphrase: 'CorrectHorseBatteryStaple!' }), /cryptographic header lengths are invalid/i);
 
-        const symlinkName = 'patchpilot-symlink-test.ppbackup';
-        const symlinkPath = path.join(process.env.PATCHPILOT_DATA_DIR!, 'backups', symlinkName);
+        const symlinkName = 'patchpulse-symlink-test.ppbackup';
+        const symlinkPath = path.join(process.env.PATCHPULSE_DATA_DIR!, 'backups', symlinkName);
         try {
-          fs.symlinkSync(path.join(process.env.PATCHPILOT_DATA_DIR!, '.patchpilot-keys.json'), symlinkPath);
+          fs.symlinkSync(path.join(process.env.PATCHPULSE_DATA_DIR!, '.patchpulse-keys.json'), symlinkPath);
           assert.throws(() => resolveSafeBackupFile(symlinkName), /not found/i);
           assert.throws(() => deleteLocalBackupArchive(symlinkName), /not found/i);
           fs.unlinkSync(symlinkPath);
@@ -569,10 +534,10 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
       `,
       {
         NODE_ENV: 'test',
-        PATCHPILOT_REQUIRE_AUTH: 'false',
-        PATCHPILOT_DATA_DIR: dataDir,
-        PATCHPILOT_SQLITE_FILE: path.join(dataDir, 'patchpilot.sqlite'),
-        PATCHPILOT_KEYS_FILE: path.join(dataDir, '.patchpilot-keys.json'),
+        PATCHPULSE_REQUIRE_AUTH: 'false',
+        PATCHPULSE_DATA_DIR: dataDir,
+        PATCHPULSE_SQLITE_FILE: path.join(dataDir, 'patchpulse.sqlite'),
+        PATCHPULSE_KEYS_FILE: path.join(dataDir, '.patchpulse-keys.json'),
         TEST_EXT_DIR: extDir,
         TEST_EXPORT_PATH: exportPath,
       }
@@ -604,45 +569,14 @@ describe('SQLite Storage, Stress/Recovery, Encrypted Backups (.ppbackup) & OOXML
       `,
       {
         NODE_ENV: 'test',
-        PATCHPILOT_REQUIRE_AUTH: 'false',
-        PATCHPILOT_DATA_DIR: freshDataDir,
-        PATCHPILOT_SQLITE_FILE: path.join(freshDataDir, 'patchpilot.sqlite'),
-        PATCHPILOT_KEYS_FILE: path.join(freshDataDir, '.patchpilot-keys.json'),
+        PATCHPULSE_REQUIRE_AUTH: 'false',
+        PATCHPULSE_DATA_DIR: freshDataDir,
+        PATCHPULSE_SQLITE_FILE: path.join(freshDataDir, 'patchpulse.sqlite'),
+        PATCHPULSE_KEYS_FILE: path.join(freshDataDir, '.patchpulse-keys.json'),
         TEST_BACKUP_FILE: exportPath,
       }
     );
     assert.equal(restoreRes.status, 0, `${restoreRes.stdout}\n${restoreRes.stderr}`);
     assert.match(restoreRes.stdout, /FULL_DISASTER_RESTORE_OK/);
-  });
-
-  it('exports valid multi-sheet OOXML (.xlsx) archives with formula neutralization, control-char stripping, and safe sheet names', () => {
-    const db = createLiveDatabase();
-    db.settings.orgName = 'Acme & Co <Ops> "IT"';
-    db.assets = [makeAsset({ id: 'asset-xml-1', hostname: '=cmd|\' /C calc\'!A0', site: 'HQ & Lab\u0007', department: 'R&D' })];
-    db.installedSoftware = [makeSoftware({ id: 'sw-1', assetId: 'asset-xml-1', name: 'App +1 @test', version: '2.0.1' })];
-
-    const { buffer, filename, sheetCount } = buildFullDatabaseExcelBuffer(db, 'Admin <test@acme.local>');
-    assert.ok(filename.endsWith('.xlsx') && buffer.length > 500);
-    assert.equal(buffer.readUInt32LE(0), 0x04034b50);
-
-    const inspected = inspectZipWithPython(buffer);
-    assert.equal(inspected.sheetCount, sheetCount);
-    assert.ok(inspected.entries.includes('[Content_Types].xml') && inspected.entries.includes('xl/workbook.xml'));
-    assert.ok(inspected.assetsXml.includes('&apos;=cmd|'));
-    assert.ok(!inspected.assetsXml.includes('\u0007'));
-    assert.ok(inspected.assetsXml.includes('HQ &amp; Lab'));
-    assert.ok(inspected.assetsXml.includes('r="AA1"'));
-    assert.ok(inspected.summaryXml.includes('Acme &amp; Co &lt;Ops&gt; &quot;IT&quot;'));
-
-    const bufNames = buildXlsxBuffer([
-      { name: 'Bad/Name\\With?Invalid*Chars:[1]', headers: ['ColA', 'ColB'], rows: [[42, true]] },
-      { name: 'Bad/Name\\With?Invalid*Chars:[1]', headers: ['ColA'], rows: [['second']] },
-      { name: '', headers: ['Status'], rows: [['ok']] },
-    ]);
-    const namesInspected = inspectZipWithPython(bufNames);
-    assert.equal(namesInspected.sheetCount, 3);
-    assert.ok(namesInspected.workbookXml.includes('Bad_Name_With_Invalid_Chars__1_'));
-    assert.ok(namesInspected.workbookXml.includes('_2') && namesInspected.workbookXml.includes('Sheet3'));
-    assert.ok(namesInspected.summaryXml.includes('<v>42</v>') && namesInspected.summaryXml.includes('t="b"><v>1</v>'));
   });
 });
