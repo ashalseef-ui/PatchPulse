@@ -161,7 +161,7 @@ export function buildTutorialSteps(
       definition: 'A Credential Profile stores encrypted Domain User / Password access details inside SeefPatchPulse’s central SQLite database using AES-256-GCM encryption (with master encryption keys stored separately) so scans can query Windows devices securely.',
       whyItMatters: 'Without a credential bound to an asset or AD scan, SeefPatchPulse can only check basic TCP port reachability. Credentials let it authenticate to read OS build numbers, installed applications, and patch history.',
       steps: [
-        { action: 'Open Settings → Credentials → New Credential (or skip for now)', detail: 'New profiles use "Domain User / Password" for Windows PCs, servers, and Active Directory scans. If you skip Step 2 in the Setup Wizard, scans stay blocked (CREDENTIALS_REQUIRED) with a compact "Creds pending" link tucked in the sidebar/header that returns you to your scan view once saved.' },
+        { action: 'Open Settings → Credentials → New Credential', detail: 'New profiles use "Domain User / Password" for Windows PCs, servers, and Active Directory scans. Until a credential is saved, scans stay blocked (CREDENTIALS_REQUIRED) with a compact "Creds pending" link tucked in the sidebar/header that returns you to your scan view once saved.' },
         { action: 'Enter identity details & secret', detail: 'Provide Username, Domain / Realm (if applicable), and Password, then click "Save Credential".' },
         { action: 'Bind to compatible assets (or select in Domain Scan)', detail: 'Click "Bind" on the credential row (or enable "Auto-assign to matching unassigned devices") to attach the profile to your Windows assets.' },
       ],
@@ -209,7 +209,7 @@ export function buildTutorialSteps(
       ],
       keyOutputs: [
         'Real OS, hardware, BIOS, driver, SMART health, and KB read-only inventory (never placeholder specs)',
-        'Complete read-only Software Catalog across HKLM/HKCU/HKU Registry, Store/Appx, winget, dpkg, rpm, and hotfixes (no online driver/BIOS/3rd-party update checks)',
+        'Complete read-only Software Catalog across HKLM/HKCU/HKU Registry, Store/Appx, winget, dpkg, rpm, and hotfixes (no online driver/BIOS/third-party update checks)',
       ],
       completed: scannedAssetsCount > 0 || workspace.installedSoftware.length > 0,
       statusSummary: scannedAssetsCount > 0 ? `${scannedAssetsCount}/${workspace.assets.length} scanned · ${workspace.installedSoftware.length} software items` : 'Devices have not been scanned for software yet',

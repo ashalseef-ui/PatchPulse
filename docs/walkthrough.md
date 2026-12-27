@@ -382,3 +382,20 @@ During the v1.0.0 codebase audit across backend services, database schema, React
 - `npm test`: **91/91** tests passed across **12 suites** (`12` domain test files, including `tests/crash-failsafe-recovery.test.ts` and `tests/security-and-api.test.ts` test #23)
 - `bun audit`: 0 vulnerabilities across 222 installed packages
 - `compile_applet` & `lint_applet`: Passed
+
+# OS-Only Patching, Node.js 26 LTS & Dead-Code Cleanup (2026-12-27)
+
+## Changes Completed
+| Area | Change |
+| --- | --- |
+| **Node.js 26 LTS Upgrade** (`package.json`, `.nvmrc`, `.node-version`, `install.bat`, `server/security/guards.ts`) | Pinned Node.js `>=26.0.0`, persisted rate limits and upload concurrency leases via SQLite WAL, and updated Windows installer guidance to remove older MSI-installed Node.js versions below 26. |
+| **Wizard & Domain Scan Refinement** (`src/components/wizard/`, `src/components/discovery/`) | Removed Skip / Save & Exit, Vault shortcut link, and Quick-group fleet block from the Startup Setup Wizard; tightened Domain Scan layout spacing. |
+| **OS-Only Patching Migration** (`shared/`, `server/feeds/`, `server/patch-repo/`, `server/engine/`, `src/components/`) | Removed online BIOS/firmware, hardware driver, and third-party software update checks, downloads, assessments, sequencing, and deployments. Kept read-only device inventory (BIOS, hardware, drivers, installed software, hotfixes) and manual uninstall intact. |
+| **Dead-Code & Unused-Variable Cleanup** (`tsconfig.json`, `shared/`, `server/`, `src/`, `tests/`) | Deleted orphaned `shared/hardwareLifecycle.ts` (and removed unused assertions from `tests/assets-and-discovery.test.ts`), removed unused `LiveTrendAreaChart` / `LiveHealthSegmentBar` components, removed dead `clearAllSqliteHashes` / `getScanScopeDefinition` / `fromNullableBoolInt` / `MAX_PLAUSIBLE_WUA_SIZE_MB` / `CREDENTIAL_CATEGORIES` / `getCollectionTableName` declarations, eliminated duplicated helpers in `server/storage/sqlite/tenantCodec.ts`, removed silenced `void` references (`ScheduleDeploymentModal.tsx` unused `rollbackPlan` props and `deploymentCodec.ts`), trimmed stale non-OS phases in `layoutMetrics.ts` / `SplitInspectorLayout.tsx` / `AssetDrawerTabsContent.tsx`, dropped 29 self-only `export` keywords, and permanently enabled `noUnusedLocals` and `noUnusedParameters` in `tsconfig.json`. |
+| **Documentation & Build Stamp Sync** (`AGENTS.md`, `README.md`, `docs/walkthrough.md`, `src/components/guide/`, `shared/buildInfo.ts`) | Synced file maps, OS-only capabilities, wizard/flowchart labels, test counts, and `LAST_CODE_UPDATED_ISO`. |
+
+## Current Verification Status (2026-12-27)
+- `npm run lint` (`tsc --noEmit` with `strict`, `noUnusedLocals`, `noUnusedParameters`): Passed (0 errors)
+- `npm test`: **92/92** tests passed across **12 suites**
+- `compile_applet` & `lint_applet`: Passed
+

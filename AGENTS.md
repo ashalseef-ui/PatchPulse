@@ -54,22 +54,23 @@ Conventions: `kebab-case` directories, `PascalCase.tsx` components, `camelCase.t
 - `shared/buildInfo.ts` — `APP_VERSION` (`v1.0.0`) & `LAST_CODE_UPDATED` stamp
 - `shared/types/` — `index.ts` → `auth.ts`, `assets.ts`, `updates.ts`, `operations.ts`
 - `shared/update-sources/` — `index.ts` → `types.ts`, `catalog.ts`, `matching.ts`
-- `shared/compliance.ts`, `shared/risk.ts`, `shared/installSequence.ts`, `shared/maintenance.ts`, `shared/credentials.ts`, `shared/uninstall.ts`, `shared/patchImpact.ts`, `shared/patchRepoUtils.ts`, `shared/scanScopes.ts`, `shared/utils.ts`, `shared/errorHints.ts`, `shared/workflowLimits.ts`
+- `shared/compliance.ts`, `shared/risk.ts`, `shared/installSequence.ts`, `shared/maintenance.ts`, `shared/credentials.ts`, `shared/uninstall.ts`, `shared/patchImpact.ts`, `shared/patchRepoUtils.ts`, `shared/scanScopes.ts`, `shared/logging.ts`, `shared/utils.ts`, `shared/errorHints.ts`, `shared/workflowLimits.ts`
 
 ### `server/` — Entry, Services, Engine & Routes
 - **Entry:** `server.ts`
-- **Security (`server/security/`):** `middleware.ts`, `vault.ts`, `sso.ts`
+- **Security (`server/security/`):** `guards.ts`, `middleware.ts`, `vault.ts`, `sso.ts`
+- **Logging & Audit (`server/logging-audit/`):** `index.ts`, `activityTracker.ts`, `auditMiddleware.ts`, `auditService.ts`, `redact.ts`, `remoteLogs.ts`, `systemLog.ts`
 - **Storage (`server/storage/`):** `index.ts`, `store.ts`, `types.ts`, `seed.ts`, `sqlite/` (`db.ts`, `schema.ts`, `tenantCodec.ts`, `collectionsCodec.ts`, `legacyMigrate.ts`, `codecs/` → `types.ts`, `deploymentCodec.ts`, `discoveryCodec.ts`, `opsCodec.ts`, `patchCodec.ts`)
 - **Services (`server/services/`):** `alerts.ts`, `exportExcel.ts`, `xlsxWriter.ts`, `agentScript.ts`, `wol.ts`, `backup/` (`index.ts`, `config.ts`, `crypto.ts`, `archives.ts`, `operations.ts`)
 - **Engine (`server/engine/`):** `index.ts`, `context.ts`, `crashRecovery.ts`, `gates.ts`, `exclusions.ts`, `deployments/` (`index.ts`, `types.ts`, `stateAndRetry.ts`), `retryTimers.ts`, `preInstallChecks.ts`, `rebootOrchestration.ts`, `rollback/` (`index.ts`, `helpers.ts`, `recordRollback.ts`, `connectorResult.ts`), `connectorResults.ts`, `deploymentHelpers.ts`, `uninstalls.ts`, `uninstallHelpers.ts`, `uninstallExecution.ts`, `localUninstallExecutor.ts`, `reporting.ts`
 - **Adapters & Feeds:** `server/adapters/` (`index.ts`, `types.ts`, `versions.ts`, `probes.ts`, `localHost.ts`, `networkProbe.ts`), `server/feeds/` (`index.ts`, `telemetry.ts`, `threatFeeds.ts`, `fixedVersions.ts`, `assessor.ts`)
 - **Patch Repo (`server/patch-repo/`):** `index.ts`, `paths.ts`, `manifest.ts`, `collector.ts`, `resumableDownload.ts`, `windowsDownloader.ts`
 - **Discovery & Scanning:** `server/domain-scan/` (`index.ts`, `ipv4.ts`, `adParser.ts`, `adLdap.ts`, `scanner.ts`, `scheduler.ts`, `groupRules.ts`), `server/remote-scan/` (`index.ts`, `context.ts`, `networkProbes.ts`, `snmpProbe.ts`, `windowsInventory.ts`, `windowsDeploy.ts`, `windowsUninstall.ts`, `windowsPending.ts`), `server/inventory/` (`index.ts`, `helpers.ts`, `localHost.ts`, `windows.ts`, `windowsScripts.ts`, `posix.ts`, `batchScan.ts`)
-- **Routes (`server/routes/`):** `actionHelpers.ts`, `assets/` (`index.ts`, `helpers.ts`, `scanRoutes.ts`, `domainDiscoveryRoutes.ts`, `domainImportRoutes.ts`, `crudRoutes.ts`, `groupRoutes.ts`, `installRoutes.ts`), `admin/` (`index.ts`, `reportExport.ts`, `settingsHelpers.ts`, `userRoutes.ts`), `credentials/` (`index.ts`, `helpers.ts`, `actionRoutes.ts`), `deployments/` (`index.ts`, `preflightRoutes.ts`, `windowRoutes.ts`, `lifecycleRoutes.ts`, `actionRoutes.ts`), plus `auth.ts`, `backups.ts`, `tenant.ts`, `workspace.ts`, `updates.ts`, `updateSources.ts`, `patchRepo.ts`, `uninstalls.ts`, `connector.ts`
+- **Routes (`server/routes/`):** `actionHelpers.ts`, `assets/` (`index.ts`, `helpers.ts`, `scanRoutes.ts`, `domainDiscoveryRoutes.ts`, `domainImportRoutes.ts`, `crudRoutes.ts`, `groupRoutes.ts`, `installRoutes.ts`), `admin/` (`index.ts`, `reportExport.ts`, `settingsHelpers.ts`, `userRoutes.ts`), `credentials/` (`index.ts`, `helpers.ts`, `actionRoutes.ts`), `deployments/` (`index.ts`, `preflightRoutes.ts`, `windowRoutes.ts`, `lifecycleRoutes.ts`, `actionRoutes.ts`), plus `auth.ts`, `backups.ts`, `tenant.ts`, `workspace.ts`, `updates.ts`, `updateSources.ts`, `patchRepo.ts`, `uninstalls.ts`, `connector.ts`, `logsAudit.ts`
 
 ### `src/` — Client, Theme & Domain Components
 - **Core:** `src/api.ts`, `src/types/nav.ts`, `src/index.css`, `src/App.tsx`, `src/theme/` (`themeConfig.ts`, `conceptThemes.ts`, `themeTypes.ts`, `ThemeContext.tsx`), `src/hooks/` (`useDialogA11y.ts`, `usePatchDownloadProgress.ts`), `src/utils/` (`activityProgress.ts`, `activityStore.ts`, `appActions.ts`, `patchCollect.ts`, `download.ts`, `dashboardAnalytics.ts`, `dashboardAnalyticsHelpers.ts`, `dashboardNetworkOps.ts`, `assetManagement.ts`, `assetGrouping.ts`)
-- **Shell & Shared UI:** `layout/` (`ConsoleSidebar.tsx`, `ConsoleHeader.tsx`, `ThemeQuickSwitcher.tsx`, `FloatingDock.tsx`), `modals/` (`AlertsDrawer.tsx`, `ConfirmDownloadModal.tsx`, `ExcludeAssetModal.tsx`, `GlobalSearchModal.tsx`), `auth/` (`AuthGate.tsx`), `ui/` (`StatusBadge.tsx`, `ErrorBoundary.tsx`, `ModalShell.tsx`, `SectionTabs.tsx`)
+- **Shell & Shared UI:** `layout/` (`ConsoleSidebar.tsx`, `ConsoleHeader.tsx`, `ThemeQuickSwitcher.tsx`, `FloatingDock.tsx`), `modals/` (`AlertsDrawer.tsx`, `ConfirmDownloadModal.tsx`, `ExcludeAssetModal.tsx`, `GlobalSearchModal.tsx`), `auth/` (`AuthGate.tsx`), `ui/` (`BrandLogo.tsx`, `StatusBadge.tsx`, `ErrorBoundary.tsx`, `ModalShell.tsx`, `SectionTabs.tsx`)
 - **Domain Views (`src/components/<domain>/`):**
   - `dashboard/`: `DashboardView.tsx`, `DashboardCommandHeader.tsx`, `DashboardKpiStrip.tsx`, `DashboardAnalyticsBand.tsx`, `DashboardCharts.tsx`, `DashboardRemediationBand.tsx`, `DashboardPostureMatrix.tsx`, `MissingUpdatesBanner.tsx`, `LiveActivityStrip.tsx`, `layouts/` (`FleetMapLayout.tsx`, `SplitInspectorLayout.tsx`, `SwissEditorialLayout.tsx`, `LayoutVisuals.tsx`, `layoutMetrics.ts`)
   - `assets/`: `AssetsView.tsx`, `AssetsTable.tsx`, `RegisterAssetModal.tsx`, `ImportCsvModal.tsx`, `ManageGroupsModal.tsx`, `AssetAutoGroupModal.tsx`, `AssetBulkBar.tsx`, `ScanOptionsModal.tsx`, `SoftwareCatalogTab.tsx`, `InstalledPatchesTab.tsx`
@@ -81,6 +82,7 @@ Conventions: `kebab-case` directories, `PascalCase.tsx` components, `camelCase.t
   - `reports/`: `ReportsView.tsx`, `AuditLogView.tsx`, `reportUtils.ts`, `ReportsFilterPanel.tsx`, `ReportsTables.tsx`
   - `settings/`: `SettingsView.tsx`, `AppearanceTab.tsx`, `BackupRestoreTab.tsx`, `RestoreBackupModal.tsx`, `GovernancePolicyTab.tsx`, `SettingsSafetyModals.tsx`
   - `wizard/`: `SetupWizardModal.tsx`, `wizardStepsMeta.ts`, `WizardCredentialsStep.tsx`, `WizardDiscoverStep.tsx`, `WizardScanProgressCard.tsx`, `wizardDiscoverUtils.ts`
+  - `logs-audit/`: `index.ts`, `LogsAuditView.tsx`, `AuditTrailTab.tsx`, `ActivitySystemLogsTab.tsx`, `RemotePcLogsTab.tsx`
   - `guide/`: `TutorialView.tsx`, `tutorialData.ts`, `WorkflowFlowchartDiagram.tsx`
 
 ### `tests/` & `docs/`

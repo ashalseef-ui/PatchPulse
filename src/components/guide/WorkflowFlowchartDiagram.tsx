@@ -140,13 +140,13 @@ export function WorkflowFlowchartDiagram() {
         <rect x="398" y="182" width="324" height="58" rx="7" fill="#eff6ff" stroke="#93c5fd" strokeWidth="1.3" />
         <text x="412" y="201" fontSize="11" fontWeight="700" fill="#1e3a8a">2. Vault Credentials</text>
         <text x="412" y="217" fontSize="9.8" fill="#334155">Domain User / Password · Test IP/PC</text>
-        <text x="412" y="230" fontSize="9.8" fill="#334155">Encrypted AES-256-GCM · Skip allowed</text>
+        <text x="412" y="230" fontSize="9.8" fill="#334155">Encrypted AES-256-GCM in SQLite</text>
 
         <line x1="722" y1="211" x2="746" y2="211" stroke="#1d4ed8" strokeWidth="1.6" markerEnd="url(#pp-arrow-blue)" />
 
         {/* Step 3 */}
         <rect x="748" y="182" width="324" height="58" rx="7" fill="#dbeafe" stroke="#3b82f6" strokeWidth="1.3" />
-        <text x="762" y="201" fontSize="11" fontWeight="700" fill="#1e3a8a">3. Discover &amp; Group</text>
+        <text x="762" y="201" fontSize="11" fontWeight="700" fill="#1e3a8a">3. Discover Devices</text>
         <text x="762" y="217" fontSize="9.8" fill="#334155">Manual IP/name + CIDR + AD (optional)</text>
         <text x="762" y="230" fontSize="9.8" fill="#334155">Finish Setup → opens Endpoints</text>
 
@@ -159,7 +159,7 @@ export function WorkflowFlowchartDiagram() {
           markerEnd="url(#pp-arrow-slate)"
         />
 
-        {/* === BAND 2: 5-VIEW MAIN CONSOLE === */}
+        {/* === BAND 2: 6-VIEW MAIN CONSOLE === */}
         <rect x="32" y="280" width="1056" height="106" rx="10" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.4" />
         <text x="48" y="300" fontSize="11" fontWeight="700" fill="#334155" letterSpacing="0.4">
           MAIN 6-VIEW CONSOLE
@@ -241,7 +241,7 @@ export function WorkflowFlowchartDiagram() {
           { x: 420, label: 'Install Software', sub: 'Silent MSI + Site Token' },
           { x: 586, label: 'Uninstall Software', sub: 'Single or bulk removal' },
           { x: 752, label: 'Uninstall Patch', sub: 'KB / MSP / package' },
-          { x: 918, label: 'Updates & Rollback', sub: 'Deploy / revert' },
+          { x: 918, label: 'OS Updates & Rollback', sub: 'Deploy / revert' },
         ].map((c) => (
           <g key={c.label}>
             <rect x={c.x} y="450" width="154" height="44" rx="6" fill="#ffffff" stroke="#fbbf24" strokeWidth="1.2" />
