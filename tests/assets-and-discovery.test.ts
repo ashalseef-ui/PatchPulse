@@ -745,6 +745,8 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
       'server/remote-scan/windowsInventoryScript.ts',
       'server/remote-scan/windowsUninstall.ts',
       'server/remote-scan/windowsDeploy.ts',
+      'server/remote-scan/windowsDeployScript.ts',
+      'server/remote-scan/windowsVerifyScript.ts',
       'server/remote-scan/windowsPending.ts',
     ]) {
       const src = fs.readFileSync(rel, 'utf8');
@@ -766,7 +768,7 @@ describe('Assets, Discovery, Grouping & Host Inventory', () => {
 
     assert.equal(fs.readFileSync('server/remote-scan/windowsPending.ts', 'utf8').includes('schtasks.exe'), false, 'windowsPending.ts must not spawn SYSTEM scheduled tasks after removing WinGet scanning');
     for (const rel of [
-      'server/remote-scan/windowsDeploy.ts',
+      'server/remote-scan/windowsDeployScript.ts',
       'server/remote-scan/windowsUninstall.ts',
     ]) {
       const src = fs.readFileSync(rel, 'utf8');

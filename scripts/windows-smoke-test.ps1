@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Run this on a Windows 10/11 or Windows Server host to verify:
-    1. Node.js 26 LTS runtime, npm, and built production artifacts
+    1. Node.js 22 LTS+ runtime, npm, and built production artifacts
     2. Local Windows inventory (CIM, HotFix, Uninstall registry, winget UTF-8)
     3. Space-safe quoted process execution (matching PatchPulse's Invoke-ProcBounded)
     4. Active Directory RootDSE / DirectorySearcher connectivity (optional)
@@ -25,7 +25,8 @@ param(
   [string]$Domain = '',
   [string]$TargetHost = '',
   [int]$Port = 5985,
-  [switch]$UseSsl
+  [switch]$UseSsl,
+  [int]$ServerPort = 3000
 )
 
 $ErrorActionPreference = 'Stop'
@@ -71,15 +72,15 @@ Write-Host "=== PatchPulse Windows & AD Smoke Test ===" -ForegroundColor Cyan
 # 1. Runtime & Build Artifacts
 $nodeCmd = Get-Command node.exe -ErrorAction SilentlyContinue
 if (-not $nodeCmd) {
-  Report 'FAIL' 'Node.js runtime' 'node.exe not found in PATH (install Node.js 26 LTS).'
+  Report 'FAIL' 'Node.js runtime' 'node.exe not found in PATH (install Node.js 22 LTS or newer).'
 } else {
   $verRaw = (& node.exe --version 2>$null).Trim()
   $major = 0
   if ($verRaw -match '^v(\d+)\.') { $major = [int]$Matches[1] }
-  if ($major -ge 26) {
-    Report 'PASS' "Node.js version ($verRaw)" 'Meets Node.js 26 LTS requirement.'
+  if ($major -ge 22) {
+    Report 'PASS' "Node.js version ($verRaw)" 'Meets Node.js >=22.0.0 requirement.'
   } else {
-    Report 'FAIL' "Node.js version ($verRaw)" 'PatchPulse requires Node.js 26 LTS or newer.'
+    Report 'FAIL' "Node.js version ($verRaw)" 'PatchPulse requires Node.js 22 LTS or newer.'
   }
 }
 
@@ -203,6 +204,29 @@ if ($TargetHost.Trim()) {
   }
 } else {
   Report 'WARN' 'WinRM remote probe skipped' 'Pass -TargetHost <FQDN-or-IP> to test remote WinRM.'
+}
+
+# 7. Read-only Windows Firewall Rule Check (PatchPulse Web Console)
+try {
+  $fwRules = @(Get-NetFirewallRule -DisplayName 'PatchPulse Web Console (TCP *)' -ErrorAction SilentlyContinue)
+  if ($fwRules.Count -eq 0) {
+    Report 'WARN' "Windows Firewall rule (TCP $ServerPort)" 'No "PatchPulse Web Console (TCP *)" rule found. Run install.bat if remote browser access is needed.'
+  } elseif ($fwRules.Count -gt 1) {
+    $names = ($fwRules | Select-Object -ExpandProperty DisplayName) -join ', '
+    Report 'WARN' 'Windows Firewall rules' "Found $($fwRules.Count) matching rules (expected 1): $names"
+  } else {
+    $r = $fwRules[0]
+    $pf = Get-NetFirewallPortFilter -AssociatedNetFirewallRule $r -ErrorAction SilentlyContinue
+    $localPort = if ($pf) { [string]$pf.LocalPort } else { '' }
+    $profile = [string]$r.Profile
+    if ($localPort -eq [string]$ServerPort -and $profile -match 'Domain' -and $profile -match 'Private' -and $profile -notmatch 'Public') {
+      Report 'PASS' "Windows Firewall rule ($($r.DisplayName))" "LocalPort=$localPort, Profile=$profile"
+    } else {
+      Report 'WARN' "Windows Firewall rule ($($r.DisplayName))" "Expected LocalPort=$ServerPort on Domain/Private only; got LocalPort=$localPort, Profile=$profile"
+    }
+  }
+} catch {
+  Report 'WARN' 'Windows Firewall rule check skipped' $_.Exception.Message
 }
 
 Write-Host ""

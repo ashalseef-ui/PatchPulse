@@ -48,27 +48,6 @@ export function BrandMark({
 }
 
 /**
- * Horizontal PatchPulse brand lockup for light hero cards,
- * pairing the shield badge with crisp wordmark & subtitle typography.
- */
-export function BrandFullLockup({ className = '' }: { className?: string }) {
-  return (
-    <div className={`flex items-center justify-center gap-3.5 py-1.5 select-none ${className}`}>
-      <BrandMark size="lg" />
-      <div className="min-w-0 text-left">
-        <div className="font-display text-2xl tracking-tight text-slate-900 leading-none">
-          <span className="font-bold">Patch</span>
-          <span className="font-bold text-sky-500">Pulse</span>
-        </div>
-        <div className="text-[10.5px] tracking-[0.07em] uppercase text-slate-500 font-semibold mt-1.5">
-          Internal Patch Management
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
  * Main PatchPulse navigation & header brand lockup with optional subtitle.
  */
 export function BrandLogo({

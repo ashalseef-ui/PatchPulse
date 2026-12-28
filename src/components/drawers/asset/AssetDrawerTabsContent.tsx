@@ -19,7 +19,7 @@ import {
   MissingUpdatesBanner,
   collectMissingUpdatesForCategory,
   summarizeMissingCategorySizes,
-} from '../../dashboard/MissingUpdatesBanner.tsx';
+} from './MissingUpdatesBanner.tsx';
 import { formatShortDate, StatusBadge } from '../../ui/StatusBadge.tsx';
 
 export function AssetOverviewTabContent({

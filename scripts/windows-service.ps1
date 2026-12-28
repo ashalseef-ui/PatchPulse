@@ -52,7 +52,11 @@ function Find-CscCompiler {
 
 function Ensure-FirewallRule([int]$ListenPort) {
   $ruleName = "PatchPulse Web Console (TCP $ListenPort)"
-  & netsh.exe advfirewall firewall delete rule name="PatchPulse Web Console (TCP $ListenPort)" 2>$null | Out-Null
+  try {
+    Get-NetFirewallRule -DisplayName 'PatchPulse Web Console (TCP *)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
+  } catch {
+    # Fallback for older Windows hosts without NetSecurity cmdlets
+  }
   & netsh.exe advfirewall firewall delete rule name="$ruleName" 2>$null | Out-Null
   & netsh.exe advfirewall firewall add rule name="$ruleName" dir=in action=allow protocol=TCP localport=$ListenPort profile=domain,private | Out-Null
   if ($LASTEXITCODE -eq 0) {
@@ -353,7 +357,29 @@ switch ($Action) {
   'uninstall' {
     Assert-Admin
     Stop-And-Remove-Service -Name $ServiceName
-    Write-Host "[OK] Windows Service '$ServiceName' removed (database and backups in data\ preserved)." -ForegroundColor Green
+    for ($i = 0; $i -lt 10; $i++) {
+      if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) { break }
+      Start-Sleep -Milliseconds 300
+    }
+    $resolvedDir = (Resolve-Path -LiteralPath $InstallDir).Path.TrimEnd('\')
+    $serviceDir = Join-Path $resolvedDir 'dist-service'
+    $removedServiceDir = $true
+    if (Test-Path -LiteralPath $serviceDir) {
+      $removedServiceDir = $false
+      for ($attempt = 0; $attempt -lt 5; $attempt++) {
+        Remove-Item -LiteralPath $serviceDir -Recurse -Force -ErrorAction SilentlyContinue
+        if (-not (Test-Path -LiteralPath $serviceDir)) {
+          $removedServiceDir = $true
+          break
+        }
+        Start-Sleep -Milliseconds 500
+      }
+    }
+    if ($removedServiceDir) {
+      Write-Host "[OK] Windows Service '$ServiceName' and dist-service\ removed (database and backups in data\ preserved)." -ForegroundColor Green
+    } else {
+      Write-Warning "Windows Service '$ServiceName' was removed (data\ preserved), but '$serviceDir' is still locked. Delete it manually after any running wrapper process exits."
+    }
     exit 0
   }
   'install' {
@@ -361,12 +387,12 @@ switch ($Action) {
     $resolvedDir = (Resolve-Path -LiteralPath $InstallDir).Path.TrimEnd('\')
     $nodeCmd = Get-Command node.exe -ErrorAction SilentlyContinue
     if (-not $nodeCmd) {
-      throw 'node.exe was not found in PATH. Run install.bat first to install Node.js 26 LTS.'
+      throw 'node.exe was not found in PATH. Run install.bat first to install Node.js 22 LTS or newer.'
     }
     $nodeExe = $nodeCmd.Source
     $nodeVer = (& $nodeExe --version 2>$null).Trim()
-    if (-not ($nodeVer -match '^v(\d+)\.') -or [int]$Matches[1] -lt 26) {
-      throw "Node.js $nodeVer detected; PatchPulse requires Node.js 26 LTS or newer. Run install.bat to upgrade."
+    if (-not ($nodeVer -match '^v(\d+)\.') -or [int]$Matches[1] -lt 22) {
+      throw "Node.js $nodeVer detected; PatchPulse requires Node.js 22 LTS or newer. Run install.bat to upgrade."
     }
     $serverEntry = Join-Path $resolvedDir 'dist-server\server.js'
     $indexHtml = Join-Path $resolvedDir 'dist\index.html'

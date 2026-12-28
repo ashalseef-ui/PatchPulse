@@ -33,25 +33,24 @@ Enterprise patch governance, asset inventory, vulnerability compliance reporting
 │   ├── services/          Modular `.ppbackup` engine (`backup/`), standalone agent script builder, Wake-on-LAN
 │   └── storage/           `index.ts` + store/seed/types + `sqlite/` (`db.ts`, `schema.ts`, codecs)
 ├── src/                   React + Tailwind CSS frontend (focused 5-view console)
-│   ├── hooks/             Shared React hooks (`useDialogA11y`, `usePatchDownloadProgress`)
+│   ├── hooks/             Shared React hooks (`useDialogA11y`, `usePatchDownloadProgress`, `useTabSwipe`)
 │   ├── utils/             API actions, live activity polling/progress, patch collection helpers, downloads, asset grouping & management
 │   └── components/        Organized cleanly by domain:
-│       ├── assets/        Endpoints table, selected-only scan picker, CSV import, read-only software & installed patches tabs
+│       ├── assets/        Endpoints table, selected-only scan picker, CSV import, read-only software catalog
 │       ├── credentials/   Automatic saved credential vault table, drawers, host/IP test & on-demand change prompt
-│       ├── dashboard/     Shared chart, missing-updates banner, and live activity strip widgets
 │       ├── deployments/   Deployment readiness panel, jobs table, schedule modal
 │       ├── discovery/     AD / CIDR network scanner UI & controller hook (max 64 parallel workers)
-│       ├── drawers/       Device, update, and deployment slide-over drawers + `asset/` tab modules
+│       ├── drawers/       Device, update, and deployment slide-over drawers + `asset/` tab & missing-update modules
 │       ├── guide/         Interactive workflow tutorial & setup flowchart diagram
-│       ├── layout/        Console sidebar, top command header, main content router & drawer/modal host
+│       ├── layout/        Console sidebar, top command header, main content router, drawer/modal host & live activity strip
 │       ├── logs-audit/    Unified SHA-256 audit trail, system activity logs & remote PC log browser
 │       ├── modals/        Download confirmation & exclusion modals
 │       ├── settings/      Policy & safety, credentials, and encrypted backup/restore settings
-│       ├── ui/            Shared UI primitives (logo, badges, modal shell, tabs, error boundary)
-│       ├── updates/       Missing & priority queues, install sequence, patch storage, sources, compliance matrix
+│       ├── ui/            Shared UI primitives (logo, badges, modal shell, tabs, segmented toggle, swipe panel, error boundary)
+│       ├── updates/       Missing & priority queues, install sequence, installed patches, patch storage, sources, compliance matrix
 │       └── wizard/        3-step startup setup wizard (Organization → Credentials → Discovery)
-├── connector/             Outbound-only on-premises relay & standalone scanner
-├── docs/                  Extended project walkthrough & release notes (`walkthrough.md`)
+├── connector/             Outbound-only on-premises relay & standalone scanner (`onprem-connector.ts`)
+├── docs/                  Extended project documentation (`commands.md`, `walkthrough.md`)
 ├── scripts/               Windows verification smoke-test (`windows-smoke-test.ps1`) & native Windows Service installer (`windows-service.ps1`)
 └── tests/                 12 `kebab-case` domain test suites + `helpers/testFixtures.ts`
 ```
@@ -67,9 +66,9 @@ Enterprise patch governance, asset inventory, vulnerability compliance reporting
 
 ## Quick Start
 
-1. Install dependencies (Node.js **26 LTS** is recommended in `.nvmrc` / `install.bat` with `>=22.0.0` minimum in `package.json`; on Windows Server, `install.bat` auto-elevates safely, downloads/SHA-256 verifies the Node.js 26 installer, scopes TCP `3000` firewall access to Domain & Private profiles, builds the production bundle, and registers/starts the native `PatchPulse` Windows Service via `scripts/windows-service.ps1` + `service-control.bat`):
+1. Install dependencies (Node.js `>=22.0.0` in `package.json`; on Windows Server, `install.bat` auto-elevates safely, downloads/SHA-256 verifies the Node.js installer, scopes TCP `3000` firewall access to Domain & Private profiles, builds the production bundle, and registers/starts the native `PatchPulse` Windows Service via `scripts/windows-service.ps1` + `service-control.bat`):
    ```bash
-   bun install   # or npm install
+   npm install
    ```
 2. Copy environment defaults as needed:
    ```bash
@@ -103,4 +102,4 @@ See `.env.example` for supported configuration variables. All runtime applicatio
   ```bash
   npm run build
   ```
-- See [`connector/README.md`](./connector/README.md) for On-Premises Connector registration, derived HMAC result signing, and standalone agent usage.
+- See [`docs/commands.md`](./docs/commands.md) for the full CLI, script, Windows service, connector API/HMAC, standalone agent, and environment variable reference.

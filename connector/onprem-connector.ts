@@ -61,7 +61,7 @@ function assertSafeControlPlaneUrl(rawUrl: string): void {
   const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '::1';
   if (parsed.protocol === 'http:' && !isLoopback && !ALLOW_INSECURE_HTTP) {
     throw new Error(
-      'Refusing plaintext HTTP to a non-loopback control plane. Use https:// (or pass --allow-insecure-http=true / PATCHPULSE_ALLOW_INSECURE_HTTP=true for isolated lab use).'
+      'Refusing plaintext HTTP to a non-loopback control plane. Use https:// (or pass --allow-insecure-http / PATCHPULSE_ALLOW_INSECURE_HTTP=true for isolated lab use).'
     );
   }
 }

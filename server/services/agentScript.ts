@@ -39,7 +39,7 @@ try {
   const host = parsedUrl.hostname.toLowerCase();
   const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
   if (parsedUrl.protocol === 'http:' && !isLoopback && !ALLOW_INSECURE_HTTP) {
-    console.error(\`Refusing to send connector credentials over plaintext HTTP to \${CONTROL_PLANE_URL}. Use HTTPS or explicitly pass --allow-insecure-http=true.\`);
+    console.error(\`Refusing to send connector credentials over plaintext HTTP to \${CONTROL_PLANE_URL}. Use HTTPS or explicitly pass --allow-insecure-http.\`);
     process.exit(1);
   }
 } catch {

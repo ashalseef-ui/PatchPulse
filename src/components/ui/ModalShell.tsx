@@ -93,33 +93,3 @@ export function ModalShell({
   );
 }
 
-export function StatCard({
-  label,
-  value,
-  subtext,
-  labelClassName = 'text-[11px] uppercase tracking-wide font-semibold text-[var(--pp-text-muted)]',
-  valueClassName = 'text-[var(--pp-text)]',
-  subtextClassName = 'text-[var(--pp-text-muted)]',
-}: {
-  label: string;
-  value: ReactNode;
-  subtext?: ReactNode;
-  labelClassName?: string;
-  valueClassName?: string;
-  subtextClassName?: string;
-}) {
-  return (
-    <div
-      className="rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface)]"
-      style={{ padding: 'var(--pp-card-pad)', boxShadow: 'var(--pp-shadow-card)' }}
-    >
-      <div className={labelClassName}>{label}</div>
-      <div className={`font-display text-2xl font-bold tabular-nums mt-1 ${valueClassName}`}>
-        {value}
-      </div>
-      {subtext && (
-        <div className={`text-[11px] mt-0.5 tabular-nums ${subtextClassName}`}>{subtext}</div>
-      )}
-    </div>
-  );
-}

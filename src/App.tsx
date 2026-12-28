@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type WorkspacePayload } from './api.ts';
 import type { ActionCredentialChoice, ActionCredentialPromptRequest } from './components/credentials/ActionCredentialModal.tsx';
 import type { NavView } from './types/nav.ts';
-import { LiveActivityStrip } from './components/dashboard/LiveActivityStrip.tsx';
+import { LiveActivityStrip } from './components/layout/LiveActivityStrip.tsx';
 import { AppDrawersAndModals } from './components/layout/AppDrawersAndModals.tsx';
 import { AppMainContent } from './components/layout/AppMainContent.tsx';
 import { ConsoleHeader } from './components/layout/ConsoleHeader.tsx';

@@ -1,6 +1,6 @@
 import { CheckCircle2, Download, Globe, Network, Search, Server } from 'lucide-react';
 import type { DomainDiscoveredHost, DomainScanResult } from '../../../shared/types/index.ts';
-import { SegmentedToggle } from '../dashboard/DashboardCharts.tsx';
+import { SegmentedToggle } from '../ui/SegmentedToggle.tsx';
 
 export type HostFilterScope = 'all' | 'new' | 'reachable' | 'existing' | 'skipped';
 

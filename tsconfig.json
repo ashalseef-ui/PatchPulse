@@ -28,5 +28,5 @@
     "noFallthroughCasesInSwitch": true,
     "noEmit": true
   },
-  "exclude": ["dist"]
+  "exclude": ["dist", "dist-server", "dist-service"]
 }

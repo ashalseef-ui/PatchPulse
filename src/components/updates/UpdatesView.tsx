@@ -16,7 +16,7 @@ const ComplianceView = lazy(() =>
   import('./ComplianceView.tsx').then((m) => ({ default: m.ComplianceView }))
 );
 const InstalledPatchesTab = lazy(() =>
-  import('../assets/InstalledPatchesTab.tsx').then((m) => ({ default: m.InstalledPatchesTab }))
+  import('./InstalledPatchesTab.tsx').then((m) => ({ default: m.InstalledPatchesTab }))
 );
 const InstallSequenceTab = lazy(() =>
   import('./InstallSequenceTab.tsx').then((m) => ({ default: m.InstallSequenceTab }))

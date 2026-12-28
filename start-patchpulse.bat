@@ -12,11 +12,11 @@ echo   PatchPulse - Patch Management ^& Inventory Console
 echo ==================================================
 echo.
 
-:: 2. Check Node.js availability and version (Node.js 26 LTS or newer required)
+:: 2. Check Node.js availability and version (Node.js 22 LTS or newer required)
 where node >nul 2>nul
 if errorlevel 1 (
   echo [ERROR] Node.js is not installed or not in PATH.
-  echo [HINT]  Run install.bat to auto-install Node.js 26 LTS, or download
+  echo [HINT]  Run install.bat to auto-install Node.js 22 LTS, or download
   echo         the installer manually from https://nodejs.org/
   echo.
   pause
@@ -29,14 +29,14 @@ for /f "tokens=1,2 delims=." %%a in ("!NODE_VER:v=!") do (
 )
 if not defined NODE_MAJOR (
   echo [ERROR] Could not determine Node.js version from "!NODE_VER!".
-  echo [HINT]  Run install.bat to install Node.js 26 LTS and remove older MSI versions.
+  echo [HINT]  Run install.bat to install Node.js 22 LTS and remove older MSI versions.
   echo.
   pause
   exit /b 1
 )
-if !NODE_MAJOR! lss 26 (
-  echo [ERROR] Node.js !NODE_VER! detected; PatchPulse requires Node.js 26 LTS or newer.
-  echo [HINT]  Run install.bat to remove older Node.js versions and install Node.js 26 LTS.
+if !NODE_MAJOR! lss 22 (
+  echo [ERROR] Node.js !NODE_VER! detected; PatchPulse requires Node.js 22 LTS or newer.
+  echo [HINT]  Run install.bat to remove older Node.js versions and install Node.js 22 LTS.
   echo.
   pause
   exit /b 1
@@ -151,7 +151,7 @@ if errorlevel 1 (
   echo [HINT] Common causes:
   echo   1. Port !PORT! is already in use by another app or another PatchPulse window.
   echo   2. Missing dependencies: Run install.bat to repair.
-  echo   3. Node.js version conflict: Node.js 26 LTS or newer is required.
+  echo   3. Node.js version conflict: Node.js 22 LTS or newer is required.
   echo   4. Stale build output: Run install.bat or npm run build to rebuild dist and dist-server.
   echo.
   pause

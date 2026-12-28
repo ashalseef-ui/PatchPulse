@@ -16,7 +16,7 @@ import {
   type OsPlatformBucket,
 } from '../../utils/assetManagement.ts';
 import { formatShortDate, StatusBadge } from '../ui/StatusBadge.tsx';
-import { SegmentedToggle } from '../dashboard/DashboardCharts.tsx';
+import { SegmentedToggle } from '../ui/SegmentedToggle.tsx';
 
 type CatalogMode = 'platforms' | 'applications' | 'per-machine';
 

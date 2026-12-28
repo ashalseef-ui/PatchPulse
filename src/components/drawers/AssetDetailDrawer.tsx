@@ -37,7 +37,7 @@ import {
   AssetSoftwareTab,
 } from './asset/AssetDetailTabs.tsx';
 import { AssetInstalledPatchesTab } from './asset/AssetInstalledPatchesTab.tsx';
-import { getMissingCountsByCategory } from '../dashboard/MissingUpdatesBanner.tsx';
+import { getMissingCountsByCategory } from './asset/MissingUpdatesBanner.tsx';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
 import { SwipeTabPanel } from '../ui/SwipeTabPanel.tsx';
 import {
