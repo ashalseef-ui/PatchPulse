@@ -10,6 +10,7 @@ import {
 import type { WorkspacePayload } from '../../api.ts';
 import { RiskPriorityTab } from './RiskPriorityTab.tsx';
 import { SectionTabs } from '../ui/SectionTabs.tsx';
+import { SwipeTabPanel } from '../ui/SwipeTabPanel.tsx';
 
 const ComplianceView = lazy(() =>
   import('./ComplianceView.tsx').then((m) => ({ default: m.ComplianceView }))
@@ -50,6 +51,15 @@ type UpdatesSubView =
   | 'repo';
 
 type UpdatesPrimaryTab = 'priority' | 'compliance' | 'installed' | 'storage';
+
+const UPDATES_PRIMARY_ORDER: ReadonlyArray<UpdatesPrimaryTab> = [
+  'priority',
+  'compliance',
+  'installed',
+  'storage',
+];
+const PRIORITY_SUB_ORDER = ['risk', 'sequence'] as const;
+const COMPLIANCE_SUB_ORDER = ['compliance', 'catalog'] as const;
 
 function toPrimaryTab(sub: UpdatesSubView): UpdatesPrimaryTab {
   if (sub === 'risk' || sub === 'sequence') return 'priority';
@@ -262,120 +272,138 @@ export function UpdatesView({
         ]}
       />
 
-      {primaryTab === 'priority' && (
-        <div className="space-y-3">
-          {renderToggle(activeSubView === 'sequence' ? 'sequence' : 'risk', setActiveSubView, [
-            { id: 'risk', label: 'Priority Risk', count: riskBadgeCount },
-            { id: 'sequence', label: 'Install Sequence', count: sequenceBadgeCount },
-          ])}
+      <SwipeTabPanel
+        items={UPDATES_PRIMARY_ORDER}
+        active={primaryTab}
+        onChange={handlePrimaryTabChange}
+      >
+        {primaryTab === 'priority' && (
+          <div className="space-y-3">
+            {renderToggle(activeSubView === 'sequence' ? 'sequence' : 'risk', setActiveSubView, [
+              { id: 'risk', label: 'Priority Risk', count: riskBadgeCount },
+              { id: 'sequence', label: 'Install Sequence', count: sequenceBadgeCount },
+            ])}
 
-          {activeSubView === 'sequence' ? (
-            <Suspense fallback={<TabFallback />}>
-              <InstallSequenceTab
-                workspace={workspace}
-                canOperate={canOperate}
-                onSelectUpdate={onSelectUpdate}
-                onScheduleDeployment={onScheduleDeployment}
-                onCollectRequiredPatches={onCollectRequiredPatches}
-              />
-            </Suspense>
-          ) : (
-            <RiskPriorityTab
+            <SwipeTabPanel
+              items={PRIORITY_SUB_ORDER}
+              active={activeSubView === 'sequence' ? 'sequence' : 'risk'}
+              onChange={setActiveSubView}
+            >
+              {activeSubView === 'sequence' ? (
+                <Suspense fallback={<TabFallback />}>
+                  <InstallSequenceTab
+                    workspace={workspace}
+                    canOperate={canOperate}
+                    onSelectUpdate={onSelectUpdate}
+                    onScheduleDeployment={onScheduleDeployment}
+                    onCollectRequiredPatches={onCollectRequiredPatches}
+                  />
+                </Suspense>
+              ) : (
+                <RiskPriorityTab
+                  workspace={workspace}
+                  canOperate={canOperate}
+                  syncing={syncing}
+                  precomputedRisk={rankedRisk}
+                  onSyncFeeds={async () => {
+                    setSyncing(true);
+                    try {
+                      await onSyncFeeds();
+                    } finally {
+                      setSyncing(false);
+                    }
+                  }}
+                  onCollectRequiredPatches={onCollectRequiredPatches}
+                  onSelectUpdate={onSelectUpdate}
+                  onScheduleDeployment={onScheduleDeployment}
+                />
+              )}
+            </SwipeTabPanel>
+          </div>
+        )}
+
+        {primaryTab === 'compliance' && (
+          <div className="space-y-3">
+            {renderToggle(
+              activeSubView === 'catalog' ? 'catalog' : 'compliance',
+              setActiveSubView,
+              [
+                {
+                  id: 'compliance',
+                  label: 'Compliance Matrix',
+                  count: workspace.summary.applicableNonExcludedPairs,
+                },
+                { id: 'catalog', label: 'Advisory Catalog', count: workspace.updates.length },
+              ]
+            )}
+
+            <SwipeTabPanel
+              items={COMPLIANCE_SUB_ORDER}
+              active={activeSubView === 'catalog' ? 'catalog' : 'compliance'}
+              onChange={setActiveSubView}
+            >
+              <Suspense fallback={<TabFallback />}>
+                {activeSubView === 'catalog' ? (
+                  <AdvisoryCatalogTab
+                    workspace={workspace}
+                    canOperate={canOperate}
+                    onSelectUpdate={onSelectUpdate}
+                    onSyncFeeds={onSyncFeeds}
+                    onOpenImport={() => setShowImport(true)}
+                  />
+                ) : (
+                  <ComplianceView
+                    workspace={workspace}
+                    canManageExclusions={Boolean(canManageExclusions)}
+                    canRevokeExclusions={Boolean(canRevokeExclusions)}
+                    onSelectAsset={onSelectAsset || (() => {})}
+                    onSelectUpdate={onSelectUpdate}
+                    onOpenExclude={onOpenExclude || (() => {})}
+                    onRevokeExclusion={onRevokeExclusion || (async () => {})}
+                    onApproveExclusion={onApproveExclusion}
+                    onRejectExclusion={onRejectExclusion}
+                  />
+                )}
+              </Suspense>
+            </SwipeTabPanel>
+          </div>
+        )}
+
+        {primaryTab === 'installed' && (
+          <Suspense fallback={<TabFallback />}>
+            <InstalledPatchesTab
               workspace={workspace}
               canOperate={canOperate}
-              syncing={syncing}
-              precomputedRisk={rankedRisk}
-              onSyncFeeds={async () => {
-                setSyncing(true);
-                try {
-                  await onSyncFeeds();
-                } finally {
-                  setSyncing(false);
-                }
-              }}
-              onCollectRequiredPatches={onCollectRequiredPatches}
               onSelectUpdate={onSelectUpdate}
-              onScheduleDeployment={onScheduleDeployment}
+              onBulkUninstallPatches={onUninstallPatches}
+              onRollbackDeployment={onRollbackDeployment}
             />
-          )}
-        </div>
-      )}
-
-      {primaryTab === 'compliance' && (
-        <div className="space-y-3">
-          {renderToggle(
-            activeSubView === 'catalog' ? 'catalog' : 'compliance',
-            setActiveSubView,
-            [
-              {
-                id: 'compliance',
-                label: 'Compliance Matrix',
-                count: workspace.summary.applicableNonExcludedPairs,
-              },
-              { id: 'catalog', label: 'Advisory Catalog', count: workspace.updates.length },
-            ]
-          )}
-
-          <Suspense fallback={<TabFallback />}>
-            {activeSubView === 'catalog' ? (
-              <AdvisoryCatalogTab
-                workspace={workspace}
-                canOperate={canOperate}
-                onSelectUpdate={onSelectUpdate}
-                onSyncFeeds={onSyncFeeds}
-                onOpenImport={() => setShowImport(true)}
-              />
-            ) : (
-              <ComplianceView
-                workspace={workspace}
-                canManageExclusions={Boolean(canManageExclusions)}
-                canRevokeExclusions={Boolean(canRevokeExclusions)}
-                onSelectAsset={onSelectAsset || (() => {})}
-                onSelectUpdate={onSelectUpdate}
-                onOpenExclude={onOpenExclude || (() => {})}
-                onRevokeExclusion={onRevokeExclusion || (async () => {})}
-                onApproveExclusion={onApproveExclusion}
-                onRejectExclusion={onRejectExclusion}
-              />
-            )}
           </Suspense>
-        </div>
-      )}
+        )}
 
-      {primaryTab === 'installed' && (
-        <Suspense fallback={<TabFallback />}>
-          <InstalledPatchesTab
-            workspace={workspace}
-            canOperate={canOperate}
-            onSelectUpdate={onSelectUpdate}
-            onBulkUninstallPatches={onUninstallPatches}
-            onRollbackDeployment={onRollbackDeployment}
-          />
-        </Suspense>
-      )}
-
-      {primaryTab === 'storage' && (
-        <Suspense fallback={<TabFallback />}>
-          <PatchStorageTab
-            workspace={workspace}
-            canOperate={canOperate}
-            isAdmin={isAdmin}
-            repoBusy={repoBusy}
-            setRepoBusy={setRepoBusy}
-            onSavePatchRepoConfig={onSavePatchRepoConfig}
-            onScanPatchRepo={onScanPatchRepo}
-            onCollectRequiredPatches={onCollectRequiredPatches}
-            onOpenStageModal={(id = '') => {
-              setStagePreselectId(id);
-              setShowStageModal(true);
-            }}
-            onDeleteStagedPatch={onDeleteStagedPatch}
-            onScheduleDeployment={onScheduleDeployment}
-            onRefreshWorkspace={onRefreshWorkspace}
-            onNotify={onNotify}
-          />
-        </Suspense>
-      )}
+        {primaryTab === 'storage' && (
+          <Suspense fallback={<TabFallback />}>
+            <PatchStorageTab
+              workspace={workspace}
+              canOperate={canOperate}
+              isAdmin={isAdmin}
+              repoBusy={repoBusy}
+              setRepoBusy={setRepoBusy}
+              onSavePatchRepoConfig={onSavePatchRepoConfig}
+              onScanPatchRepo={onScanPatchRepo}
+              onCollectRequiredPatches={onCollectRequiredPatches}
+              onOpenStageModal={(id = '') => {
+                setStagePreselectId(id);
+                setShowStageModal(true);
+              }}
+              onDeleteStagedPatch={onDeleteStagedPatch}
+              onScheduleDeployment={onScheduleDeployment}
+              onRefreshWorkspace={onRefreshWorkspace}
+              onNotify={onNotify}
+            />
+          </Suspense>
+        )}
+      </SwipeTabPanel>
 
       {showStageModal && (
         <Suspense fallback={null}>

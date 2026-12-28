@@ -14,6 +14,7 @@ import { useDialogA11y } from '../../hooks/useDialogA11y.ts';
 import type { NavView } from '../../types/nav.ts';
 import { RestoreBackupModal } from '../settings/RestoreBackupModal.tsx';
 import { BrandMark } from '../ui/BrandLogo.tsx';
+import { SwipeTabPanel } from '../ui/SwipeTabPanel.tsx';
 import { WizardCredentialsStep } from './WizardCredentialsStep.tsx';
 import { WizardDiscoverStep } from './WizardDiscoverStep.tsx';
 import {
@@ -59,6 +60,7 @@ export function SetupWizardModal({
     () => getSetupSteps(workspace, policyConfirmed),
     [workspace, policyConfirmed]
   );
+  const stepIds = useMemo(() => steps.map((s) => s.id), [steps]);
   const completedCount = steps.filter((s) => s.complete).length;
 
   const [stepId, setStepId] = useState<WizardStepId>(initialStep);
@@ -320,67 +322,78 @@ export function SetupWizardModal({
             ref={contentScrollRef}
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3 text-xs"
           >
-            {inlineError && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-900">
-                {inlineError}
-              </div>
-            )}
-
-            {currentStep.id === 'policy' && (
-              <div className="space-y-3 max-w-xl">
-                <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
-                  <div className="p-3 space-y-1.5">
-                    <label
-                      htmlFor="wizard-org-name"
-                      className="block text-xs font-medium text-slate-700"
-                    >
-                      Organization Name
-                    </label>
-                    <input
-                      id="wizard-org-name"
-                      type="text"
-                      disabled={!isAdmin}
-                      value={orgName}
-                      onChange={(e) => setOrgName(e.target.value)}
-                      placeholder="e.g. Acme Infrastructure"
-                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30 focus-visible:border-blue-600 disabled:bg-slate-50 disabled:text-slate-500"
-                    />
-                  </div>
+            <SwipeTabPanel
+              items={stepIds}
+              active={currentStep.id}
+              disabled={navLocked || savingPolicy}
+              onChange={(nextId) => {
+                const idx = steps.findIndex((s) => s.id === nextId);
+                if (idx >= 0) goToIndex(idx);
+              }}
+              className="space-y-3"
+            >
+              {inlineError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-900">
+                  {inlineError}
                 </div>
+              )}
 
-                {!isAdmin && (
-                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                    Only Administrators can change organization and safety policies. Click Continue
-                    to move to the next step.
-                  </p>
-                )}
-              </div>
-            )}
+              {currentStep.id === 'policy' && (
+                <div className="space-y-3 max-w-xl">
+                  <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+                    <div className="p-3 space-y-1.5">
+                      <label
+                        htmlFor="wizard-org-name"
+                        className="block text-xs font-medium text-slate-700"
+                      >
+                        Organization Name
+                      </label>
+                      <input
+                        id="wizard-org-name"
+                        type="text"
+                        disabled={!isAdmin}
+                        value={orgName}
+                        onChange={(e) => setOrgName(e.target.value)}
+                        placeholder="e.g. Acme Infrastructure"
+                        className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30 focus-visible:border-blue-600 disabled:bg-slate-50 disabled:text-slate-500"
+                      />
+                    </div>
+                  </div>
 
-            {currentStep.id === 'credentials' && (
-              <WizardCredentialsStep
-                workspace={workspace}
-                isAdmin={isAdmin}
-                canOperate={canOperate}
-                onRefreshWorkspace={onRefreshWorkspace}
-                onNotify={onNotify}
-                onInlineError={setInlineError}
-              />
-            )}
+                  {!isAdmin && (
+                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                      Only Administrators can change organization and safety policies. Click Continue
+                      to move to the next step.
+                    </p>
+                  )}
+                </div>
+              )}
 
-            {currentStep.id === 'discover' && (
-              <WizardDiscoverStep
-                workspace={workspace}
-                canOperate={canOperate}
-                onClose={onClose}
-                onRefreshWorkspace={onRefreshWorkspace}
-                onNavigate={onNavigate}
-                onNotify={onNotify}
-                onInlineError={setInlineError}
-                onScanStateChange={handleScanStateChange}
-                onPromptAddCredentials={onPromptAddCredentials}
-              />
-            )}
+              {currentStep.id === 'credentials' && (
+                <WizardCredentialsStep
+                  workspace={workspace}
+                  isAdmin={isAdmin}
+                  canOperate={canOperate}
+                  onRefreshWorkspace={onRefreshWorkspace}
+                  onNotify={onNotify}
+                  onInlineError={setInlineError}
+                />
+              )}
+
+              {currentStep.id === 'discover' && (
+                <WizardDiscoverStep
+                  workspace={workspace}
+                  canOperate={canOperate}
+                  onClose={onClose}
+                  onRefreshWorkspace={onRefreshWorkspace}
+                  onNavigate={onNavigate}
+                  onNotify={onNotify}
+                  onInlineError={setInlineError}
+                  onScanStateChange={handleScanStateChange}
+                  onPromptAddCredentials={onPromptAddCredentials}
+                />
+              )}
+            </SwipeTabPanel>
           </div>
 
           <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 shrink-0">

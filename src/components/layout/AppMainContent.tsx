@@ -6,6 +6,9 @@ import type { LogsAuditTab } from '../logs-audit/index.ts';
 import type { SettingsTab } from '../settings/SettingsView.tsx';
 import { ErrorBoundary } from '../ui/ErrorBoundary.tsx';
 import { SectionTabs } from '../ui/SectionTabs.tsx';
+import { SwipeTabPanel } from '../ui/SwipeTabPanel.tsx';
+
+const ASSETS_TAB_ORDER = ['inventory', 'domain', 'cidr', 'software'] as const;
 
 const AssetsView = lazy(() =>
   import('../assets/AssetsView.tsx').then((m) => ({ default: m.AssetsView }))
@@ -97,39 +100,45 @@ export function AppMainContent(p: AppMainContentProps) {
                   { id: 'software', label: 'Software Catalog', count: workspace.installedSoftware.length },
                 ]}
               />
-              {p.assetsTab === 'software' ? (
-                <SoftwareCatalogTab workspace={workspace} onSelectAsset={(a) => p.setSelectedAssetId(a.id)} />
-              ) : p.assetsTab === 'inventory' ? (
-                <AssetsView
-                  workspace={workspace}
-                  canOperate={p.canOperate}
-                  initialFilters={p.viewFilterHint}
-                  onClearInitialFilters={() => p.setViewFilterHint(undefined)}
-                  onSelectAsset={(a) => p.setSelectedAssetId(a.id)}
-                  onDiscoverLocal={async () => { await h.handleDiscoverLocal('Scan complete'); }}
-                  onDiscover={h.handleDiscover}
-                  onCreateAsset={(payload) => h.runAndRefresh(async () => { await api.createAsset(payload); return { msg: 'Asset registered as Stale/Unscanned until manually scanned.' }; }, 'Create failed')}
-                  onImportCsv={(rows) => h.runAndRefresh(async () => ({ msg: `Imported ${(await api.importAssetsCsv(rows)).importedCount} asset(s) via CSV.` }), 'CSV import failed')}
-                  onDiscoverAssets={() => p.setAssetsTab('cidr')}
-                  onNotify={notify}
-                />
-              ) : (
-                <DomainScanView
-                  key={p.assetsTab}
-                  kind={p.assetsTab === 'cidr' ? 'subnet' : 'ad'}
-                  canOperate={p.canOperate}
-                  initialProfiles={workspace.discoveryProfiles || []}
-                  credentialRefs={workspace.credentialRefs || []}
-                  settings={workspace.settings}
-                  refreshKey={p.workspaceVersion}
-                  onImported={refreshWorkspace}
-                  onRefreshWorkspace={refreshWorkspace}
-                  onNotify={notify}
-                  onOpenAssets={() => p.setAssetsTab('inventory')}
-                  onSwitchToCidr={() => p.setAssetsTab('cidr')}
-                  onPromptAddCredentials={(title, target) => h.ensureCredentialsConfigured(title, target)}
-                />
-              )}
+              <SwipeTabPanel
+                items={ASSETS_TAB_ORDER}
+                active={p.assetsTab}
+                onChange={p.setAssetsTab}
+              >
+                {p.assetsTab === 'software' ? (
+                  <SoftwareCatalogTab workspace={workspace} onSelectAsset={(a) => p.setSelectedAssetId(a.id)} />
+                ) : p.assetsTab === 'inventory' ? (
+                  <AssetsView
+                    workspace={workspace}
+                    canOperate={p.canOperate}
+                    initialFilters={p.viewFilterHint}
+                    onClearInitialFilters={() => p.setViewFilterHint(undefined)}
+                    onSelectAsset={(a) => p.setSelectedAssetId(a.id)}
+                    onDiscoverLocal={async () => { await h.handleDiscoverLocal('Scan complete'); }}
+                    onDiscover={h.handleDiscover}
+                    onCreateAsset={(payload) => h.runAndRefresh(async () => { await api.createAsset(payload); return { msg: 'Asset registered as Stale/Unscanned until manually scanned.' }; }, 'Create failed')}
+                    onImportCsv={(rows) => h.runAndRefresh(async () => ({ msg: `Imported ${(await api.importAssetsCsv(rows)).importedCount} asset(s) via CSV.` }), 'CSV import failed')}
+                    onDiscoverAssets={() => p.setAssetsTab('cidr')}
+                    onNotify={notify}
+                  />
+                ) : (
+                  <DomainScanView
+                    key={p.assetsTab}
+                    kind={p.assetsTab === 'cidr' ? 'subnet' : 'ad'}
+                    canOperate={p.canOperate}
+                    initialProfiles={workspace.discoveryProfiles || []}
+                    credentialRefs={workspace.credentialRefs || []}
+                    settings={workspace.settings}
+                    refreshKey={p.workspaceVersion}
+                    onImported={refreshWorkspace}
+                    onRefreshWorkspace={refreshWorkspace}
+                    onNotify={notify}
+                    onOpenAssets={() => p.setAssetsTab('inventory')}
+                    onSwitchToCidr={() => p.setAssetsTab('cidr')}
+                    onPromptAddCredentials={(title, target) => h.ensureCredentialsConfigured(title, target)}
+                  />
+                )}
+              </SwipeTabPanel>
             </div>
           )}
 

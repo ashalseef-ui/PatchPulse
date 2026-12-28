@@ -39,10 +39,14 @@ import {
 import { AssetInstalledPatchesTab } from './asset/AssetInstalledPatchesTab.tsx';
 import { getMissingCountsByCategory } from '../dashboard/MissingUpdatesBanner.tsx';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
+import { SwipeTabPanel } from '../ui/SwipeTabPanel.tsx';
 import {
   AssetOverviewTabContent,
   AssetUpdatesTabContent,
 } from './asset/AssetDrawerTabsContent.tsx';
+
+const ASSET_DRAWER_TAB_ORDER = ['overview', 'hardware', 'software', 'patches', 'updates'] as const;
+const HARDWARE_SUB_TAB_ORDER = ['specs', 'drivers'] as const;
 
 export function AssetDetailDrawer({
   asset,
@@ -113,11 +117,21 @@ export function AssetDetailDrawer({
     'overview' | 'hardware' | 'software' | 'patches' | 'updates'
   >('overview');
   const [hwSubTab, setHwSubTab] = useState<'specs' | 'drivers'>('specs');
+  const tabButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const contentScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setActiveTab('overview');
     setHwSubTab('specs');
   }, [asset?.id]);
+
+  useEffect(() => {
+    const btn = tabButtonRefs.current.get(activeTab);
+    if (btn) {
+      btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+    contentScrollRef.current?.scrollTo({ top: 0 });
+  }, [activeTab]);
 
   useEffect(() => {
     if (!scanMenuOpen) return;
@@ -221,7 +235,7 @@ export function AssetDetailDrawer({
         </div>
 
         {/* Clean 5-Tab Bar */}
-        <div role="tablist" aria-label="Device details sections" className="flex items-center gap-1 px-4 py-2 border-b border-slate-200 bg-slate-50 overflow-x-auto">
+        <div role="tablist" aria-label="Device details sections" className="pp-no-scrollbar flex items-center gap-1 px-4 py-2 border-b border-slate-200 bg-slate-50 overflow-x-auto scroll-smooth">
           {(
             [
               { id: 'overview', label: 'Overview' },
@@ -248,14 +262,30 @@ export function AssetDetailDrawer({
                 highlight: true,
               },
             ] as Array<{ id: typeof activeTab; label: string; count?: number; highlight?: boolean }>
-          ).map((tab) => (
+          ).map((tab, idx) => (
             <button
               key={tab.id}
+              ref={(node) => {
+                if (node) tabButtonRefs.current.set(tab.id, node);
+                else tabButtonRefs.current.delete(tab.id);
+              }}
               type="button"
               role="tab"
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors inline-flex items-center gap-1.5 ${
+              onKeyDown={(e) => {
+                let nextIdx: number | null = null;
+                if (e.key === 'ArrowRight') nextIdx = (idx + 1) % ASSET_DRAWER_TAB_ORDER.length;
+                else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + ASSET_DRAWER_TAB_ORDER.length) % ASSET_DRAWER_TAB_ORDER.length;
+                else if (e.key === 'Home') nextIdx = 0;
+                else if (e.key === 'End') nextIdx = ASSET_DRAWER_TAB_ORDER.length - 1;
+                if (nextIdx === null) return;
+                e.preventDefault();
+                const nextId = ASSET_DRAWER_TAB_ORDER[nextIdx];
+                setActiveTab(nextId);
+                tabButtonRefs.current.get(nextId)?.focus();
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors inline-flex items-center gap-1.5 ${
                 activeTab === tab.id
                   ? 'border-blue-200 bg-blue-50 text-blue-800'
                   : 'border-transparent text-slate-600 hover:bg-white hover:text-slate-900'
@@ -275,7 +305,7 @@ export function AssetDetailDrawer({
           ))}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3">
+        <div ref={contentScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3">
           {asset.discoveryError && (() => {
             const isLoginPrompt = /login credentials are (required|missing)/i.test(
               asset.discoveryError
@@ -431,64 +461,75 @@ export function AssetDetailDrawer({
             </div>
           )}
 
-          {activeTab === 'overview' && (
-            <AssetOverviewTabContent
-              asset={asset}
-              softwareCount={software.length}
-              missingCount={totalMissingCount}
-              connector={connector}
-              canOperate={canOperate}
-              existingGroups={existingGroups}
-              existingSubGroups={existingSubGroups}
-              onUpdateAsset={onUpdateAsset}
-            />
-          )}
+          <SwipeTabPanel
+            items={ASSET_DRAWER_TAB_ORDER}
+            active={activeTab}
+            onChange={setActiveTab}
+          >
+            {activeTab === 'overview' && (
+              <AssetOverviewTabContent
+                asset={asset}
+                softwareCount={software.length}
+                missingCount={totalMissingCount}
+                connector={connector}
+                canOperate={canOperate}
+                existingGroups={existingGroups}
+                existingSubGroups={existingSubGroups}
+                onUpdateAsset={onUpdateAsset}
+              />
+            )}
 
-          {activeTab === 'hardware' && (
-            <div className="space-y-3">
-              <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setHwSubTab('specs')}
-                  className={`px-3 py-1 rounded-md font-medium transition-colors ${
-                    hwSubTab === 'specs'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+            {activeTab === 'hardware' && (
+              <div className="space-y-3">
+                <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setHwSubTab('specs')}
+                    className={`px-3 py-1 rounded-md font-medium transition-colors ${
+                      hwSubTab === 'specs'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Hardware &amp; Firmware
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHwSubTab('drivers')}
+                    className={`px-3 py-1 rounded-md font-medium transition-colors ${
+                      hwSubTab === 'drivers'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Drivers ({asset.hardware?.drivers?.length ?? 0})
+                  </button>
+                </div>
+                <SwipeTabPanel
+                  items={HARDWARE_SUB_TAB_ORDER}
+                  active={hwSubTab}
+                  onChange={setHwSubTab}
                 >
-                  Hardware &amp; Firmware
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHwSubTab('drivers')}
-                  className={`px-3 py-1 rounded-md font-medium transition-colors ${
-                    hwSubTab === 'drivers'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Drivers ({asset.hardware?.drivers?.length ?? 0})
-                </button>
+                  {hwSubTab === 'specs' ? (
+                    <AssetHardwareTab
+                      asset={asset}
+                      assetUpdates={pairs}
+                      updates={workspace.updates}
+                      canOperate={canOperate}
+                      onRunRestorePoint={onRunRestorePoint}
+                      onSelectUpdate={onSelectUpdate}
+                    />
+                  ) : (
+                    <AssetDriversTab
+                      asset={asset}
+                      assetUpdates={pairs}
+                      updates={workspace.updates}
+                      onSelectUpdate={onSelectUpdate}
+                    />
+                  )}
+                </SwipeTabPanel>
               </div>
-              {hwSubTab === 'specs' ? (
-                <AssetHardwareTab
-                  asset={asset}
-                  assetUpdates={pairs}
-                  updates={workspace.updates}
-                  canOperate={canOperate}
-                  onRunRestorePoint={onRunRestorePoint}
-                  onSelectUpdate={onSelectUpdate}
-                />
-              ) : (
-                <AssetDriversTab
-                  asset={asset}
-                  assetUpdates={pairs}
-                  updates={workspace.updates}
-                  onSelectUpdate={onSelectUpdate}
-                />
-              )}
-            </div>
-          )}
+            )}
 
           {activeTab === 'software' && (
             <AssetSoftwareTab
@@ -538,6 +579,7 @@ export function AssetDetailDrawer({
               onNotify={onNotify}
             />
           )}
+          </SwipeTabPanel>
         </div>
         {showScanModal && (
           <ScanOptionsModal

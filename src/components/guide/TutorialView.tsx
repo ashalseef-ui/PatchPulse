@@ -15,7 +15,10 @@ import type { NavView } from '../../types/nav.ts';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
 import { buildTutorialSteps, GLOSSARY_ENTRIES } from './tutorialData.ts';
 import { SectionTabs } from '../ui/SectionTabs.tsx';
+import { SwipeTabPanel } from '../ui/SwipeTabPanel.tsx';
 import { WorkflowFlowchartDiagram } from './WorkflowFlowchartDiagram.tsx';
+
+const TUTORIAL_TAB_ORDER = ['workflow', 'flowchart', 'glossary'] as const;
 
 export function TutorialView({
   workspace,
@@ -59,6 +62,7 @@ export function TutorialView({
   });
 
   const activeStep = steps[selectedStepIdx] ?? steps[0];
+  const stepIds = useMemo(() => steps.map((s) => s.id), [steps]);
   const completedCount = steps.filter((s) => s.completed).length;
 
   const filteredGlossary = useMemo(() => {
@@ -121,7 +125,12 @@ export function TutorialView({
         ]}
       />
 
-      {subTab === 'flowchart' ? (
+      <SwipeTabPanel
+        items={TUTORIAL_TAB_ORDER}
+        active={subTab}
+        onChange={setSubTab}
+      >
+        {subTab === 'flowchart' ? (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs">
             <div className="flex items-center gap-2 text-slate-700">
@@ -191,7 +200,16 @@ export function TutorialView({
               })}
             </aside>
 
-            <section className="lg:col-span-8 rounded-lg border border-slate-200 bg-white p-3.5 space-y-3">
+            <SwipeTabPanel
+              items={stepIds}
+              active={activeStep.id}
+              onChange={(nextId) => {
+                const idx = steps.findIndex((s) => s.id === nextId);
+                if (idx >= 0) setSelectedStepIdx(idx);
+              }}
+              className="lg:col-span-8"
+            >
+            <section className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -282,6 +300,7 @@ export function TutorialView({
                 </div>
               </div>
             </section>
+            </SwipeTabPanel>
           </div>
         </div>
       ) : (
@@ -325,6 +344,7 @@ export function TutorialView({
           )}
         </section>
       )}
+      </SwipeTabPanel>
     </div>
   );
 }

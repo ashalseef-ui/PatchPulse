@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type React from 'react';
 import { APP_VERSION } from '../../../shared/buildInfo.ts';
+import { useSwipeToClose } from '../../hooks/useTabSwipe.ts';
 import type { NavView } from '../../types/nav.ts';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
 
@@ -53,6 +54,11 @@ export function ConsoleSidebar({
 }) {
   const coreNav = PRIMARY_NAV.filter((n) => n.group === 'core');
   const systemNav = PRIMARY_NAV.filter((n) => n.group === 'system');
+  const sidebarSwipeRef = useSwipeToClose({
+    enabled: mobileNavOpen,
+    direction: 'left',
+    onClose: onCloseMobileNav,
+  });
 
   const renderNavItem = (item: (typeof PRIMARY_NAV)[number]) => {
     const isActive = activeView === item.id;
@@ -112,6 +118,7 @@ export function ConsoleSidebar({
       )}
 
       <aside
+        ref={sidebarSwipeRef}
         className={`fixed inset-y-0 left-0 z-50 w-56 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:inset-y-auto lg:z-20 lg:translate-x-0 border-r border-[var(--pp-border)] bg-[var(--pp-surface)] flex flex-col transition-transform duration-200 shrink-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}

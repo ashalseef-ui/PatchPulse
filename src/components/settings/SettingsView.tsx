@@ -6,8 +6,11 @@ import { BackupRestoreTab } from './BackupRestoreTab.tsx';
 import { GovernancePolicyTab } from './GovernancePolicyTab.tsx';
 import { ClearAllDatabaseModal } from './SettingsSafetyModals.tsx';
 import { SectionTabs } from '../ui/SectionTabs.tsx';
+import { SwipeTabPanel } from '../ui/SwipeTabPanel.tsx';
 
 export type SettingsTab = 'general' | 'credentials' | 'backups';
+
+const SETTINGS_TAB_ORDER: ReadonlyArray<SettingsTab> = ['general', 'credentials', 'backups'];
 
 export function SettingsView({
   workspace,
@@ -57,44 +60,50 @@ export function SettingsView({
         ]}
       />
 
-      {activeTab === 'backups' && (
-        <BackupRestoreTab
-          isAdmin={isAdmin}
-          refreshKey={refreshKey}
-          onNotify={onNotify}
-          onRefreshWorkspace={onRefreshWorkspace}
-          onGoToPatchStorage={onGoToPatchStorage}
-          onCreateSqliteBackup={async () => {
-            try {
-              const res = await api.createSqliteBackup();
-              await onRefreshWorkspace?.();
-              onNotify(`Created WAL-safe SQLite snapshot: ${res.backup.filename} (${Math.max(1, Math.round(res.backup.sizeBytes / 1024))} KB).`);
-            } catch (err) {
-              onNotify(err instanceof Error ? err.message : 'SQLite backup failed.', true);
-            }
-          }}
-        />
-      )}
+      <SwipeTabPanel
+        items={SETTINGS_TAB_ORDER}
+        active={activeTab}
+        onChange={setActiveTab}
+      >
+        {activeTab === 'backups' && (
+          <BackupRestoreTab
+            isAdmin={isAdmin}
+            refreshKey={refreshKey}
+            onNotify={onNotify}
+            onRefreshWorkspace={onRefreshWorkspace}
+            onGoToPatchStorage={onGoToPatchStorage}
+            onCreateSqliteBackup={async () => {
+              try {
+                const res = await api.createSqliteBackup();
+                await onRefreshWorkspace?.();
+                onNotify(`Created WAL-safe SQLite snapshot: ${res.backup.filename} (${Math.max(1, Math.round(res.backup.sizeBytes / 1024))} KB).`);
+              } catch (err) {
+                onNotify(err instanceof Error ? err.message : 'SQLite backup failed.', true);
+              }
+            }}
+          />
+        )}
 
-      {activeTab === 'general' && (
-        <GovernancePolicyTab
-          settings={settings}
-          isAdmin={isAdmin}
-          onSettingsChange={setSettings}
-          onSave={() => onUpdateSettings(settings)}
-          onOpenClearModal={() => setClearModalOpen(true)}
-        />
-      )}
+        {activeTab === 'general' && (
+          <GovernancePolicyTab
+            settings={settings}
+            isAdmin={isAdmin}
+            onSettingsChange={setSettings}
+            onSave={() => onUpdateSettings(settings)}
+            onOpenClearModal={() => setClearModalOpen(true)}
+          />
+        )}
 
-      {activeTab === 'credentials' && (
-        <CredentialsView
-          workspace={workspace}
-          isAdmin={isAdmin}
-          canOperate={canOperate}
-          onRefreshWorkspace={onRefreshWorkspace ?? (async () => {})}
-          onNotify={onNotify}
-        />
-      )}
+        {activeTab === 'credentials' && (
+          <CredentialsView
+            workspace={workspace}
+            isAdmin={isAdmin}
+            canOperate={canOperate}
+            onRefreshWorkspace={onRefreshWorkspace ?? (async () => {})}
+            onNotify={onNotify}
+          />
+        )}
+      </SwipeTabPanel>
 
       {clearModalOpen && (
         <ClearAllDatabaseModal
