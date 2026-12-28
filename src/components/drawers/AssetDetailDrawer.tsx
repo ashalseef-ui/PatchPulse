@@ -158,9 +158,6 @@ export function AssetDetailDrawer({
   if (!asset) return null;
 
   const connector = workspace.connectors.find((c) => c.id === asset.connectorId);
-  const boundCredential = asset.credentialRefId
-    ? workspace.credentialRefs.find((c) => c.id === asset.credentialRefId)
-    : undefined;
   const software = workspace.installedSoftware.filter((s) => s.assetId === asset.id);
   const pairs = workspace.assetUpdates.filter((au) => au.assetId === asset.id);
   const installedPatchCount = aggregateInstalledPatchesAndUpdates({
@@ -440,11 +437,9 @@ export function AssetDetailDrawer({
               softwareCount={software.length}
               missingCount={totalMissingCount}
               connector={connector}
-              boundCredential={boundCredential}
               canOperate={canOperate}
               existingGroups={existingGroups}
               existingSubGroups={existingSubGroups}
-              credentialRefs={workspace.credentialRefs}
               onUpdateAsset={onUpdateAsset}
             />
           )}

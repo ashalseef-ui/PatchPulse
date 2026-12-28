@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import {
+  doesAssetMatchCredential,
   getProtocolDefinition,
   hasRequiredSecretsForProtocol,
   type VaultedSecretPayload,
@@ -174,15 +175,10 @@ export function parseStoredVaultSecretPayload(
   return { rawSecret: trimmed };
 }
 
-export function resolveVaultedCredentialContext(
-  db: PatchPulseDatabase,
-  tenantId: string,
-  credentialRefId: string | null | undefined
-): VaultedCredentialContext | null {
-  const cred =
-    (credentialRefId ? db.credentialRefs.find((c) => c.id === credentialRefId) : null) ||
-    (!credentialRefId ? db.credentialRefs[0] : null);
-  if (!cred) return null;
+function buildVaultedContextForCred(
+  cred: CredentialRef,
+  tenantId: string
+): VaultedCredentialContext {
   const raw = getVaultSecret(cred.vaultKeyId, tenantId);
   const secrets = parseStoredVaultSecretPayload(raw);
   const reqCheck = hasRequiredSecretsForProtocol(cred.protocol, secrets, cred.snmpConfig);
@@ -191,6 +187,63 @@ export function resolveVaultedCredentialContext(
     secrets,
     hasSecret: reqCheck.ok,
   };
+}
+
+function isCredentialCategoryCompatibleWithAsset(
+  asset: Asset,
+  cred: CredentialRef
+): boolean {
+  if (doesAssetMatchCredential(asset, cred)) return true;
+  if (asset.assetType.startsWith('Windows') || asset.connectionMethod === 'AD / WinRM' || asset.connectionMethod === 'WMI / CIM') {
+    return cred.category === 'Windows / AD';
+  }
+  if (asset.assetType.startsWith('Linux') || asset.assetType.startsWith('macOS') || asset.connectionMethod === 'SSH') {
+    return cred.category === 'Linux / Unix';
+  }
+  if (asset.connectionMethod === 'SNMPv3') {
+    return cred.category === 'Network / SNMP';
+  }
+  if (asset.connectionMethod === 'Vendor REST API') {
+    return cred.category === 'API & Cloud';
+  }
+  return false;
+}
+
+export function resolveVaultedCredentialContext(
+  db: PatchPulseDatabase,
+  tenantId: string,
+  credentialRefId: string | null | undefined,
+  asset?: Asset | null
+): VaultedCredentialContext | null {
+  if (credentialRefId) {
+    const explicitCred = db.credentialRefs.find((c) => c.id === credentialRefId);
+    if (explicitCred) {
+      return buildVaultedContextForCred(explicitCred, tenantId);
+    }
+    if (!asset) return null;
+  }
+
+  if (db.credentialRefs.length === 0) return null;
+
+  if (asset) {
+    const contexts = db.credentialRefs.map((c) => buildVaultedContextForCred(c, tenantId));
+    const isHostCred = (ctx: VaultedCredentialContext) => ctx.cred.protocol !== 'AD / LDAP Bind';
+
+    return (
+      contexts.find((ctx) => ctx.hasSecret && isHostCred(ctx) && doesAssetMatchCredential(asset, ctx.cred)) ??
+      contexts.find((ctx) => ctx.hasSecret && isHostCred(ctx) && isCredentialCategoryCompatibleWithAsset(asset, ctx.cred)) ??
+      contexts.find((ctx) => ctx.hasSecret && doesAssetMatchCredential(asset, ctx.cred)) ??
+      contexts.find((ctx) => ctx.hasSecret && isCredentialCategoryCompatibleWithAsset(asset, ctx.cred)) ??
+      contexts.find((ctx) => isHostCred(ctx) && doesAssetMatchCredential(asset, ctx.cred)) ??
+      contexts.find((ctx) => isHostCred(ctx) && isCredentialCategoryCompatibleWithAsset(asset, ctx.cred)) ??
+      contexts.find((ctx) => doesAssetMatchCredential(asset, ctx.cred)) ??
+      contexts.find((ctx) => isCredentialCategoryCompatibleWithAsset(asset, ctx.cred)) ??
+      null
+    );
+  }
+
+  const contexts = db.credentialRefs.map((c) => buildVaultedContextForCred(c, tenantId));
+  return contexts.find((ctx) => ctx.hasSecret) ?? contexts[0] ?? null;
 }
 
 export function applyCredentialVerificationStatus(

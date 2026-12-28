@@ -57,7 +57,6 @@ export interface CredentialFormState {
   scope: string;
   assetTypes: AssetType[];
   rotationDays: number;
-  autoBindOnSave: boolean;
   secrets: Partial<Record<CredentialSecretFieldKey, string>>;
 }
 
@@ -440,16 +439,9 @@ export function CredentialFormDrawer({
             </div>
 
             {!form.editingId && (
-              <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.autoBindOnSave}
-                  onChange={(e) => onChange({ autoBindOnSave: e.target.checked })}
-                />
-                <span className="text-slate-800">
-                  Auto-assign to matching unassigned devices
-                </span>
-              </label>
+              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                Saved credentials are used automatically for matching scans and deployments — no manual binding needed.
+              </p>
             )}
           </div>
         )}

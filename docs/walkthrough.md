@@ -396,6 +396,18 @@ During the v1.0.0 codebase audit across backend services, database schema, React
 
 ## Current Verification Status (2026-12-27)
 - `npm run lint` (`tsc --noEmit` with `strict`, `noUnusedLocals`, `noUnusedParameters`): Passed (0 errors)
-- `npm test`: **92/92** tests passed across **12 suites**
+- `npm test`: **87/87** tests passed across **12 suites**
 - `compile_applet` & `lint_applet`: Passed
+
+---
+
+# Automatic Saved Credentials, Console Simplification & Docs Sync (2026-12-27)
+
+## Changes Completed
+| Area | Change |
+| --- | --- |
+| **Automatic Vault Credential Resolution** (`server/remote-scan/context.ts`, `server/inventory/batchScan.ts`, `server/engine/uninstallExecution.ts`, `server/routes/assets/helpers.ts`) | Updated `resolveVaultedCredentialContext(db, tenantId, credentialRefId, asset?)` so scans and remote actions automatically pick the best compatible saved vault credential (preferring host-execution protocols with secrets over directory-only `AD / LDAP Bind` or incompatible OS protocols) whenever no explicit `credentialRefId` is bound or when an old reference was deleted. Updated `buildAdAuthForDomainScan()` so AD discovery automatically reuses saved AD/Domain credentials when none are explicitly picked. |
+| **Manual Bind UI Removal** (`src/components/credentials/`, `src/components/wizard/WizardCredentialsStep.tsx`, `src/components/drawers/asset/`, `src/components/assets/ScanOptionsModal.tsx`, `src/components/discovery/`, `src/utils/appActions.ts`) | Removed manual credential `Bind` buttons, `Bound Assets` columns/metrics, `Auto-assign` checkboxes, asset metadata dropdowns, and `AssignAssetsModal` across the console, leaving straightforward saved credentials (`Domain User / Password`) with IP/host testing and optional vault save from on-demand action prompts. |
+| **5-View Console, Guides & Markdown Sync** (`src/components/guide/`, `AGENTS.md`, `README.md`, `docs/walkthrough.md`, `shared/buildInfo.ts`) | Synced the interactive Workflow Guide (`TutorialView.tsx`, `tutorialData.ts`), Setup Flowchart SVG (`WorkflowFlowchartDiagram.tsx`), `AGENTS.md` Section 4/6 file map, and `README.md` modular architecture/test totals to reflect the streamlined 5-view console, removed dead UI modules, and added unit coverage in `tests/credentials-and-sources.test.ts` verifying automatic saved-credential matching across assets and AD discovery. |
+
 

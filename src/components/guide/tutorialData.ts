@@ -34,13 +34,13 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     term: 'Asset',
     category: 'Inventory & Discovery',
     summary: 'Any managed endpoint, server, VM, or network appliance registered in your inventory.',
-    details: 'Each asset stores hardware specs, OS/firmware version, site, environment (Production, Staging, Lab, Corporate), criticality, connection method, and its bound credential profile.',
+    details: 'Each asset stores hardware specs, OS/firmware version, site, environment (Production, Staging, Lab, Corporate), criticality, and connection method. Compatible saved vault credentials apply automatically during scans and rollouts.',
   },
   {
     term: 'Domain User / Password & Vaulted Credentials',
     category: 'Inventory & Discovery',
-    summary: 'AES-256-GCM encrypted login profiles used to authenticate scans and remote patching.',
-    details: 'Use Domain User / Password for straightforward Windows/AD accounts, WinRM / Kerberos or SSH Ed25519 for hardened fleet automation, or SNMPv3 / Vendor API Token for network hardware and cloud services. Secrets stay encrypted inside SQLite with separated master keys (supporting atomic key rotation) and are never exposed to the browser.',
+    summary: 'AES-256-GCM encrypted login profiles applied automatically to matching scans and remote patching.',
+    details: 'Save Domain User / Password or other vaulted credentials once and PatchPulse automatically uses matching saved profiles across endpoints and AD discovery—no manual binding required. Secrets stay encrypted inside SQLite with separated master keys (supporting atomic key rotation) and are never exposed to the browser.',
   },
   {
     term: 'Domain Scan vs. CIDR Scan',
@@ -142,29 +142,29 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
 
 export function buildTutorialSteps(
   workspace: WorkspacePayload,
-  counts: { boundAssetsCount: number; scannedAssetsCount: number; pendingPairsCount: number; applicablePairsCount: number }
+  counts: { scannedAssetsCount: number; pendingPairsCount: number; applicablePairsCount: number }
 ): TutorialStep[] {
-  const { boundAssetsCount, scannedAssetsCount, pendingPairsCount, applicablePairsCount } = counts;
+  const { scannedAssetsCount, pendingPairsCount, applicablePairsCount } = counts;
   return [
     {
       id: 'credentials',
       number: 1,
-      title: 'Create & Bind Credentials',
+      title: 'Save Vault Credentials',
       shortTitle: 'Credentials',
       Icon: KeyRound,
-      definition: 'A Credential Profile stores encrypted Domain User / Password access details inside PatchPulse’s central SQLite database using AES-256-GCM encryption (with master encryption keys stored separately) so scans can query Windows devices securely.',
-      whyItMatters: 'Without a credential bound to an asset or AD scan, PatchPulse can only check basic TCP port reachability. Credentials let it authenticate to read OS build numbers, installed applications, and patch history.',
+      definition: 'A Credential Profile stores encrypted Domain User / Password access details inside PatchPulse’s central SQLite database using AES-256-GCM encryption (with master encryption keys stored separately) and automatically applies to matching scans and rollouts.',
+      whyItMatters: 'Without saved credentials, PatchPulse can only check basic TCP port reachability. Saved credentials automatically authenticate scans and Active Directory discovery with zero manual device binding.',
       steps: [
         { action: 'Open Settings → Credentials → New Credential', detail: 'New profiles use "Domain User / Password" for Windows PCs, servers, and Active Directory scans. Until a credential is saved, scans stay blocked (CREDENTIALS_REQUIRED) with a compact "Creds pending" link tucked in the sidebar/header that returns you to your scan view once saved.' },
         { action: 'Enter identity details & secret', detail: 'Provide Username, Domain / Realm (if applicable), and Password, then click "Save Credential".' },
-        { action: 'Bind to compatible assets (or select in Domain Scan)', detail: 'Click "Bind" on the credential row (or enable "Auto-assign to matching unassigned devices") to attach the profile to your Windows assets.' },
+        { action: 'Test & apply automatically', detail: 'Use "Test" against any host or IP to verify WinRM/SMB/AD login. Saved credentials apply automatically across compatible endpoints and AD scans—no manual binding step needed.' },
       ],
       keyOutputs: [
         'Encrypted secret stored server-side (never exposed back to the browser)',
-        'Ready for Asset Discovery scans and Active Directory Domain Scans',
+        'Automatically available for device scans, AD Discovery, and change actions',
       ],
       completed: workspace.credentialRefs.length > 0,
-      statusSummary: workspace.credentialRefs.length > 0 ? `${workspace.credentialRefs.length} profile(s) · ${boundAssetsCount} asset(s) bound` : 'No credential profiles created yet',
+      statusSummary: workspace.credentialRefs.length > 0 ? `${workspace.credentialRefs.length} saved profile(s) · applied automatically` : 'No credential profiles created yet',
       actions: [{ label: 'Go to Credentials', view: 'credentials', primary: true }],
     },
     {
@@ -178,10 +178,10 @@ export function buildTutorialSteps(
       steps: [
         { action: 'Open Startup Wizard or Endpoints → CIDR / Domain Scan', detail: 'When no endpoints exist yet, Endpoints shows a "Discover Assets" button straight into discovery. In the 3-step Startup Wizard, add manual devices by IP or endpoint name (comma-separated supported), run a full-range CIDR sweep, or jump to AD Domain Scan—with live progress %, counts, and a Stop button. Discovery is optional: click Finish Setup anytime (even with zero devices found) to go straight to Endpoints.' },
         { action: 'Run the scan (optionally auto-add new devices)', detail: 'Click "Run CIDR Scan" to preview discovered computers with live progress on screen and choose which to import — or check "Auto-add new devices" to enroll newly found Windows hosts directly into Endpoints. Every scan runs only when triggered on screen.' },
-        { action: 'Import selected hosts to Endpoints (without extra scan)', detail: 'In Domain/CIDR Scan, select endpoints and click "Import Selected" to enroll them with the selected credential and mark reachability/login status — without starting extra automatic scans.' },
+        { action: 'Import selected hosts to Endpoints (without extra scan)', detail: 'In Domain/CIDR Scan, select endpoints and click "Import Selected" to enroll them with reachability and login status recorded cleanly — without starting extra automatic scans.' },
       ],
       keyOutputs: [
-        'Devices appear in Endpoints with the selected or default vaulted credential bound',
+        'Devices appear in Endpoints ready to scan using your saved vault credentials automatically',
         'Unreachable devices or failed logins are flagged immediately for review',
       ],
       completed: workspace.assets.length > 0,

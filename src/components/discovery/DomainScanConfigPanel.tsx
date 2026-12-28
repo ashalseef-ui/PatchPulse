@@ -178,7 +178,7 @@ export function DomainScanConfigPanel(p: DomainScanConfigPanelProps) {
                 onChange={(e) => p.onSelectAdCred(e.target.value)}
                 className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
               >
-                <option value="">None — manual bind or Windows session</option>
+                <option value="">Auto — use saved credential (or Windows session)</option>
                 {p.adCredentials.map((cred) => (
                   <option key={cred.id} value={cred.id}>
                     {cred.name} ({cred.protocol}
@@ -220,20 +220,20 @@ export function DomainScanConfigPanel(p: DomainScanConfigPanelProps) {
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2 pt-1">
               <div className="md:col-span-5">
                 <label className="block text-[10px] font-medium text-slate-600 mb-0.5">
-                  Ephemeral Bind Username (optional)
+                  One-time AD Username (optional)
                 </label>
                 <input
                   type="text"
                   autoComplete="off"
                   value={p.bindUsername}
                   onChange={(e) => p.onBindUsernameChange(e.target.value)}
-                  placeholder="CORP\readonly-svc (blank = current user)"
+                  placeholder="CORP\readonly-svc (blank = auto/current user)"
                   className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-mono"
                 />
               </div>
               <div className="md:col-span-7">
                 <label className="block text-[10px] font-medium text-slate-600 mb-0.5">
-                  Ephemeral Bind Password (memory only, never saved)
+                  One-time AD Password (memory only, never saved)
                 </label>
                 <input
                   type="password"
@@ -250,7 +250,7 @@ export function DomainScanConfigPanel(p: DomainScanConfigPanelProps) {
       ) : (
         <div className="space-y-2">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
-            <div className="md:col-span-4">
+            <div className="md:col-span-6">
               <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
                 IPv4 CIDRs / Ranges
               </label>
@@ -263,7 +263,7 @@ export function DomainScanConfigPanel(p: DomainScanConfigPanelProps) {
               />
             </div>
 
-            <div className="md:col-span-3">
+            <div className="md:col-span-4">
               <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
                 TCP Ports
               </label>
@@ -274,27 +274,6 @@ export function DomainScanConfigPanel(p: DomainScanConfigPanelProps) {
                 placeholder={DEFAULT_PORTS_TEXT}
                 className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-mono"
               />
-            </div>
-
-            <div className="md:col-span-3">
-              <label className="text-[11px] font-medium text-slate-700 mb-0.5 flex items-center gap-1">
-                <KeyRound className="w-3 h-3 text-blue-700 shrink-0" />
-                <span>Assign Credential on Import</span>
-              </label>
-              <select
-                aria-label="Credential to assign on CIDR import"
-                value={p.adCredentialRefId}
-                onChange={(e) => p.onSelectAdCred(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              >
-                <option value="">None (leave unassigned)</option>
-                {p.adCredentials.map((cred) => (
-                  <option key={cred.id} value={cred.id}>
-                    {cred.name} ({cred.protocol}
-                    {cred.secretPresent === false ? ' · Missing Secret' : ''})
-                  </option>
-                ))}
-              </select>
             </div>
 
             <div className="md:col-span-2">

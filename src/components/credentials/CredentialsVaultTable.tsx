@@ -1,6 +1,5 @@
 import {
   Edit3,
-  Link2,
   Plus,
   RefreshCw,
   ShieldAlert,
@@ -11,14 +10,13 @@ import {
   computeCredentialRotationHealth,
   getProtocolDefinition,
 } from '../../../shared/credentials.ts';
-import type { Asset, CredentialRef } from '../../../shared/types/index.ts';
+import type { CredentialRef } from '../../../shared/types/index.ts';
 import { formatShortDate, StatusBadge } from '../ui/StatusBadge.tsx';
 
 export interface EnrichedCredentialRow {
   cred: CredentialRef;
   def: ReturnType<typeof getProtocolDefinition>;
   rotation: ReturnType<typeof computeCredentialRotationHealth>;
-  boundAssets: Asset[];
 }
 
 function getRotationTone(status: ReturnType<typeof computeCredentialRotationHealth>['status']) {
@@ -37,7 +35,6 @@ export function CredentialsVaultTable({
   onSetConfirmDeleteId,
   onCreateFirst,
   onTest,
-  onAssign,
   onRotate,
   onEdit,
   onDelete,
@@ -50,7 +47,6 @@ export function CredentialsVaultTable({
   onSetConfirmDeleteId: (id: string | null) => void;
   onCreateFirst: () => void;
   onTest: (cred: CredentialRef) => void;
-  onAssign: (cred: CredentialRef) => void;
   onRotate: (cred: CredentialRef) => void;
   onEdit: (cred: CredentialRef) => void;
   onDelete: (cred: CredentialRef) => Promise<void>;
@@ -64,7 +60,6 @@ export function CredentialsVaultTable({
               <th scope="col" className="px-3.5 py-2.5 font-semibold">Profile &amp; Scope</th>
               <th scope="col" className="px-3.5 py-2.5 font-semibold">Protocol &amp; Port</th>
               <th scope="col" className="px-3.5 py-2.5 font-semibold">Identity &amp; Elevation</th>
-              <th scope="col" className="px-3.5 py-2.5 font-semibold">Bound Assets</th>
               <th scope="col" className="px-3.5 py-2.5 font-semibold">Rotation &amp; Verification</th>
               <th scope="col" className="px-3.5 py-2.5 font-semibold text-right">Actions</th>
             </tr>
@@ -72,7 +67,7 @@ export function CredentialsVaultTable({
           <tbody className="divide-y divide-slate-200">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center space-y-2">
+                <td colSpan={5} className="px-4 py-10 text-center space-y-2">
                   <div className="text-sm font-semibold text-slate-800">
                     {totalCredentialCount === 0
                       ? 'No credential profiles stored in the vault yet'
@@ -96,7 +91,7 @@ export function CredentialsVaultTable({
                 </td>
               </tr>
             ) : (
-              rows.map(({ cred, def, rotation, boundAssets }) => {
+              rows.map(({ cred, def, rotation }) => {
                 const port =
                   cred.port ?? (cred.useTls && def.tlsPort ? def.tlsPort : def.defaultPort);
                 const isDeleting = confirmDeleteId === cred.id;
@@ -143,24 +138,6 @@ export function CredentialsVaultTable({
                       {cred.endpointUrl && (
                         <div className="font-mono text-[10px] text-slate-400 truncate max-w-[200px] mt-0.5">
                           {cred.endpointUrl}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-3.5 py-3 align-top whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onAssign(cred)}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 hover:underline tabular-nums"
-                      >
-                        <Link2 className="w-3.5 h-3.5" />
-                        <span>{boundAssets.length} asset(s)</span>
-                      </button>
-                      {cred.targetAssetTypes && cred.targetAssetTypes.length > 0 && (
-                        <div className="text-[10px] text-slate-400 mt-0.5 max-w-[160px] truncate">
-                          {cred.targetAssetTypes.slice(0, 2).join(', ')}
-                          {cred.targetAssetTypes.length > 2
-                            ? ` +${cred.targetAssetTypes.length - 2}`
-                            : ''}
                         </div>
                       )}
                     </td>
@@ -215,25 +192,15 @@ export function CredentialsVaultTable({
                       ) : (
                         <div className="inline-flex items-center gap-1">
                           {canOperate && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => onTest(cred)}
-                                title="Verify vault integrity & test protocol connectivity"
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50 text-[11px] font-medium"
-                              >
-                                <ShieldCheck className="w-3 h-3" />
-                                <span>Test</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onAssign(cred)}
-                                title="Assign credential to assets"
-                                className="px-2 py-1 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-medium"
-                              >
-                                Bind
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              onClick={() => onTest(cred)}
+                              title="Verify vault integrity & test protocol connectivity"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50 text-[11px] font-medium"
+                            >
+                              <ShieldCheck className="w-3 h-3" />
+                              <span>Test</span>
+                            </button>
                           )}
                           {isAdmin && (
                             <>

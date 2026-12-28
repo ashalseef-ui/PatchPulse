@@ -62,7 +62,7 @@ export function WorkflowFlowchartDiagram() {
           PatchPulse v1.0.0 — Setup &amp; Execution Flowchart
         </text>
         <text x="32" y="52" fontSize="11.5" fill="#64748b" fontFamily="Inter, system-ui, sans-serif">
-          Onboarding wizard, 6-view console, non-modifying scanning, on-demand credential popup, unified Logs &amp; Audit, and verified persistence
+          Onboarding wizard, 5-view console, non-modifying scanning, on-demand credential popup, unified Logs &amp; Audit, and verified persistence
         </text>
 
         {/* === ROW 1: START -> CHECK === */}
@@ -206,7 +206,7 @@ export function WorkflowFlowchartDiagram() {
           • Scan Device · CIDR Sweep · AD Discovery
         </text>
         <text x="48" y="492" fontSize="9.8" fill="#047857" fontWeight="600">
-          Uses bound vault credential (or host login) automatically
+          Uses saved vault credential (or host login) automatically
         </text>
 
         {/* Right branch: Mutating Changes */}
@@ -270,13 +270,13 @@ export function WorkflowFlowchartDiagram() {
 
         <rect x="48" y="562" width="190" height="58" rx="6" fill="#ffffff" stroke="#93c5fd" strokeWidth="1.2" />
         <text x="58" y="580" fontSize="10.2" fontWeight="700" fill="#1e3a8a">1. Vaulted Credential</text>
-        <text x="58" y="595" fontSize="9.3" fill="#475569">Pre-selects bound profile;</text>
+        <text x="58" y="595" fontSize="9.3" fill="#475569">Pre-selects saved profile;</text>
         <text x="58" y="608" fontSize="9.3" fill="#475569">supports per-run override</text>
 
         <rect x="252" y="562" width="198" height="58" rx="6" fill="#ffffff" stroke="#93c5fd" strokeWidth="1.2" />
         <text x="262" y="580" fontSize="10.2" fontWeight="700" fill="#1e3a8a">2. One-Time Login</text>
         <text x="262" y="595" fontSize="9.3" fill="#475569">Memory only; Admins may</text>
-        <text x="262" y="608" fontSize="9.3" fill="#475569">check &quot;Save to Vault &amp; bind&quot;</text>
+        <text x="262" y="608" fontSize="9.3" fill="#475569">check &quot;Save to Credential Vault&quot;</text>
 
         <rect x="464" y="562" width="184" height="58" rx="6" fill="#ffffff" stroke="#93c5fd" strokeWidth="1.2" />
         <text x="474" y="580" fontSize="10.2" fontWeight="700" fill="#1e3a8a">3. Current Session</text>

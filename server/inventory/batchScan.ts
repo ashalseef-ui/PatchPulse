@@ -290,9 +290,9 @@ export async function runInventoryScanForTargets(
       }
 
       const ctx = overrideCredId
-        ? resolveVaultedCredentialContext(db, tenantId, overrideCredId)
+        ? resolveVaultedCredentialContext(db, tenantId, overrideCredId, asset)
         : ephemeralDomainCtx ??
-          resolveVaultedCredentialContext(db, tenantId, asset.credentialRefId);
+          resolveVaultedCredentialContext(db, tenantId, asset.credentialRefId, asset);
       const isWin = isWindowsAssetForAgentlessScan(asset);
 
       // On Windows pending_updates scans, go straight to runWindowsPendingUpdatesScan

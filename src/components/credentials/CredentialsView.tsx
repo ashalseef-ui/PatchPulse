@@ -2,14 +2,12 @@ import { Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   computeCredentialRotationHealth,
-  doesAssetMatchCredential,
   getProtocolDefinition,
   type VaultedSecretPayload,
 } from '../../../shared/credentials.ts';
 import type { CredentialProtocol, CredentialRef } from '../../../shared/types/index.ts';
 import { api, type WorkspacePayload } from '../../api.ts';
 import {
-  AssignAssetsModal,
   RotateCredentialModal,
   TestCredentialModal,
 } from './CredentialActionModals.tsx';
@@ -22,7 +20,7 @@ import {
   type EnrichedCredentialRow,
 } from './CredentialsVaultTable.tsx';
 
-type RotationFilter = 'all' | 'healthy' | 'attention' | 'legacy' | 'unassigned';
+type RotationFilter = 'all' | 'healthy' | 'attention' | 'legacy';
 
 const DEFAULT_FORM_STATE: CredentialFormState = {
   editingId: null,
@@ -45,7 +43,6 @@ const DEFAULT_FORM_STATE: CredentialFormState = {
   scope: 'Assigned Fleet Assets',
   assetTypes: ['Windows Server', 'Windows Desktop'],
   rotationDays: 90,
-  autoBindOnSave: false,
   secrets: {},
 };
 
@@ -69,19 +66,7 @@ export function CredentialsView({
   const [form, setForm] = useState<CredentialFormState>(DEFAULT_FORM_STATE);
   const [rotateTarget, setRotateTarget] = useState<CredentialRef | null>(null);
   const [testTarget, setTestTarget] = useState<CredentialRef | null>(null);
-  const [assignTarget, setAssignTarget] = useState<CredentialRef | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-
-  const boundAssetsByCredId = useMemo(() => {
-    const map = new Map<string, typeof workspace.assets>();
-    for (const a of workspace.assets) {
-      if (!a.credentialRefId) continue;
-      const list = map.get(a.credentialRefId) ?? [];
-      list.push(a);
-      map.set(a.credentialRefId, list);
-    }
-    return map;
-  }, [workspace.assets]);
 
   const enrichedCreds = useMemo<EnrichedCredentialRow[]>(
     () =>
@@ -89,16 +74,12 @@ export function CredentialsView({
         cred,
         def: getProtocolDefinition(cred.protocol),
         rotation: computeCredentialRotationHealth(cred),
-        boundAssets: boundAssetsByCredId.get(cred.id) ?? [],
       })),
-    [workspace.credentialRefs, boundAssetsByCredId]
+    [workspace.credentialRefs]
   );
 
   const metrics = useMemo(() => {
     const totalProfiles = enrichedCreds.length;
-    const totalBoundAssets = workspace.assets.filter((a) => Boolean(a.credentialRefId)).length;
-    const totalAssets = workspace.assets.length;
-    const coveragePct = totalAssets > 0 ? Math.round((totalBoundAssets / totalAssets) * 100) : 0;
 
     let attentionCount = 0;
     let legacyCount = 0;
@@ -112,17 +93,14 @@ export function CredentialsView({
 
     return {
       totalProfiles,
-      totalBoundAssets,
-      totalAssets,
-      coveragePct,
       attentionCount,
       legacyCount,
     };
-  }, [enrichedCreds, workspace.assets]);
+  }, [enrichedCreds]);
 
   const filteredCreds = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return enrichedCreds.filter(({ cred, def, rotation, boundAssets }) => {
+    return enrichedCreds.filter(({ cred, def, rotation }) => {
       if (rotationFilter === 'healthy' && rotation.status !== 'Current' && rotation.status !== 'Manual') {
         return false;
       }
@@ -135,7 +113,6 @@ export function CredentialsView({
         return false;
       }
       if (rotationFilter === 'legacy' && def.securityPosture !== 'Legacy') return false;
-      if (rotationFilter === 'unassigned' && boundAssets.length > 0) return false;
       if (!q) return true;
       return (
         cred.name.toLowerCase().includes(q) ||
@@ -183,7 +160,6 @@ export function CredentialsView({
       scope: cr.scope,
       assetTypes: cr.targetAssetTypes || [...def.compatibleAssetTypes],
       rotationDays: cr.rotationIntervalDays ?? 90,
-      autoBindOnSave: false,
       secrets: {},
     });
     setFormOpen(true);
@@ -228,29 +204,11 @@ export function CredentialsView({
           const val = form.secrets[field.key]?.trim();
           if (val) cleanSecrets[field.key] = val;
         }
-        const bindAssetIds = form.autoBindOnSave
-          ? workspace.assets
-              .filter(
-                (a) =>
-                  !a.credentialRefId &&
-                  doesAssetMatchCredential(a, {
-                    protocol: form.protocol,
-                    targetAssetTypes: form.assetTypes,
-                    scope: form.scope,
-                  })
-              )
-              .map((a) => a.id)
-          : undefined;
         await api.createCredentialRef({
           ...metadataPayload,
           secrets: cleanSecrets,
-          bindAssetIds,
         });
-        onNotify(
-          bindAssetIds && bindAssetIds.length > 0
-            ? `Stored encrypted "${form.name.trim()}" in AES-256-GCM vault and bound ${bindAssetIds.length} matching asset(s).`
-            : `Stored encrypted "${form.name.trim()}" in server-side AES-256-GCM vault.`
-        );
+        onNotify(`Stored encrypted "${form.name.trim()}" in server-side AES-256-GCM vault.`);
       }
       setForm((prev) => ({ ...prev, secrets: {}, savingForm: false }));
       setFormOpen(false);
@@ -263,12 +221,10 @@ export function CredentialsView({
 
   const handleDeleteCredential = async (cred: CredentialRef) => {
     try {
-      const res = await api.deleteCredentialRef(cred.id);
+      await api.deleteCredentialRef(cred.id);
       setConfirmDeleteId(null);
       await onRefreshWorkspace();
-      onNotify(
-        `Deleted credential "${cred.name}"${res.clearedAssets ? ` and unlinked ${res.clearedAssets} asset(s)` : ''}.`
-      );
+      onNotify(`Deleted credential "${cred.name}".`);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Delete failed', true);
     }
@@ -282,9 +238,7 @@ export function CredentialsView({
             <strong className="font-semibold text-slate-900">{metrics.totalProfiles}</strong> profile{metrics.totalProfiles === 1 ? '' : 's'}
           </span>
           <span aria-hidden="true" className="text-slate-300">·</span>
-          <span>
-            {metrics.totalBoundAssets}/{metrics.totalAssets} assets assigned ({metrics.coveragePct}%)
-          </span>
+          <span>Saved credentials apply automatically across scans &amp; rollouts</span>
           {metrics.attentionCount > 0 && (
             <>
               <span aria-hidden="true" className="text-slate-300">·</span>
@@ -322,7 +276,6 @@ export function CredentialsView({
                     { id: 'healthy', label: 'Current' },
                     { id: 'attention', label: 'Rotation Due' },
                     { id: 'legacy', label: 'Legacy' },
-                    { id: 'unassigned', label: 'Unassigned' },
                   ] as const
                 ).map((opt) => (
                   <button
@@ -363,7 +316,6 @@ export function CredentialsView({
           onSetConfirmDeleteId={setConfirmDeleteId}
           onCreateFirst={() => openCreateForm()}
           onTest={setTestTarget}
-          onAssign={setAssignTarget}
           onRotate={setRotateTarget}
           onEdit={openEditForm}
           onDelete={handleDeleteCredential}
@@ -393,7 +345,6 @@ export function CredentialsView({
 
       {testTarget && (() => {
         const def = getProtocolDefinition(testTarget.protocol);
-        const bound = boundAssetsByCredId.get(testTarget.id) ?? [];
         const initPort = String(
           testTarget.port ?? (testTarget.useTls && def.tlsPort ? def.tlsPort : def.defaultPort)
         );
@@ -401,26 +352,13 @@ export function CredentialsView({
           <TestCredentialModal
             target={testTarget}
             assets={workspace.assets}
-            initialAssetId={bound[0]?.id || ''}
+            initialAssetId={workspace.assets[0]?.id || ''}
             initialPort={initPort}
             onClose={() => setTestTarget(null)}
             onRefreshWorkspace={onRefreshWorkspace}
           />
         );
       })()}
-
-      {assignTarget && (
-        <AssignAssetsModal
-          target={assignTarget}
-          workspace={workspace}
-          initialSelectedIds={
-            new Set((boundAssetsByCredId.get(assignTarget.id) ?? []).map((a) => a.id))
-          }
-          onClose={() => setAssignTarget(null)}
-          onRefreshWorkspace={onRefreshWorkspace}
-          onNotify={onNotify}
-        />
-      )}
     </div>
   );
 }

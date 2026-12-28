@@ -6,7 +6,7 @@ Enterprise patch governance, asset inventory, vulnerability compliance reporting
 
 ## Core Capabilities
 
-- **Asset Inventory & Selected-Only Scanning (No Login Prompts)**: Cross-platform read-only host hardware, BIOS, driver, hotfix, and installed software collection (`server/inventory/`, `server/remote-scan/`) alongside Active Directory LDAP/ADSI and CIDR/TCP-port network discovery (`server/domain-scan/`). Online update checking, downloads, and patching target **OS updates and patches only** (BIOS/firmware, hardware drivers, and third-party software updates are disabled; manual uninstall remains available). Importing discovered hosts enrolls assets and marks unreachable/failed logins without automatic post-import scans, and all endpoint scans require explicit device selection.
+- **Asset Inventory & Selected-Only Scanning (Automatic Saved Credentials)**: Cross-platform read-only host hardware, BIOS, driver, hotfix, and installed software collection (`server/inventory/`, `server/remote-scan/`) alongside Active Directory LDAP/ADSI and CIDR/TCP-port network discovery (`server/domain-scan/`). Saved Credential Vault profiles apply automatically across compatible device scans, AD discovery, and remote actions without manual binding. Online update checking, downloads, and patching target **OS updates and patches only** (BIOS/firmware, hardware drivers, and third-party software updates are disabled; manual uninstall remains available). Importing discovered hosts enrolls assets and marks unreachable/failed logins without automatic post-import scans, and all endpoint scans require explicit device selection.
 - **Windows Server 2008 R2+ & Modern Endpoint Support**: PowerShell probes combine `Get-CimInstance` with automatic `Get-WmiObject` fallback, guarded `Get-AppxPackage` enumeration, OS-only Windows Update COM (`Type='Software'`) and hotfix queries, and WinRM/MSI remote execution (`server/inventory/windowsScripts.ts`, `server/remote-scan/windowsUninstall.ts`).
 - **Threat-Intelligence Feed Synchronization (OS Advisories Only)**: Correlates pull-only OS advisories from CISA KEV, Microsoft MSRC CVRF, FIRST EPSS, and NIST NVD CVSS (`server/feeds/`, `shared/update-sources/`) against detected operating system versions and hotfixes (`server/adapters/`).
 - **Pre-Deploy Impact Estimator, Pre-Patch Safeguards & Post-Patch Reboot Orchestration**: Calculates fleet transfer size, reboot waves, duration, low-disk/prereq warnings, and approval tier prior to scheduling (`shared/patchImpact.ts`), supports Windows System Restore checkpoints (`Checkpoint-Computer`) before OS patch deployments (`server/engine/preInstallChecks.ts`), and orchestrates `Staggered`, `Immediate`, or `VerifyOnly` post-patch reboots (`server/engine/rebootOrchestration.ts`) alongside maintenance windows, dual-approver controls, and rollback tracking (`server/engine/`, `server/routes/deployments/`).
@@ -27,31 +27,28 @@ Enterprise patch governance, asset inventory, vulnerability compliance reporting
 │   ├── inventory/         `index.ts` + OS-specific hardware/software PowerShell/POSIX collectors & batch inventory scanner
 │   ├── logging-audit/     `index.ts` + activity tracker, SHA-256 hash-chained audit service, redaction, remote PC logs, daily JSONL system logs
 │   ├── patch-repo/        `index.ts` + tenant-confined path validation, repository manifest/scanning, resumable `.part` downloader, Windows catalog downloader & collector
-│   ├── remote-scan/       `index.ts` + WinRM/SSH/SNMP inventory, pending update & uninstall runners
-│   ├── routes/            REST API routers (`admin/`, `assets/`, `credentials/`, `deployments/`, plus focused single-file routers including `logsAudit.ts`)
+│   ├── remote-scan/       `index.ts` + WinRM/SSH/SNMP inventory, automatic vault credential matching, pending update, deploy & uninstall runners
+│   ├── routes/            REST API routers (`admin/`, `assets/`, `credentials/`, `deployments/`, plus `backups.ts`, `connector.ts`, `logsAudit.ts`, `patchRepo.ts`, `updates.ts`, `workspace.ts`)
 │   ├── security/          SQLite-backed rate-limit/upload guards, auth/RBAC middleware, AES-256-GCM credential vault & key rotation, SSRF-hardened HTTPS/OIDC validator
-│   ├── services/          Modular `.ppbackup` engine (`backup/`), webhook alerts, Excel workbook exporter, standalone agent script builder, Wake-on-LAN
+│   ├── services/          Modular `.ppbackup` engine (`backup/`), standalone agent script builder, Wake-on-LAN
 │   └── storage/           `index.ts` + store/seed/types + `sqlite/` (`db.ts`, `schema.ts`, codecs)
-├── src/                   React + Tailwind CSS frontend
+├── src/                   React + Tailwind CSS frontend (focused 5-view console)
 │   ├── hooks/             Shared React hooks (`useDialogA11y`, `usePatchDownloadProgress`)
-│   ├── theme/             9 curated visual presets (3 core + 6 concept styles), 4 layout shells, accent/density/radius tokens
-│   ├── utils/             API actions, live activity polling/progress, dashboard analytics, Excel/PDF exports, asset grouping
+│   ├── utils/             API actions, live activity polling/progress, patch collection helpers, downloads, asset grouping & management
 │   └── components/        Organized cleanly by domain:
-│       ├── assets/        Fleet table, bulk actions, scan-scope picker, CSV import, MSI/software & installed patches tabs
-│       ├── auth/          Authentication gate
-│       ├── credentials/   8-protocol vault table, drawers, on-demand action modal
-│       ├── dashboard/     Executive header, KPIs, charts, remediation queue, live activity, and `layouts/` overview variants
+│       ├── assets/        Endpoints table, selected-only scan picker, CSV import, read-only software & installed patches tabs
+│       ├── credentials/   Automatic saved credential vault table, drawers, host/IP test & on-demand change prompt
+│       ├── dashboard/     Shared chart, missing-updates banner, and live activity strip widgets
 │       ├── deployments/   Deployment readiness panel, jobs table, schedule modal
 │       ├── discovery/     AD / CIDR network scanner UI & controller hook (max 64 parallel workers)
 │       ├── drawers/       Device, update, and deployment slide-over drawers + `asset/` tab modules
 │       ├── guide/         Interactive workflow tutorial & setup flowchart diagram
-│       ├── layout/        Console sidebar, top command header, theme quick switcher & floating dock
+│       ├── layout/        Console sidebar, top command header, main content router & drawer/modal host
 │       ├── logs-audit/    Unified SHA-256 audit trail, system activity logs & remote PC log browser
-│       ├── modals/        Global search (`Ctrl/Cmd+K`), download confirmation, alerts drawer, exclusion modal
-│       ├── reports/       Compliance/audit exports & filter panels
-│       ├── settings/      Appearance, governance policy, alerting, connectors & SSO settings
-│       ├── ui/            Shared UI primitives (badges, modal shell, tabs, error boundary)
-│       ├── updates/       Missing & priority queues, install sequence, patch storage, sources, compliance
+│       ├── modals/        Download confirmation & exclusion modals
+│       ├── settings/      Policy & safety, credentials, and encrypted backup/restore settings
+│       ├── ui/            Shared UI primitives (logo, badges, modal shell, tabs, error boundary)
+│       ├── updates/       Missing & priority queues, install sequence, patch storage, sources, compliance matrix
 │       └── wizard/        3-step startup setup wizard (Organization → Credentials → Discovery)
 ├── connector/             Outbound-only on-premises relay & standalone scanner
 ├── docs/                  Extended project walkthrough & release notes (`walkthrough.md`)
@@ -70,7 +67,7 @@ Enterprise patch governance, asset inventory, vulnerability compliance reporting
 
 ## Quick Start
 
-1. Install dependencies (Node.js **26 LTS** or newer is required and pinned via `.nvmrc`, `.node-version`, and `package.json`; on Windows Server, `install.bat` auto-elevates safely, downloads/SHA-256 verifies the latest Node.js 26 LTS installer, removes older MSI-installed Node.js versions below 26, warns about any extra manual/nvm binaries, opens TCP `3000`, builds the production bundle, and registers/starts the native `PatchPulse` Windows Service via `scripts/windows-service.ps1` + `service-control.bat`; keep installs aligned with `bun.lock` / Bun or your chosen single package manager):
+1. Install dependencies (Node.js **22+** is required in `package.json`; on Windows Server, `install.bat` auto-elevates safely, downloads/SHA-256 verifies the Node.js installer, opens TCP `3000`, builds the production bundle, and registers/starts the native `PatchPulse` Windows Service via `scripts/windows-service.ps1` + `service-control.bat`):
    ```bash
    bun install   # or npm install
    ```
@@ -94,7 +91,7 @@ See `.env.example` for supported configuration variables. All runtime applicatio
 
 ## Verification & Testing
 
-- Run all 12 domain test files (12 suites, 92 unit, theme, SQLite vault/rotation, crash-failsafe recovery, backup/restore, real-payload, and HTTP security integration tests):
+- Run all 12 domain test files (12 suites, 87 unit, SQLite vault/rotation, crash-failsafe recovery, backup/restore, real-payload, automatic credential matching, and HTTP security integration tests):
   ```bash
   npm test
   ```

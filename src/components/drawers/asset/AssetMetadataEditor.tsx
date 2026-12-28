@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
-import type { Asset, CredentialRef, Criticality, EnvironmentType } from '../../../../shared/types/index.ts';
+import type { Asset, Criticality, EnvironmentType } from '../../../../shared/types/index.ts';
 
 export function AssetMetadataEditor({
   asset,
   existingGroups,
   existingSubGroups = [],
-  credentialRefs = [],
   onSave,
 }: {
   asset: Asset;
   existingGroups: string[];
   existingSubGroups?: string[];
-  credentialRefs?: CredentialRef[];
   onSave: (patch: {
     groupTag?: string;
     subGroupTag?: string;
@@ -37,7 +35,6 @@ export function AssetMetadataEditor({
   const [criticality, setCriticality] = useState<Criticality>(asset.criticality);
   const [tagsText, setTagsText] = useState((asset.tags || []).join(', '));
   const [internetFacing, setInternetFacing] = useState(Boolean(asset.internetFacing));
-  const [credentialRefId, setCredentialRefId] = useState(asset.credentialRefId || '');
   const [purchaseDate, setPurchaseDate] = useState(asset.purchaseDate || '');
   const [warrantyEndDate, setWarrantyEndDate] = useState(asset.warrantyEndDate || '');
   const [eolDate, setEolDate] = useState(asset.eolDate || '');
@@ -56,7 +53,6 @@ export function AssetMetadataEditor({
     setCriticality(asset.criticality);
     setTagsText(assetTagsKey);
     setInternetFacing(Boolean(asset.internetFacing));
-    setCredentialRefId(asset.credentialRefId || '');
     setPurchaseDate(asset.purchaseDate || '');
     setWarrantyEndDate(asset.warrantyEndDate || '');
     setEolDate(asset.eolDate || '');
@@ -73,7 +69,6 @@ export function AssetMetadataEditor({
     setCriticality(asset.criticality);
     setTagsText(assetTagsKey);
     setInternetFacing(Boolean(asset.internetFacing));
-    setCredentialRefId(asset.credentialRefId || '');
     setPurchaseDate(asset.purchaseDate || '');
     setWarrantyEndDate(asset.warrantyEndDate || '');
     setEolDate(asset.eolDate || '');
@@ -88,7 +83,6 @@ export function AssetMetadataEditor({
     asset.criticality,
     assetTagsKey,
     asset.internetFacing,
-    asset.credentialRefId,
     asset.purchaseDate,
     asset.warrantyEndDate,
     asset.eolDate,
@@ -134,20 +128,6 @@ export function AssetMetadataEditor({
           <select value={criticality} onChange={(e) => setCriticality(e.target.value as Criticality)} className="w-full rounded border border-slate-300 px-2.5 py-1.5 bg-white">
             {(['Critical', 'High', 'Medium', 'Low'] as const).map((v) => <option key={v} value={v}>{v}</option>)}
           </select>
-        </div>
-        <div className="sm:col-span-2">
-          <label className="block text-[11px] text-slate-500 mb-1">Bound Credential Profile (Vault Ref)</label>
-          <select value={credentialRefId} onChange={(e) => setCredentialRefId(e.target.value)} className="w-full rounded border border-slate-300 px-2.5 py-1.5 bg-white">
-            <option value="">Unassigned (use discovery defaults)</option>
-            {credentialRefs.map((cr) => (
-              <option key={cr.id} value={cr.id}>{cr.name} — {cr.protocol}{cr.username ? ` (${cr.username})` : ''}</option>
-            ))}
-          </select>
-          {credentialRefs.length > 0 && !credentialRefId && (
-            <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
-              {credentialRefs.length} credential{credentialRefs.length === 1 ? '' : 's'} available in the vault — select one above and click Save to bind this device.
-            </p>
-          )}
         </div>
         <div>
           <label className="block text-[11px] text-slate-500 mb-1">Purchase Date</label>
@@ -206,7 +186,6 @@ export function AssetMetadataEditor({
                 environment,
                 criticality,
                 internetFacing,
-                credentialRefId: credentialRefId || null,
                 purchaseDate: purchaseDate || null,
                 warrantyEndDate: warrantyEndDate || null,
                 eolDate: eolDate || null,

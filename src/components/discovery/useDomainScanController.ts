@@ -85,13 +85,11 @@ export function useDomainScanController(params: {
   const [defaultDepartment, setDefaultDepartment] = useState('IT Operations');
   const [autoEnrollNewHosts, setAutoEnrollNewHosts] = useState(defaultAutoEnrollNewHosts);
   const autoEnrollRef = useRef(autoEnrollNewHosts);
-  const adCredRef = useRef(adCredentialRefId);
   const defaultSiteRef = useRef(defaultSite);
   const defaultDeptRef = useRef(defaultDepartment);
   const autoEnrolledJobIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => { autoEnrollRef.current = autoEnrollNewHosts; }, [autoEnrollNewHosts]);
-  useEffect(() => { adCredRef.current = adCredentialRefId; }, [adCredentialRefId]);
   useEffect(() => { defaultSiteRef.current = defaultSite; }, [defaultSite]);
   useEffect(() => { defaultDeptRef.current = defaultDepartment; }, [defaultDepartment]);
 
@@ -227,7 +225,6 @@ export function useDomainScanController(params: {
                 hosts: newHosts,
                 defaultSite: defaultSiteRef.current.trim() || undefined,
                 defaultDepartment: defaultDeptRef.current.trim() || undefined,
-                credentialRefId: adCredRef.current ? adCredRef.current : null,
               });
               await onImported();
               if (!mountedRef.current) return;
@@ -487,7 +484,7 @@ export function useDomainScanController(params: {
         hosts: chosen,
         defaultSite: defaultSite.trim() || undefined,
         defaultDepartment: defaultDepartment.trim() || undefined,
-        credentialRefId: adCredentialRefId ? adCredentialRefId : null,
+        credentialRefId: isDomain && adCredentialRefId ? adCredentialRefId : null,
       });
       await onImported();
       setResult((prev) =>

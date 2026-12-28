@@ -225,7 +225,6 @@ export function ActionCredentialModal({
                           <option key={c.id} value={c.id}>
                             {c.name} — {c.protocol}
                             {c.username ? ` (${c.username})` : ''}
-                            {c.id === request.preferredCredentialRefId ? ' · Bound' : ''}
                           </option>
                         ))}
                       </select>
@@ -311,7 +310,7 @@ export function ActionCredentialModal({
                             <span>
                               {request.requireSaveToVault
                                 ? 'Save to encrypted Credential Vault (required to proceed)'
-                                : 'Save to Credential Vault & bind to target'}
+                                : 'Save to Credential Vault for future tasks'}
                             </span>
                           </label>
                           {(request.requireSaveToVault || saveToVault) && (

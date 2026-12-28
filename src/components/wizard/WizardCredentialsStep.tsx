@@ -1,6 +1,6 @@
-import { AlertCircle, CheckCircle2, KeyRound, Link2, PlugZap } from 'lucide-react';
+import { AlertCircle, CheckCircle2, KeyRound, PlugZap } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { doesAssetMatchCredential, getProtocolDefinition } from '../../../shared/credentials.ts';
+import { getProtocolDefinition } from '../../../shared/credentials.ts';
 import type { CredentialProtocol } from '../../../shared/types/index.ts';
 import { api, type WorkspacePayload } from '../../api.ts';
 import { WIZARD_PROTOCOLS } from './wizardStepsMeta.ts';
@@ -24,14 +24,12 @@ export function WizardCredentialsStep({
   const credProtocol: CredentialProtocol = WIZARD_PROTOCOLS[0];
   const [credUsername, setCredUsername] = useState('');
   const [credPassword, setCredPassword] = useState('');
-  const [autoBindMatching, setAutoBindMatching] = useState(true);
   const [savingCred, setSavingCred] = useState(false);
   const [credSavedMsg, setCredSavedMsg] = useState<string | null>(null);
   const [testCredId, setTestCredId] = useState<string>(() => workspace.credentialRefs[0]?.id || '');
   const [testHost, setTestHost] = useState('');
   const [testPort, setTestPort] = useState('');
   const [testingCred, setTestingCred] = useState(false);
-  const [bindingTestedAsset, setBindingTestedAsset] = useState(false);
   const [credTestResult, setCredTestResult] = useState<{
     ok: boolean;
     headline: string;
@@ -63,40 +61,6 @@ export function WizardCredentialsStep({
     return defaultPort ? String(defaultPort) : 'Auto';
   }, [selectedTestCred]);
 
-  const boundCountByCredId = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const a of workspace.assets) {
-      if (a.credentialRefId) map.set(a.credentialRefId, (map.get(a.credentialRefId) ?? 0) + 1);
-    }
-    return map;
-  }, [workspace.assets]);
-
-  const matchingUnassignedAssets = useMemo(
-    () =>
-      workspace.assets.filter(
-        (a) =>
-          !a.credentialRefId &&
-          doesAssetMatchCredential(a, { protocol: credProtocol, scope: 'All Managed Endpoints' })
-      ),
-    [workspace.assets, credProtocol]
-  );
-
-  const matchedTestAsset = useMemo(() => {
-    const raw = (credTestResult?.target || '').trim().toLowerCase();
-    if (!raw) return null;
-    const shortRaw = raw.split('.')[0];
-    return (
-      workspace.assets.find((a) => {
-        const host = a.hostname.toLowerCase();
-        return (
-          host === raw ||
-          host.split('.')[0] === shortRaw ||
-          a.ipAddresses.some((ip) => ip.toLowerCase() === raw)
-        );
-      }) || null
-    );
-  }, [credTestResult?.target, workspace.assets]);
-
   const handleCreateCredential = async () => {
     onInlineError(null);
     setCredSavedMsg(null);
@@ -115,10 +79,6 @@ export function WizardCredentialsStep({
     setSavingCred(true);
     try {
       const isSnmp = credProtocol === 'SNMPv3';
-      const bindAssetIds =
-        autoBindMatching && matchingUnassignedAssets.length > 0
-          ? matchingUnassignedAssets.map((a) => a.id)
-          : undefined;
       const created = await api.createCredentialRef({
         name: credName.trim(),
         protocol: credProtocol,
@@ -128,12 +88,10 @@ export function WizardCredentialsStep({
         secrets: isSnmp
           ? { authPassphrase: credPassword, privPassphrase: credPassword }
           : { password: credPassword },
-        ...(bindAssetIds ? { bindAssetIds } : {}),
         ...(isSnmp
           ? { snmpConfig: { securityLevel: 'authPriv', authProtocol: 'SHA-256', privProtocol: 'AES-128' } }
           : {}),
       });
-      const boundCount = bindAssetIds?.length ?? 0;
       setCredName('');
       setCredUsername('');
       setCredPassword('');
@@ -141,15 +99,9 @@ export function WizardCredentialsStep({
       setCredTestResult(null);
       await onRefreshWorkspace();
       setCredSavedMsg(
-        boundCount > 0
-          ? `Credential encrypted, stored in the vault, and bound to ${boundCount} matching endpoint${boundCount === 1 ? '' : 's'}.`
-          : 'Credential encrypted and stored in the vault. You can test it below or assign it to endpoints in Inventory.'
+        'Credential encrypted and saved. It will be used automatically for scans and rollouts.'
       );
-      onNotify(
-        boundCount > 0
-          ? `Vaulted credential added and bound to ${boundCount} endpoint${boundCount === 1 ? '' : 's'}.`
-          : 'Vaulted credential added for remote scanning.'
-      );
+      onNotify('Saved encrypted credential for scans and rollouts.');
     } catch (err) {
       onInlineError(err instanceof Error ? err.message : 'Failed to store credential.');
     } finally {
@@ -225,24 +177,6 @@ export function WizardCredentialsStep({
     }
   };
 
-  const handleBindTestedAsset = async () => {
-    if (!matchedTestAsset || !effectiveTestCredId) return;
-    onInlineError(null);
-    setBindingTestedAsset(true);
-    try {
-      await api.assignCredentialAssets(effectiveTestCredId, {
-        assetIds: [matchedTestAsset.id],
-        mode: 'add',
-      });
-      await onRefreshWorkspace();
-      onNotify(`Bound credential to ${matchedTestAsset.hostname}.`);
-    } catch (err) {
-      onInlineError(err instanceof Error ? err.message : 'Could not bind credential to host.');
-    } finally {
-      setBindingTestedAsset(false);
-    }
-  };
-
   return (
     <div className="space-y-2.5">
       {/* Compact status header */}
@@ -275,7 +209,7 @@ export function WizardCredentialsStep({
                 <span className="text-slate-500">{c.protocol}</span>
               </div>
               <div className="flex items-center gap-2.5 shrink-0 text-slate-500">
-                <span className="tabular-nums">{boundCountByCredId.get(c.id) ?? 0} bound</span>
+                <span className="text-emerald-700 font-medium">Auto-applied</span>
                 <span className="font-mono truncate max-w-[140px]">{c.username || c.scope}</span>
               </div>
             </div>
@@ -338,25 +272,9 @@ export function WizardCredentialsStep({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70">
-            {workspace.assets.length > 0 ? (
-              <label className="flex items-center gap-1.5 text-[11px] text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoBindMatching}
-                  onChange={(e) => setAutoBindMatching(e.target.checked)}
-                  className="rounded border-slate-300"
-                />
-                <span>
-                  Auto-bind to{' '}
-                  <span className="font-medium tabular-nums">{matchingUnassignedAssets.length}</span>{' '}
-                  matching endpoint{matchingUnassignedAssets.length === 1 ? '' : 's'}
-                </span>
-              </label>
-            ) : (
-              <span className="text-[11px] text-slate-500">
-                Assigned automatically to newly discovered devices.
-              </span>
-            )}
+            <span className="text-[11px] text-slate-500">
+              Saved credentials are used automatically for matching scans and rollouts.
+            </span>
             <button
               type="button"
               disabled={savingCred}
@@ -461,29 +379,7 @@ export function WizardCredentialsStep({
                 <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-700" />
               )}
               <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{credTestResult.headline}</span>
-                  {credTestResult.ok && matchedTestAsset && effectiveTestCredId && (
-                    matchedTestAsset.credentialRefId === effectiveTestCredId ? (
-                      <span className="inline-flex items-center gap-1 font-medium text-emerald-800">
-                        <Link2 className="w-3 h-3 shrink-0" />
-                        <span>Bound to {matchedTestAsset.hostname}</span>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={bindingTestedAsset}
-                        onClick={() => void handleBindTestedAsset()}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-emerald-300 text-emerald-900 font-medium hover:bg-emerald-100 disabled:opacity-50 whitespace-nowrap"
-                      >
-                        <Link2 className="w-3 h-3 shrink-0" />
-                        <span>
-                          {bindingTestedAsset ? 'Binding…' : `Bind to ${matchedTestAsset.hostname}`}
-                        </span>
-                      </button>
-                    )
-                  )}
-                </div>
+                <div className="font-medium">{credTestResult.headline}</div>
                 {(credTestResult.transport || credTestResult.latencyMs !== undefined || credTestResult.detail) && (
                   <div className="opacity-90 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     {credTestResult.transport && credTestResult.port && (

@@ -185,7 +185,7 @@ export function ScanOptionsModal({
                 onChange={(e) => setSelectedCredId(e.target.value)}
                 className="w-full text-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 shadow-2xs focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               >
-                <option value="">Auto-detected / Bound Default Credential</option>
+                <option value="">Saved Credential (Automatic)</option>
                 {credentialRefs.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.protocol})
@@ -193,7 +193,7 @@ export function ScanOptionsModal({
                 ))}
               </select>
               <p className="text-[11px] text-slate-500 mt-1">
-                Leave on auto-detected to use each device’s bound credential or domain login.
+                Leave on Automatic to use your saved vault credential automatically.
               </p>
             </div>
           )}

@@ -9,8 +9,12 @@ import {
   isSafeRemoteHost,
   isSafeRemoteUsername,
   parseSnmpV2cSysDescrResponse,
+  resolveVaultedCredentialContext,
 } from '../server/remote-scan/index.ts';
+import { buildAdAuthForDomainScan } from '../server/routes/assets/helpers.ts';
 import { validateAndResolveSafeHttpsUrl, validateSafeHttpsUrl } from '../server/security/safeHttps.ts';
+import { deleteVaultSecret, storeVaultSecret } from '../server/security/vault.ts';
+import { createLiveDatabase } from '../server/storage/seed.ts';
 import {
   CREDENTIAL_PROTOCOL_CATALOG,
   buildVaultedSecretPayload,
@@ -226,5 +230,136 @@ describe('Credentials Vault, Remote Safety & Update Sources', () => {
     const csv = formatAllowlistExport(sample, 'csv');
     assert.ok(csv.includes("'=FORMULA_TEST") && csv.includes('"Core, comma test"'));
     assert.deepEqual(JSON.parse(formatAllowlistExport(sample, 'json')).uniqueHostPatterns, ['*.windowsupdate.com']);
+  });
+
+  it('automatically applies compatible saved vault credentials to scans and AD discovery without manual binding', () => {
+    const db = createLiveDatabase();
+    const tenantId = 'tenant-auto-cred-test';
+    const now = new Date().toISOString();
+    const keysToDelete: string[] = [];
+
+    try {
+      storeVaultSecret('vk-auto-ssh', JSON.stringify({ privateKeyPem: 'KEY' }), tenantId);
+      keysToDelete.push('vk-auto-ssh');
+      storeVaultSecret('vk-auto-win-site', JSON.stringify({ password: 'WinSitePass#1' }), tenantId);
+      keysToDelete.push('vk-auto-win-site');
+      storeVaultSecret('vk-auto-ad', JSON.stringify({ password: 'AdBindPass#1' }), tenantId);
+      keysToDelete.push('vk-auto-ad');
+
+      db.credentialRefs = [
+        {
+          id: 'cred-ssh',
+          name: 'Linux SSH',
+          protocol: 'SSH Ed25519',
+          category: 'Linux / Unix',
+          authType: 'Private Key',
+          username: 'ops',
+          port: 22,
+          scope: 'Production Linux Servers',
+          targetAssetTypes: ['Linux Server'],
+          targetSites: ['HQ'],
+          rotatedAt: now,
+          vaultKeyId: 'vk-auto-ssh',
+        },
+        {
+          id: 'cred-win-empty',
+          name: 'Empty Windows Cred',
+          protocol: 'Domain User / Password',
+          category: 'Windows / AD',
+          authType: 'Password',
+          username: 'CORP\\empty',
+          port: 445,
+          scope: 'Windows',
+          rotatedAt: now,
+          vaultKeyId: 'vk-missing-secret',
+        },
+        {
+          id: 'cred-win-hq',
+          name: 'HQ Windows Domain',
+          protocol: 'Domain User / Password',
+          category: 'Windows / AD',
+          authType: 'Password',
+          username: 'CORP\\svc-patch',
+          domain: 'corp.example.com',
+          port: 445,
+          scope: 'All Windows Endpoints',
+          targetAssetTypes: ['Windows Desktop', 'Windows Server'],
+          targetSites: ['HQ'],
+          rotatedAt: now,
+          vaultKeyId: 'vk-auto-win-site',
+        },
+        {
+          id: 'cred-ad-bind',
+          name: 'AD Bind Account',
+          protocol: 'AD / LDAP Bind',
+          category: 'Windows / AD',
+          authType: 'Password',
+          username: 'CN=svc-ad,DC=corp,DC=example,DC=com',
+          domain: 'corp.example.com',
+          useTls: true,
+          port: 636,
+          scope: 'AD Directory',
+          rotatedAt: now,
+          vaultKeyId: 'vk-auto-ad',
+        },
+      ];
+
+      // Unbound Windows host automatically selects the saved Windows credential with a secret (skipping SSH and empty secret creds)
+      const hqWin = makeAsset({ id: 'win-1', hostname: 'WKS-HQ-01', assetType: 'Windows Desktop', site: 'HQ', credentialRefId: null });
+      const resolvedHq = resolveVaultedCredentialContext(db, tenantId, hqWin.credentialRefId, hqWin);
+      assert.equal(resolvedHq?.cred.id, 'cred-win-hq');
+      assert.equal(resolvedHq?.secrets.password, 'WinSitePass#1');
+
+      // Stale credentialRefId also falls back automatically to a compatible saved Windows credential
+      const branchWin = makeAsset({ id: 'win-2', hostname: 'WKS-BR-01', assetType: 'Windows Server', site: 'Branch', credentialRefId: 'deleted-cred-id' });
+      const resolvedBranch = resolveVaultedCredentialContext(db, tenantId, branchWin.credentialRefId, branchWin);
+      assert.equal(resolvedBranch?.cred.id, 'cred-win-hq');
+
+      // Incompatible-only credentials return null rather than applying SSH secrets to Windows hosts
+      db.credentialRefs = [db.credentialRefs[0]];
+      assert.equal(resolveVaultedCredentialContext(db, tenantId, null, hqWin), null);
+
+      // AD scan automatically picks saved AD / LDAP Bind credential when no adCredentialRefId is provided
+      db.credentialRefs.push({
+        id: 'cred-win-hq',
+        name: 'HQ Windows Domain',
+        protocol: 'Domain User / Password',
+        category: 'Windows / AD',
+        authType: 'Password',
+        username: 'CORP\\svc-patch',
+        domain: 'corp.example.com',
+        port: 445,
+        scope: 'All Windows Endpoints',
+        rotatedAt: now,
+        vaultKeyId: 'vk-auto-win-site',
+      });
+      db.credentialRefs.push({
+        id: 'cred-ad-bind',
+        name: 'AD Bind Account',
+        protocol: 'AD / LDAP Bind',
+        category: 'Windows / AD',
+        authType: 'Password',
+        username: 'CN=svc-ad,DC=corp,DC=example,DC=com',
+        domain: 'corp.example.com',
+        useTls: true,
+        port: 636,
+        scope: 'AD Directory',
+        rotatedAt: now,
+        vaultKeyId: 'vk-auto-ad',
+      });
+
+      const autoAd = buildAdAuthForDomainScan(db, tenantId, 'ad', { domain: 'corp.example.com' });
+      assert.equal(autoAd.error, undefined);
+      assert.equal(autoAd.auth?.credentialRefId, 'cred-ad-bind');
+      assert.equal(autoAd.auth?.password, 'AdBindPass#1');
+      assert.equal(autoAd.auth?.port, 636);
+
+      // Subnet-only mode never injects AD bind auth
+      assert.deepEqual(buildAdAuthForDomainScan(db, tenantId, 'subnet', {}), {});
+    } finally {
+      for (const vk of keysToDelete) {
+        deleteVaultSecret(vk, tenantId);
+      }
+    }
   });
 });

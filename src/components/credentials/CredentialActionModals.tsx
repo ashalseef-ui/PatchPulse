@@ -2,7 +2,6 @@ import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import {
   type CredentialSecretFieldKey,
-  doesAssetMatchCredential,
   getProtocolDefinition,
 } from '../../../shared/credentials.ts';
 import { translateErrorMessage } from '../../../shared/errorHints.ts';
@@ -205,7 +204,6 @@ export function TestCredentialModal({
           {assets.map((a) => (
             <option key={a.id} value={a.id}>
               {a.hostname} ({a.ipAddresses[0] || a.assetType})
-              {a.credentialRefId === target.id ? ' · Bound' : ''}
             </option>
           ))}
         </select>
@@ -264,172 +262,6 @@ export function TestCredentialModal({
           </div>
         );
       })()}
-    </ModalShell>
-  );
-}
-
-export function AssignAssetsModal({
-  target,
-  workspace,
-  initialSelectedIds,
-  onClose,
-  onRefreshWorkspace,
-  onNotify,
-}: {
-  target: CredentialRef;
-  workspace: WorkspacePayload;
-  initialSelectedIds: Set<string>;
-  onClose: () => void;
-  onRefreshWorkspace: () => Promise<void>;
-  onNotify: (msg: string, isError?: boolean) => void;
-}) {
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(initialSelectedIds));
-  const [search, setSearch] = useState('');
-  const [assigning, setAssigning] = useState(false);
-
-  return (
-    <ModalShell
-      titleId="assign-cred-title"
-      maxWidthClass="max-w-2xl"
-      bodyClassName="flex flex-col flex-1 overflow-hidden p-0"
-      title={`Bind Assets · ${target.name}`}
-      subtitle={`${target.protocol} · ${selectedIds.size} selected`}
-      onClose={onClose}
-      footer={
-        <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={assigning}
-            onClick={async () => {
-              setAssigning(true);
-              try {
-                const res = await api.assignCredentialAssets(target.id, {
-                  assetIds: Array.from(selectedIds),
-                  mode: 'replace',
-                });
-                onClose();
-                await onRefreshWorkspace();
-                onNotify(`Saved asset bindings: ${res.totalBound} asset(s) now use ${target.name}.`);
-              } catch (err) {
-                onNotify(err instanceof Error ? err.message : 'Assignment failed', true);
-              } finally {
-                setAssigning(false);
-              }
-            }}
-            className="px-4 py-2 rounded-lg bg-blue-700 text-white font-semibold hover:bg-blue-800 disabled:opacity-50"
-          >
-            {assigning ? 'Saving Bindings…' : `Save Bindings (${selectedIds.size})`}
-          </button>
-        </>
-      }
-    >
-      <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter fleet assets by hostname, IP, type, or site…"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 w-64"
-        />
-        <button
-          type="button"
-          disabled={assigning}
-          onClick={async () => {
-            setAssigning(true);
-            try {
-              const res = await api.assignCredentialAssets(target.id, {
-                autoMatch: true,
-                overwriteExisting: false,
-              });
-              await onRefreshWorkspace();
-              const nextBound = new Set(selectedIds);
-              for (const a of workspace.assets) {
-                if (!a.credentialRefId && doesAssetMatchCredential(a, target)) {
-                  nextBound.add(a.id);
-                }
-              }
-              setSelectedIds(nextBound);
-              onNotify(
-                `Auto-matched ${res.boundCount} unassigned compatible asset(s) to ${target.name}.`
-              );
-            } catch (err) {
-              onNotify(err instanceof Error ? err.message : 'Auto-match failed', true);
-            } finally {
-              setAssigning(false);
-            }
-          }}
-          className="px-3 py-1.5 rounded-lg border border-blue-300 bg-white text-blue-800 font-medium hover:bg-blue-50"
-        >
-          Auto-Match Compatible Assets
-        </button>
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-200">
-        {workspace.assets
-          .filter((a) => {
-            const q = search.trim().toLowerCase();
-            if (!q) return true;
-            return (
-              a.hostname.toLowerCase().includes(q) ||
-              a.assetType.toLowerCase().includes(q) ||
-              a.site.toLowerCase().includes(q) ||
-              a.ipAddresses.some((ip) => ip.includes(q))
-            );
-          })
-          .map((a) => {
-            const selected = selectedIds.has(a.id);
-            const otherCred =
-              a.credentialRefId && a.credentialRefId !== target.id
-                ? workspace.credentialRefs.find((c) => c.id === a.credentialRefId)?.name
-                : null;
-            const compatible = doesAssetMatchCredential(a, target);
-            return (
-              <label
-                key={a.id}
-                className="flex items-center justify-between gap-3 px-5 py-2.5 hover:bg-slate-50 cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    onChange={(e) =>
-                      setSelectedIds((prev) => {
-                        const next = new Set(prev);
-                        if (e.target.checked) next.add(a.id);
-                        else next.delete(a.id);
-                        return next;
-                      })
-                    }
-                  />
-                  <div className="min-w-0">
-                    <div className="font-medium text-slate-900 font-mono truncate">
-                      {a.hostname}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {a.assetType} · {a.connectionMethod} · {a.site}
-                      {a.ipAddresses[0] ? ` · ${a.ipAddresses[0]}` : ''}
-                    </div>
-                  </div>
-                </div>
-                <div className="text-right shrink-0 text-[11px]">
-                  {otherCred ? (
-                    <span className="text-amber-700">Currently: {otherCred}</span>
-                  ) : compatible ? (
-                    <span className="text-emerald-700 font-medium">Compatible</span>
-                  ) : (
-                    <span className="text-slate-400">Different type</span>
-                  )}
-                </div>
-              </label>
-            );
-          })}
-      </div>
     </ModalShell>
   );
 }

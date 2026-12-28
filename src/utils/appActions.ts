@@ -80,8 +80,7 @@ export function buildAppHandlers(ctx: {
     }, fallbackError, rethrow);
 
   const resolveActionCredPayload = async (
-    choice: ActionCredentialChoice,
-    bindAssetIds: string[] = []
+    choice: ActionCredentialChoice
   ): Promise<{ credentialRefId?: string; domainUsername?: string; domainPassword?: string }> => {
     if (choice.mode === 'vault') return { credentialRefId: choice.credentialRefId };
     if (choice.mode !== 'ephemeral') return {};
@@ -106,15 +105,10 @@ export function buildAppHandlers(ctx: {
           scope: 'Assigned Fleet Assets',
           rotationIntervalDays: 90,
           secrets: { password: choice.password },
-          ...(bindAssetIds.length > 0 ? { bindAssetIds } : {}),
         });
         if (credentialsReadyRef) credentialsReadyRef.current = true;
         await refreshWorkspace();
-        notify(
-          bindAssetIds.length > 0
-            ? `Saved "${created.credentialRef.name}" to vault and bound ${bindAssetIds.length} endpoint(s).`
-            : `Saved "${created.credentialRef.name}" to vault.`
-        );
+        notify(`Saved "${created.credentialRef.name}" to vault.`);
         return { credentialRefId: created.credentialRef.id };
       } catch (err) {
         notify(
@@ -213,7 +207,7 @@ export function buildAppHandlers(ctx: {
       return null;
     }
     if (isRecordOnly) return {};
-    return await resolveActionCredPayload(choice, depAssetIds);
+    return await resolveActionCredPayload(choice);
   };
 
   const handleExecuteDeployment = async (
@@ -450,7 +444,7 @@ export function buildAppHandlers(ctx: {
         tone: 'primary',
       });
       if (!choice) return;
-      credsPayload = await resolveActionCredPayload(choice, targetIds);
+      credsPayload = await resolveActionCredPayload(choice);
     }
 
     try {
@@ -538,7 +532,7 @@ export function buildAppHandlers(ctx: {
       tone: 'primary',
     });
     if (!choice) return undefined;
-    const credsPayload = await resolveActionCredPayload(choice, [assetId]);
+    const credsPayload = await resolveActionCredPayload(choice);
     let checkResult: Awaited<ReturnType<typeof api.createAssetRestorePoint>>['safetyCheck'] | undefined;
     await runAndRefresh(async () => {
       triggerImmediateActivityPoll();

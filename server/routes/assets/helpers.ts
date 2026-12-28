@@ -114,6 +114,54 @@ export function buildAdAuthForDomainScan(
     };
   }
 
+  const adPriorityProtocols = [
+    'AD / LDAP Bind',
+    'Domain User / Password',
+    'WinRM / Kerberos',
+    'WinRM / NTLM',
+  ];
+  const savedAdCred = adPriorityProtocols
+    .map((proto) =>
+      db.credentialRefs.find(
+        (c) =>
+          c.protocol === proto &&
+          resolveVaultedCredentialContext(db, tenantId, c.id)?.hasSecret
+      )
+    )
+    .find(Boolean);
+
+  if (savedAdCred) {
+    const ctx = resolveVaultedCredentialContext(db, tenantId, savedAdCred.id);
+    if (ctx?.hasSecret) {
+      const vaultedPass = ctx.secrets.password || ctx.secrets.rawSecret;
+      const isLdapPort =
+        typeof ctx.cred.port === 'number' && [389, 636, 3268, 3269].includes(ctx.cred.port);
+      const effectivePort =
+        ctx.cred.protocol === 'AD / LDAP Bind' || isLdapPort ? ctx.cred.port : undefined;
+      return {
+        auth: {
+          username: ctx.cred.username,
+          password: vaultedPass,
+          domain:
+            (typeof body.domain === 'string' && body.domain.trim()) ||
+            ctx.cred.domain ||
+            undefined,
+          port: effectivePort,
+          useTls: ctx.cred.useTls,
+          credentialRefId: ctx.cred.id,
+          credentialName: ctx.cred.name,
+          onAuthOutcome: ({ verified, detail }) => {
+            const liveDb = getDatabase();
+            const liveCred = liveDb.credentialRefs.find((c) => c.id === ctx.cred.id);
+            if (liveCred) {
+              applyCredentialVerificationStatus(liveCred, verified, detail);
+            }
+          },
+        },
+      };
+    }
+  }
+
   return {};
 }
 

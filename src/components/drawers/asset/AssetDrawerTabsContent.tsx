@@ -6,7 +6,6 @@ import type {
   AssetUpdate,
   ConfigurationBackup,
   Connector,
-  CredentialRef,
   Criticality,
   EnvironmentType,
   PendingUpdateCategory,
@@ -28,22 +27,18 @@ export function AssetOverviewTabContent({
   softwareCount,
   missingCount,
   connector,
-  boundCredential,
   canOperate,
   existingGroups,
   existingSubGroups,
-  credentialRefs,
   onUpdateAsset,
 }: {
   asset: Asset;
   softwareCount: number;
   missingCount: number;
   connector?: Connector;
-  boundCredential?: CredentialRef;
   canOperate: boolean;
   existingGroups: string[];
   existingSubGroups: string[];
-  credentialRefs: CredentialRef[];
   onUpdateAsset: (
     assetId: string,
     patch: {
@@ -135,14 +130,6 @@ export function AssetOverviewTabContent({
             {formatShortDate(asset.lastScanAt)}
           </dd>
         </div>
-        <div>
-          <dt className="text-xs text-slate-500">Bound Credential Profile</dt>
-          <dd className="text-xs text-slate-900 mt-0.5">
-            {boundCredential
-              ? `${boundCredential.name} · ${boundCredential.protocol}`
-              : 'Unassigned'}
-          </dd>
-        </div>
       </dl>
 
       {asset.adMetadata && (
@@ -218,7 +205,6 @@ export function AssetOverviewTabContent({
           asset={asset}
           existingGroups={existingGroups}
           existingSubGroups={existingSubGroups}
-          credentialRefs={credentialRefs}
           onSave={(patch) => onUpdateAsset(asset.id, patch)}
         />
       )}

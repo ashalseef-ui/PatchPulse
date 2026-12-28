@@ -271,7 +271,8 @@ export async function executeUninstallJob(
               ? resolveVaultedCredentialContext(
                   db,
                   options.tenantId,
-                  options.overrideCredentialRefId || asset.credentialRefId
+                  options.overrideCredentialRefId || asset.credentialRefId,
+                  asset
                 )
               : null);
           target.status = 'Running';
