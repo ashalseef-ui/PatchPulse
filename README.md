@@ -50,7 +50,7 @@ Enterprise patch governance, asset inventory, vulnerability compliance reporting
 │       ├── updates/       Missing & priority queues, install sequence, installed patches, patch storage, sources, compliance matrix
 │       └── wizard/        3-step startup setup wizard (Organization → Credentials → Discovery)
 ├── connector/             Outbound-only on-premises relay & standalone scanner (`onprem-connector.ts`)
-├── docs/                  Extended project documentation (`commands.md`, `walkthrough.md`)
+├── docs/                  Consolidated documentation (`DOCUMENTATION.md`)
 ├── scripts/               Windows verification smoke-test (`windows-smoke-test.ps1`) & native Windows Service installer (`windows-service.ps1`)
 └── tests/                 12 `kebab-case` domain test suites + `helpers/testFixtures.ts`
 ```
@@ -66,7 +66,7 @@ Enterprise patch governance, asset inventory, vulnerability compliance reporting
 
 ## Quick Start
 
-1. Install dependencies (Node.js `>=22.0.0` in `package.json`; on Windows Server, `install.bat` auto-elevates safely, downloads/SHA-256 verifies the Node.js installer, scopes TCP `3000` firewall access to Domain & Private profiles, builds the production bundle, and registers/starts the native `PatchPulse` Windows Service via `scripts/windows-service.ps1` + `service-control.bat`):
+1. Install dependencies (Node.js `>=22.0.0` in `package.json`; on Windows Server, `install.bat` auto-elevates safely, downloads/SHA-256 verifies the Node.js 22 LTS installer, scopes firewall access for the configured `PORT` (default `3000`) to Domain & Private profiles, builds the production bundle, and registers/starts the native `PatchPulse` Windows Service via `scripts/windows-service.ps1` + `service-control.bat`):
    ```bash
    npm install
    ```
@@ -102,4 +102,4 @@ See `.env.example` for supported configuration variables. All runtime applicatio
   ```bash
   npm run build
   ```
-- See [`docs/commands.md`](./docs/commands.md) for the full CLI, script, Windows service, connector API/HMAC, standalone agent, and environment variable reference.
+- See [`docs/DOCUMENTATION.md`](./docs/DOCUMENTATION.md) for the complete guide covering **requirements & ports**, **first-time setup**, **Windows/Linux deployment**, **commands & scripts**, **connector API/HMAC**, **standalone agent**, **environment variables**, **security audit**, and **release history**.

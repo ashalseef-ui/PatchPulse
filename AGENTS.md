@@ -7,10 +7,10 @@ Read and follow this checklist strictly in order for every task: **complete Step
 ### Before Any Coding (Required First)
 
 #### 1. Pre-Coding Gate
-- [ ] **Scope:** Confirm MVP goal and out-of-scope limits in `PRD.md`.
-- [ ] **Multi-Tenancy:** Enforce `organization_id` isolation on all tenant queries.
-- [ ] **Billing:** Verify tier gates and webhook states before touching payments.
-- [ ] **Baseline:** Confirm auth, DB, and build pass before adding features.
+- [ ] **Scope:** Confirm goals and OS-only/single-workspace limits in Section 4 and `docs/DOCUMENTATION.md`.
+- [ ] **Runtime:** Target **Node.js `>=22.0.0`** across `package.json`, Windows scripts, and docs.
+- [ ] **Multi-Tenancy:** Enforce `tenant_id` isolation on all SQLite queries and per-tenant patch repo paths.
+- [ ] **Baseline:** Confirm SQLite DB, `npm run lint`, `npm test`, and `npm run build` pass before adding features.
 
 #### 2. Codebase Hygiene
 - [ ] **3x Solution Check:** Evaluate at least 3 approaches before coding; pick the cleanest, simplest one.
@@ -23,10 +23,11 @@ Read and follow this checklist strictly in order for every task: **complete Step
 ### After Completion (Mandatory Final Step)
 
 #### 3. Post-Update Recheck, Docs Sync & Timestamp
-- [ ] **Update Documents Always:** Sync every affected doc (`AGENTS.md` file map, `README.md`, `docs/walkthrough.md`, `src/components/guide/tutorialData.ts`, and `src/components/guide/WorkflowFlowchartDiagram.tsx`) whenever files, routes, labels, or workflows change.
+- [ ] **Update Documents Always:** Sync every affected doc (`AGENTS.md` file map, `README.md`, `docs/DOCUMENTATION.md`, `src/components/guide/tutorialData.ts`, and `src/components/guide/WorkflowFlowchartDiagram.tsx`) whenever files, routes, labels, or workflows change.
 - [ ] **Mandatory Post-Update Recheck:** After any code change (including follow-up fixes), recheck every item in Steps 1–3, confirm no stale references or dead code remain, and verify build/lint/tests before replying.
-- [ ] **Update Timestamp After Completion:** As your very last code edit after all changes and doc edits are complete (before final verification), update `LAST_CODE_UPDATED_ISO` in `shared/buildInfo.ts` to the current UTC ISO timestamp (`date -u '+%Y-%m-%dT%H:%M:%SZ'`).
-- [ ] **Wizard Timestamp Display:** Render only the current local timestamp on the wizard screen (e.g., `Dec 26, 2026, 3:58 PM`) inside `src/components/wizard/SetupWizardModal.tsx`. Never include the word `"updated"` or extra label text.
+- [ ] **Windows Verification Gate:** After editing `install.bat`, `start-patchpulse.bat`, `service-control.bat`, `scripts/*.ps1`, `server/inventory/windows*.ts`, or `server/remote-scan/windows*.ts`, flag or run the live Windows Server checklist in `docs/DOCUMENTATION.md` §7.
+- [ ] **Update Timestamp After Completion:** As your very last code edit after all changes and doc edits are complete (before final verification), update `LAST_CODE_UPDATED_ISO` in `shared/buildInfo.ts` to the current UTC ISO timestamp (`date -u '+%Y-%m-%dT%H:%M:%SZ'` on POSIX, or `(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')` in PowerShell).
+- [ ] **Wizard Timestamp Display:** Render only `LAST_CODE_UPDATED` in the viewer's local timezone (e.g., `Dec 26, 2026, 3:58 PM`) inside `src/components/wizard/SetupWizardModal.tsx`. Never include the word `"updated"` or extra label text.
 
 ---
 
@@ -86,4 +87,4 @@ Conventions: `kebab-case` directories, `PascalCase.tsx` components, `camelCase.t
 ### `tests/` & `docs/`
 - Fixtures (do not name `*.test.ts`): `tests/helpers/testFixtures.ts`
 - Test suites (`kebab-case.test.ts`): `assets-and-discovery.test.ts`, `audit-regressions.test.ts`, `compliance-and-risk.test.ts`, `crash-failsafe-recovery.test.ts`, `credentials-and-sources.test.ts`, `deployments-and-approvals.test.ts`, `extended-coverage.test.ts`, `patch-repo-and-windows-downloads.test.ts`, `security-and-api.test.ts`, `storage-and-backups.test.ts`, `uninstall-and-rollback.test.ts`, `logging-and-auditing.test.ts`
-- Extended docs: `docs/commands.md`, `docs/walkthrough.md`
+- Extended docs: `docs/DOCUMENTATION.md` (requirements, setup, commands, connector/agent API, env vars, security audit, release history)
