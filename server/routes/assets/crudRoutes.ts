@@ -25,6 +25,13 @@ import { sendWakeOnLanPacket } from '../../services/wol.ts';
 import { resolveActionCredentials } from '../actionHelpers.ts';
 import { isDisallowedProbeHost, isMetadataTargetHost } from '../credentials/helpers.ts';
 
+function isInvalidAssetHostname(raw: string): boolean {
+  const clean = raw.trim();
+  if (!clean) return true;
+  if (/[\x00-\x1f\x7f\s/\\;`$'"<>]/.test(clean)) return true;
+  return isMetadataTargetHost(clean);
+}
+
 function parseOptionalIsoDate(
   raw: unknown,
   fieldLabel: string
@@ -126,7 +133,7 @@ export function registerAssetCrudRoutes(router: Router): void {
       res.status(400).json({ error: 'Invalid criticality value.' });
       return;
     }
-    if (isMetadataTargetHost(body.hostname) || cleanIpAddresses.some((ip) => isDisallowedProbeHost(ip))) {
+    if (isInvalidAssetHostname(body.hostname) || cleanIpAddresses.some((ip) => isDisallowedProbeHost(ip))) {
       res.status(400).json({ error: 'Hostname or IP address is invalid or restricted.' });
       return;
     }
@@ -257,7 +264,7 @@ export function registerAssetCrudRoutes(router: Router): void {
       for (const r of validRows) {
         const cleanHostname = r.hostname.trim();
         const cleanIp = r.ip.trim();
-        if (isMetadataTargetHost(cleanHostname) || isDisallowedProbeHost(cleanIp)) {
+        if (isInvalidAssetHostname(cleanHostname) || isDisallowedProbeHost(cleanIp)) {
           res.status(400).json({ error: `CSV row contains invalid or restricted host/IP: ${cleanHostname}` });
           return;
         }
@@ -407,13 +414,13 @@ export function registerAssetCrudRoutes(router: Router): void {
       return;
     }
     const prev = `${asset.groupTag || 'Ungrouped'}${asset.subGroupTag ? ` › ${asset.subGroupTag}` : ''} | ${asset.site} | ${asset.department} | ${asset.criticality}${asset.internetFacing ? ' | DMZ' : ''}`;
-    if (typeof patch.groupTag === 'string') asset.groupTag = patch.groupTag.trim() || undefined;
-    if (typeof patch.subGroupTag === 'string') asset.subGroupTag = patch.subGroupTag.trim() || undefined;
+    if (typeof patch.groupTag === 'string') asset.groupTag = patch.groupTag.trim().slice(0, 120) || undefined;
+    if (typeof patch.subGroupTag === 'string') asset.subGroupTag = patch.subGroupTag.trim().slice(0, 120) || undefined;
     if (Array.isArray(patch.tags)) {
       asset.tags = Array.from(
         new Set(
           patch.tags
-            .map((t) => String(t).trim())
+            .map((t) => String(t).trim().slice(0, 64))
             .filter(Boolean)
             .slice(0, 20)
         )
@@ -422,15 +429,15 @@ export function registerAssetCrudRoutes(router: Router): void {
     if (typeof patch.internetFacing === 'boolean') {
       asset.internetFacing = patch.internetFacing;
     }
-    if (typeof patch.site === 'string' && patch.site.trim()) asset.site = patch.site.trim();
+    if (typeof patch.site === 'string' && patch.site.trim()) asset.site = patch.site.trim().slice(0, 120);
     if (typeof patch.department === 'string' && patch.department.trim()) {
-      asset.department = patch.department.trim();
+      asset.department = patch.department.trim().slice(0, 120);
     }
-    if (typeof patch.owner === 'string' && patch.owner.trim()) asset.owner = patch.owner.trim();
+    if (typeof patch.owner === 'string' && patch.owner.trim()) asset.owner = patch.owner.trim().slice(0, 120);
     if (patch.environment) asset.environment = patch.environment;
     if (patch.criticality) asset.criticality = patch.criticality;
     if (typeof patch.maintenanceGroup === 'string' && patch.maintenanceGroup.trim()) {
-      asset.maintenanceGroup = patch.maintenanceGroup.trim();
+      asset.maintenanceGroup = patch.maintenanceGroup.trim().slice(0, 120);
     }
     if (patch.assetType) asset.assetType = patch.assetType;
     if (patch.credentialRefId !== undefined) {
@@ -482,7 +489,7 @@ export function registerAssetCrudRoutes(router: Router): void {
         }
       }
 
-      const uniqueMacs = Array.from(new Set(macList));
+      const uniqueMacs = Array.from(new Set(macList)).slice(0, 200);
       if (uniqueMacs.length === 0) {
         res.status(400).json({ error: 'No valid MAC addresses or target assets with configured MAC addresses provided for Wake-on-LAN.' });
         return;

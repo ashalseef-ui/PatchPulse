@@ -835,14 +835,25 @@ export function checkpointSqlite(dataDir: string): void {
 }
 
 export function createSqliteSnapshotFile(dataDir: string, destinationPath: string): void {
+  if (!destinationPath || destinationPath.includes('\0')) {
+    throw new Error('Invalid SQLite snapshot destination path.');
+  }
   const db = openSqliteDatabase(dataDir);
   const resolvedDest = path.resolve(destinationPath);
   const destDir = path.dirname(resolvedDest);
   if (!fs.existsSync(destDir)) {
     fs.mkdirSync(destDir, { recursive: true, mode: 0o700 });
   }
-  if (fs.existsSync(resolvedDest)) {
+  try {
+    const existingStat = fs.lstatSync(resolvedDest);
+    if (existingStat.isSymbolicLink() || existingStat.isDirectory()) {
+      throw new Error('Refusing to overwrite symlink or directory snapshot destination.');
+    }
     fs.rmSync(resolvedDest, { force: true });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      throw err;
+    }
   }
   const escapedPath = resolvedDest.replace(/'/g, "''");
   db.exec(`VACUUM INTO '${escapedPath}'`);

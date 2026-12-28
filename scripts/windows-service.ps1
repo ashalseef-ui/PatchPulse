@@ -54,9 +54,9 @@ function Ensure-FirewallRule([int]$ListenPort) {
   $ruleName = "PatchPulse Web Console (TCP $ListenPort)"
   & netsh.exe advfirewall firewall delete rule name="PatchPulse Web Console (TCP $ListenPort)" 2>$null | Out-Null
   & netsh.exe advfirewall firewall delete rule name="$ruleName" 2>$null | Out-Null
-  & netsh.exe advfirewall firewall add rule name="$ruleName" dir=in action=allow protocol=TCP localport=$ListenPort | Out-Null
+  & netsh.exe advfirewall firewall add rule name="$ruleName" dir=in action=allow protocol=TCP localport=$ListenPort profile=domain,private | Out-Null
   if ($LASTEXITCODE -eq 0) {
-    Write-Host "[OK] Windows Firewall rule enabled for TCP $ListenPort." -ForegroundColor Green
+    Write-Host "[OK] Windows Firewall rule enabled for TCP $ListenPort (Domain & Private profiles)." -ForegroundColor Green
   } else {
     Write-Warning "Could not update Windows Firewall rule for TCP $ListenPort automatically."
   }

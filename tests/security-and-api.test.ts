@@ -1107,5 +1107,95 @@ describe('Security, Isolation, Vault, Discovery, and HTTP APIs', () => {
     assert.equal(diag.nodeVersion, process.versions.node);
     assert.equal(diag.sqliteStable, diag.nodeMajor >= 24);
   });
+
+  it('enforces production audit hardening across backups, credential URLs, AD OU inputs, SQLite snapshots, and Windows firewall profiles', async () => {
+    // 1. Backup endpoints return structured 400/404 instead of 500 on validation/not-found errors & honor enabled toggle
+    const badCfgRes = await reqApi('/api/admin/backups/config', {
+      method: 'PUT',
+      body: { enabled: true, passphrase: 'short' },
+    });
+    assert.equal(badCfgRes.status, 400);
+
+    const enableCfgRes = await reqApi('/api/admin/backups/config', {
+      method: 'PUT',
+      body: { enabled: true, passphrase: 'ValidAuditPassphrase!2026', retentionCount: 5 },
+    });
+    assert.equal(enableCfgRes.status, 200);
+    assert.equal(((await enableCfgRes.json()) as { config: { enabled: boolean } }).config.enabled, true);
+
+    const disableCfgRes = await reqApi('/api/admin/backups/config', {
+      method: 'PUT',
+      body: { enabled: false },
+    });
+    assert.equal(disableCfgRes.status, 200);
+    assert.equal(((await disableCfgRes.json()) as { config: { enabled: boolean } }).config.enabled, false);
+
+    assert.equal((await reqApi('/api/admin/backups/bad..id/download')).status, 400);
+    assert.equal((await reqApi('/api/admin/backups/nonexistent-audit.ppbackup/download')).status, 404);
+    assert.equal((await reqApi('/api/admin/backups/nonexistent-audit.ppbackup', { method: 'DELETE' })).status, 404);
+
+    // 2. Credential endpoint URL validation blocks embedded userinfo and metadata hosts
+    const credHelpers = await import('../server/routes/credentials/helpers.ts');
+    assert.throws(() => credHelpers.validateEndpointUrl('https://admin:secret@10.0.0.20/redfish'), /embed credentials/i);
+    assert.throws(() => credHelpers.validateEndpointUrl('http://169.254.169.254/latest/meta-data/'), /metadata/i);
+    assert.equal(
+      (await reqApi('/api/credentials', {
+        method: 'POST',
+        body: {
+          name: 'Bad Embedded Cred URL',
+          protocol: 'Vendor REST API',
+          endpointUrl: 'https://user:pass@switch.corp.local/api',
+          secrets: { bearerToken: 'tok-1234567890' },
+        },
+      })).status,
+      400
+    );
+
+    // 3. Asset create & CSV import enforce strict hostname character/SSRF checks
+    for (const badHostname of ['evil host', 'bad;whoami', 'bad/path']) {
+      assert.equal(
+        (await reqApi('/api/assets', {
+          method: 'POST',
+          body: { hostname: badHostname, ipAddresses: ['10.20.30.40'], assetType: 'Windows Server' },
+        })).status,
+        400
+      );
+      assert.equal(
+        (await reqApi('/api/assets/import-csv', {
+          method: 'POST',
+          body: { rows: [{ hostname: badHostname, ip: '10.20.30.40', assetType: 'Windows Server' }] },
+        })).status,
+        400
+      );
+    }
+
+    // 4. AD LDAP query blocks unsafe OU filter characters
+    const { queryActiveDirectoryComputers } = await import('../server/domain-scan/adLdap.ts');
+    for (const badOu of ['OU=Servers;whoami', '-bOU=Evil', 'OU=Bad/Path']) {
+      await assert.rejects(
+        () => queryActiveDirectoryComputers('corp.example.com', badOu, 10, false),
+        /OU filter contains invalid/i
+      );
+    }
+
+    // 5. SQLite snapshot helper blocks null bytes & symlink destinations
+    const { createSqliteSnapshotFile } = await import('../server/storage/sqlite/db.ts');
+    assert.throws(() => createSqliteSnapshotFile(process.env.PATCHPULSE_DATA_DIR!, 'bad\0.sqlite'), /Invalid SQLite snapshot/);
+    const symSnap = path.join(os.tmpdir(), `pp-snap-sym-${Date.now()}.sqlite`);
+    try {
+      fs.symlinkSync(path.join(os.tmpdir(), 'nonexistent-target.sqlite'), symSnap);
+      assert.throws(() => createSqliteSnapshotFile(process.env.PATCHPULSE_DATA_DIR!, symSnap), /symlink/i);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== 'EPERM') throw err;
+    } finally {
+      try { fs.rmSync(symSnap, { force: true }); } catch {}
+    }
+
+    // 6. Windows firewall rules restrict TCP 3000 to Domain & Private profiles
+    const repoRoot = path.resolve(import.meta.dirname, '..');
+    assert.ok(fs.readFileSync(path.join(repoRoot, 'install.bat'), 'utf8').includes('profile=domain,private'));
+    assert.ok(fs.readFileSync(path.join(repoRoot, 'scripts', 'windows-service.ps1'), 'utf8').includes('profile=domain,private'));
+  });
 });
+
 

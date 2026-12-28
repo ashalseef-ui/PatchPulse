@@ -26,6 +26,7 @@ import {
 import { checkpointStorage, closeStorage, isStorageInitialized } from './server/storage/index.ts';
 
 const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.PATCHPULSE_HOST?.trim() || '0.0.0.0';
 
 function jsonErrorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
   console.error('[server] Request error:', err);
@@ -215,8 +216,8 @@ async function createServer(): Promise<void> {
     console.error('[recovery] Startup crash recovery check warning:', err instanceof Error ? err.message : err);
   }
 
-  const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PatchPulse control plane listening on http://0.0.0.0:${PORT}`);
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`PatchPulse control plane listening on http://${HOST}:${PORT}`);
   });
 
   let shuttingDown = false;

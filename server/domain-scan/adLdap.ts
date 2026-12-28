@@ -25,10 +25,6 @@ export interface EphemeralAdAuth {
   onAuthOutcome?: (outcome: { verified: boolean; detail: string }) => void;
 }
 
-function escapePsSingleQuoted(value: string): string {
-  return value.replace(/[\u2018\u2019\u201A\u201B]/g, "'").replace(/'/g, "''");
-}
-
 function isLdapAuthFailure(message: string | null | undefined): boolean {
   const m = (message || '').trim();
   if (!m) return false;
@@ -217,8 +213,8 @@ export async function queryActiveDirectoryComputers(
   let safeOu = '';
   if (ouFilter && ouFilter.trim()) {
     const o = ouFilter.trim();
-    if (/[\0\r\n]/.test(o)) {
-      throw new Error('OU filter cannot contain control characters or line breaks.');
+    if (/[\x00-\x1f\x7f;|&$`<>?/]/.test(o) || o.startsWith('-')) {
+      throw new Error('OU filter contains invalid or unsafe characters.');
     }
     safeOu = o;
   }
@@ -247,9 +243,14 @@ export async function queryActiveDirectoryComputers(
         });
         throw new Error('Invalid LDAP bind username format.');
       }
+      const rawCredDomain = ephemeralAuth?.domain?.trim() || '';
+      const validNetbiosDomain =
+        rawCredDomain && !rawCredDomain.includes('.') && /^[a-zA-Z0-9_-]{1,64}$/.test(rawCredDomain)
+          ? rawCredDomain
+          : '';
       const bindUser = !/[\\@=]/.test(rawBindUser)
-        ? ephemeralAuth?.domain && !ephemeralAuth.domain.includes('.')
-          ? `${ephemeralAuth.domain.trim()}\\${rawBindUser}`
+        ? validNetbiosDomain
+          ? `${validNetbiosDomain}\\${rawBindUser}`
           : `${rawBindUser}@${safeDomain}`
         : rawBindUser;
       const defaultNc = safeDomain
@@ -347,32 +348,44 @@ export async function queryActiveDirectoryComputers(
   // SizeLimit = 0 in System.DirectoryServices.DirectorySearcher means NO cap (returns all paged results).
   const sizeLimit = maxHosts > 0 ? Math.floor(maxHosts) : 0;
 
-  const stdinCredsPayload =
-    ephemeralAuth?.username && ephemeralAuth?.password
-      ? JSON.stringify({
-          username: ephemeralAuth.username,
-          password: ephemeralAuth.password,
-        })
-      : JSON.stringify({});
+  const stdinCredsPayload = JSON.stringify({
+    domain: safeDomain,
+    ou: safeOu,
+    limit: sizeLimit,
+    ldapFilter,
+    ldapPort,
+    useTls,
+    includeDisabled: Boolean(includeDisabled),
+    username: ephemeralAuth?.username && ephemeralAuth?.password ? ephemeralAuth.username : null,
+    password: ephemeralAuth?.username && ephemeralAuth?.password ? ephemeralAuth.password : null,
+  });
 
   const psScript = `
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.DirectoryServices -ErrorAction SilentlyContinue
-$domainInput = '${escapePsSingleQuoted(safeDomain)}'
-$ouInput = '${escapePsSingleQuoted(safeOu)}'
-$limit = ${sizeLimit}
-$ldapFilter = '${escapePsSingleQuoted(ldapFilter)}'
-$ldapPort = ${ldapPort}
-$useTls = ${useTls ? '$true' : '$false'}
+$domainInput = ''
+$ouInput = ''
+$limit = 0
+$ldapFilter = '(&(objectCategory=computer)(objectClass=computer))'
+$ldapPort = 0
+$useTls = $false
+$includeDisabled = $false
 $bindUser = $null
 $bindPass = $null
 try {
   $stdinLine = [Console]::In.ReadLine()
   if (-not [string]::IsNullOrWhiteSpace($stdinLine)) {
-    $credJson = $stdinLine | ConvertFrom-Json
-    $bindUser = [string]$credJson.username
-    $bindPass = [string]$credJson.password
+    $cfg = $stdinLine | ConvertFrom-Json
+    if ($null -ne $cfg.domain) { $domainInput = [string]$cfg.domain }
+    if ($null -ne $cfg.ou) { $ouInput = [string]$cfg.ou }
+    if ($null -ne $cfg.limit) { $limit = [int]$cfg.limit }
+    if ($null -ne $cfg.ldapFilter -and -not [string]::IsNullOrWhiteSpace([string]$cfg.ldapFilter)) { $ldapFilter = [string]$cfg.ldapFilter }
+    if ($null -ne $cfg.ldapPort) { $ldapPort = [int]$cfg.ldapPort }
+    if ($null -ne $cfg.useTls) { $useTls = [bool]$cfg.useTls }
+    if ($null -ne $cfg.includeDisabled) { $includeDisabled = [bool]$cfg.includeDisabled }
+    if ($null -ne $cfg.username) { $bindUser = [string]$cfg.username }
+    if ($null -ne $cfg.password) { $bindPass = [string]$cfg.password }
   }
 } catch {}
 $hasCreds = (-not [string]::IsNullOrWhiteSpace($bindUser)) -and (-not [string]::IsNullOrEmpty($bindPass))
@@ -518,7 +531,7 @@ try {
   try {
     if (Get-Command Get-ADComputer -ErrorAction SilentlyContinue) {
       $adParams = @{
-        Filter = if ('${includeDisabled ? '1' : '0'}' -eq '1') { '*' } else { 'Enabled -eq $true' }
+        Filter = if ($includeDisabled) { '*' } else { 'Enabled -eq $true' }
         Properties = @('DNSHostName','OperatingSystem','OperatingSystemVersion','OperatingSystemServicePack','DistinguishedName','LastLogonDate','WhenChanged','Description','Location','Department','Company','ManagedBy','MemberOf','Enabled')
       }
       if ($domainInput) { $adParams['Server'] = $domainInput }

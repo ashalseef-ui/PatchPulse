@@ -13,6 +13,7 @@ import { parseEnvelope } from './crypto.ts';
 
 const BACKUP_FILENAME_RE = /^[A-Za-z0-9._-]+\.ppbackup$/;
 const MANAGED_BACKUP_RE = /^patchpulse-backup-(manual|scheduled|pre-restore|pre-clear)-\d{8}-\d{6}-[a-f0-9]{6}\.ppbackup$/;
+export const MAX_BACKUP_ARCHIVE_BYTES = 128 * 1024 * 1024;
 
 function isRegularNonSymlinkFile(filePath: string): boolean {
   try {
@@ -116,7 +117,7 @@ function scanBackupDirectory(
     try {
       if (!isPathWithinDir(dirPath, fullPath)) continue;
       const stat = fs.lstatSync(fullPath);
-      if (stat.isSymbolicLink() || !stat.isFile()) continue;
+      if (stat.isSymbolicLink() || !stat.isFile() || stat.size > MAX_BACKUP_ARCHIVE_BYTES) continue;
       const existing = map.get(name);
       if (existing) {
         existing.location = 'both';
@@ -203,6 +204,10 @@ export function loadBackupContentFromInput(input: {
   }
   if (typeof input.backupId === 'string' && input.backupId.trim().length > 0) {
     const resolved = resolveSafeBackupFile(input.backupId);
+    const stat = fs.lstatSync(resolved.filePath);
+    if (stat.size > MAX_BACKUP_ARCHIVE_BYTES) {
+      throw new Error('Backup archive exceeds the 128 MB maximum readable archive size.');
+    }
     return { raw: fs.readFileSync(resolved.filePath), filename: resolved.filename };
   }
   throw new Error('Choose a saved backup or upload a .ppbackup file.');

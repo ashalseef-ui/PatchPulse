@@ -24,6 +24,9 @@ export function validateEndpointUrl(raw?: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
+  if (/[\x00-\x1f\x7f]/.test(trimmed)) {
+    throw new Error('Endpoint URL cannot contain control characters.');
+  }
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
@@ -32,6 +35,12 @@ export function validateEndpointUrl(raw?: unknown): string | undefined {
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('Endpoint URL must use http:// or https:// scheme.');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Endpoint URL must not embed credentials; store secrets in the vault fields instead.');
+  }
+  if (isMetadataTargetHost(parsed.hostname)) {
+    throw new Error('Endpoint URL cannot target cloud metadata or link-local addresses.');
   }
   return parsed.toString().slice(0, 300);
 }

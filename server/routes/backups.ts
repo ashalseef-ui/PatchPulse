@@ -32,6 +32,12 @@ function ensurePrimaryTenantForInstanceBackup(req: AuthedRequest, res: express.R
   return true;
 }
 
+function sendBackupRouteError(res: express.Response, err: unknown, fallback: string): void {
+  const message = err instanceof Error && err.message ? err.message : fallback;
+  const status = /not found/i.test(message) ? 404 : 400;
+  res.status(status).json({ error: message });
+}
+
 export function createBackupsRouter(): express.Router {
   const router = express.Router();
   const requireAdmin = requireRole(['Administrator']);
@@ -58,15 +64,21 @@ export function createBackupsRouter(): express.Router {
       passphrase?: string;
       clearSavedPassphrase?: boolean;
     };
-    const config = updateBackupConfig({
-      enabled: false,
-      intervalHours: body.intervalHours,
-      retentionCount: body.retentionCount,
-      externalDir: body.externalDir,
-      alertOnFailure: body.alertOnFailure,
-      passphrase: body.passphrase,
-      clearSavedPassphrase: body.clearSavedPassphrase,
-    });
+    let config: ReturnType<typeof updateBackupConfig>;
+    try {
+      config = updateBackupConfig({
+        enabled: typeof body.enabled === 'boolean' ? body.enabled : false,
+        intervalHours: body.intervalHours,
+        retentionCount: body.retentionCount,
+        externalDir: body.externalDir,
+        alertOnFailure: body.alertOnFailure,
+        passphrase: body.passphrase,
+        clearSavedPassphrase: body.clearSavedPassphrase,
+      });
+    } catch (err) {
+      sendBackupRouteError(res, err, 'Could not save backup configuration.');
+      return;
+    }
     const db = getDatabase();
     appendAudit(
       db,
@@ -135,7 +147,8 @@ export function createBackupsRouter(): express.Router {
         const msg = err instanceof Error ? err.message : 'Backup creation failed.';
         updateActivityStep(tenantId, actId, stepId, { status: 'failed', detail: msg });
         finishActivity(tenantId, actId, 'failed', msg);
-        throw err;
+        sendBackupRouteError(res, err, 'Backup creation failed.');
+        return;
       }
 
       const db = getDatabase();
@@ -178,7 +191,13 @@ export function createBackupsRouter(): express.Router {
   router.get('/admin/backups/:id/download', requireAdmin, (req: AuthedRequest, res) => {
     if (!ensurePrimaryTenantForInstanceBackup(req, res)) return;
     const id = String(req.params.id || '');
-    const resolved = resolveSafeBackupFile(id);
+    let resolved: ReturnType<typeof resolveSafeBackupFile>;
+    try {
+      resolved = resolveSafeBackupFile(id);
+    } catch (err) {
+      sendBackupRouteError(res, err, 'Backup archive not found.');
+      return;
+    }
     const db = getDatabase();
     appendAudit(
       db,
@@ -200,7 +219,13 @@ export function createBackupsRouter(): express.Router {
   router.delete('/admin/backups/:id', requireAdmin, (req: AuthedRequest, res) => {
     if (!ensurePrimaryTenantForInstanceBackup(req, res)) return;
     const id = String(req.params.id || '');
-    const removed = deleteLocalBackupArchive(id);
+    let removed: ReturnType<typeof deleteLocalBackupArchive>;
+    try {
+      removed = deleteLocalBackupArchive(id);
+    } catch (err) {
+      sendBackupRouteError(res, err, 'Local backup archive not found.');
+      return;
+    }
     const db = getDatabase();
     appendAudit(
       db,
@@ -236,13 +261,17 @@ export function createBackupsRouter(): express.Router {
         res.status(400).json({ error: 'Enter the Backup Passphrase to preview this archive.' });
         return;
       }
-      const preview = previewEncryptedBackup({
-        backupId: typeof body.backupId === 'string' ? body.backupId : undefined,
-        archiveContent: typeof body.archiveContent === 'string' ? body.archiveContent : undefined,
-        filename: typeof body.filename === 'string' ? body.filename : undefined,
-        passphrase: body.passphrase,
-      });
-      res.json({ preview });
+      try {
+        const preview = previewEncryptedBackup({
+          backupId: typeof body.backupId === 'string' ? body.backupId : undefined,
+          archiveContent: typeof body.archiveContent === 'string' ? body.archiveContent : undefined,
+          filename: typeof body.filename === 'string' ? body.filename : undefined,
+          passphrase: body.passphrase,
+        });
+        res.json({ preview });
+      } catch (err) {
+        sendBackupRouteError(res, err, 'Could not unlock backup archive.');
+      }
     })
   );
 
@@ -304,7 +333,7 @@ export function createBackupsRouter(): express.Router {
         const msg = err instanceof Error ? err.message : 'Backup restore failed.';
         updateActivityStep(tenantId, actId, stepId, { status: 'failed', detail: msg });
         finishActivity(tenantId, actId, 'failed', msg);
-        throw err;
+        sendBackupRouteError(res, err, 'Backup restore failed.');
       }
     })
   );

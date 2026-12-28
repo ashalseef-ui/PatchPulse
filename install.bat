@@ -134,10 +134,10 @@ if %errorLevel% neq 0 (
 )
 echo [OK] Production build successfully compiled.
 
-:: 7. Configure Windows Firewall ^& Port 3000 (idempotent)
-echo [*] Opening Windows Firewall port 3000 for PatchPulse control plane...
+:: 7. Configure Windows Firewall ^& Port 3000 (Domain + Private profiles only, idempotent)
+echo [*] Opening Windows Firewall port 3000 ^(Domain and Private profiles^)...
 netsh advfirewall firewall delete rule name="PatchPulse Web Console (TCP 3000)" >nul 2>&1
-netsh advfirewall firewall add rule name="PatchPulse Web Console (TCP 3000)" dir=in action=allow protocol=TCP localport=3000 >nul 2>&1
+netsh advfirewall firewall add rule name="PatchPulse Web Console (TCP 3000)" dir=in action=allow protocol=TCP localport=3000 profile=domain,private >nul 2>&1
 if %errorLevel% neq 0 (
     echo [!] WARNING: Could not add Windows Firewall rule automatically. Allow TCP 3000 manually if remote devices need access.
 ) else (
